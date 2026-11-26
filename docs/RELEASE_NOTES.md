@@ -279,6 +279,13 @@
   Zodiacal's tamer, now in all three. On twelve presets as played (five minutes each): presence -16.3 -> -23.5 dB of the
   whole (Rich -23.6), its loudest tenth -12.8 -> -21.5, the brightest preset (Leafy Fernbrake) -7.7 -> -15.4; the air
   -30.3 -> -44.4 (Rich -39.9). The bank's levels were measured before; it is measured again.
+- **The Microshift ensemble clicked** (26.11.2026, found in Noctuary). Its right-hand shifter, the one tuned down, handed
+  over to a tap 400 ms from where the old one stood at the end of every 200 ms ramp: a click every 40 or 50 seconds.
+  The new tap now starts a ramp nearer going down, as it starts a ramp further back going up.
+- **Chord changes you hear** (26.11.2026, the family conductor). The frame now likes two tones that move and a chord on
+  another degree best, a chord stands three to five units instead of four to eight, and the tones the chord left go a
+  sixth of the rate apart instead of a quarter. The second conductor, where its register held nothing the bass rule
+  allows, looks an octave higher instead of staying a voice short.
 
 ## 1.0.0 (17.10.2026)
 

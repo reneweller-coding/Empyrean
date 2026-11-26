@@ -1232,6 +1232,7 @@ int main( int argc, char **argv )
             e.setParam( ParamIdE::CHAOS_PERIOD, 10.0f );
             e.setParam( ParamIdE::BRIGHTNESS, 0.5f );
             e.setModRow( 0, { s, static_cast<int>( ParamIdE::BRIGHTNESS ), 0.5f } );
+            noFrame( e );   // Note and Random Note follow the conductor's notes, which the frame keeps to one chord
             if ( !openOffline( e, true, 97 ) ) return 1;
             float lo = 1e9f, hi = -1e9f;
             bool  sane = true;
