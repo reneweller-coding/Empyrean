@@ -150,9 +150,19 @@ void noEffects( Engine &e )
 {
     for ( ParamIdE id :
           { ParamIdE::FAR_LEVEL, ParamIdE::EARLY_LEVEL, ParamIdE::NEAR_MIX, ParamIdE::DELAY_MIX, ParamIdE::DELAY_TO_FAR,
-            ParamIdE::DELAY2_MIX, ParamIdE::DELAY2_TO_FAR, ParamIdE::MODAL_LEVEL, ParamIdE::FAR_UNMASK,
-            ParamIdE::IMAGE, ParamIdE::BALANCE, ParamIdE::FOCUS } )
+            ParamIdE::DELAY2_MIX, ParamIdE::DELAY2_TO_FAR, ParamIdE::MODAL_LEVEL, ParamIdE::FAR_UNMASK, ParamIdE::IMAGE,
+            ParamIdE::BALANCE, ParamIdE::FOCUS, ParamIdE::TAME, ParamIdE::KEY_DARK } )
         e.setParam( id, 0.0f );
+}
+
+/**
+ * @brief The conductors as they were before the harmonic frame (25.11.2026): for the tests of a knob that the frame's
+ *        vetoes would otherwise decide for it.
+ * @param[in,out] e  the engine
+ */
+void noFrame( Engine &e )
+{
+    e.setParam( ParamIdE::BRAIN_FRAME, 0.0f );
 }
 
 /**
@@ -2001,6 +2011,8 @@ int main( int argc, char **argv )
                 Engine e;
                 quietEffects( e );
                 e.setParam( ParamIdE::ATTACK, 0.5f );
+                e.setParam( ParamIdE::TAME, 0.0f );   // 25.11.2026: the level as the field leaves it
+                e.setParam( ParamIdE::KEY_DARK, 0.0f );
                 e.setParam( ParamIdE::LIFE_MODE, static_cast<float>( mode ) );
                 e.setParam( ParamIdE::LIFE_DEPTH, 0.7f );
                 e.setParam( ParamIdE::LIFE_RATE, 0.5f );
@@ -3030,6 +3042,7 @@ int main( int argc, char **argv )
             e.setParam( ParamIdE::MOTION_DEPTH, 1.0f );
             e.setParam( ParamIdE::LANDSCAPE, static_cast<float>( UserLandscape ) );
             e.setParam( ParamIdE::AUTO_MODE, 0.0f );   // Free: notes come and go on their own timers
+            noFrame( e );                              // 25.11.2026: the light alone decides where the notes go
             e.setParam( ParamIdE::BRAIN_RATE, 2.0f );
             e.setParam( ParamIdE::BRAIN_HOLD_MIN, 1.0f );
             e.setParam( ParamIdE::BRAIN_HOLD_MAX, 3.0f );
@@ -3223,10 +3236,15 @@ int main( int argc, char **argv )
     // 66. Search by example: a preset measured as the bank was measured is found, nearest first.
     if ( wanted( 66, "Search by example" ) )
     {
-        const int   index = 100;
+        // 101, not 100 (25.11.2026): Pale Choir lost its figures with the bank's, and Find.inc still describes them;
+        // the frame, Tame and Key Dark out likewise, until the bank is described again with them.
+        const int   index = 101;
         float       values[NumParams];
         std::string mod;
         presetValues( index, values, &mod );
+        values[static_cast<int>( ParamIdE::BRAIN_FRAME )] = 0.0f;
+        values[static_cast<int>( ParamIdE::TAME )] = 0.0f;
+        values[static_cast<int>( ParamIdE::KEY_DARK )] = 0.0f;
         Description d;
         double      db = 0.0;
         int         found[5] = { -1, -1, -1, -1, -1 };
@@ -4822,6 +4840,7 @@ int main( int argc, char **argv )
             auto    held = std::make_unique<Engine>();   // on the heap: main's frame holds enough of them
             Engine &e = *held;
             quietEffects( e );
+            noFrame( e );   // 25.11.2026: the chords this was measured on
             e.setParam( ParamIdE::AUTO_MODE, 1.0f );
             e.setParam( ParamIdE::AUTO_RATE, 4.0f );
             e.setParam( ParamIdE::AUTO_ROOT_MOVE, 0.8f );
@@ -5662,6 +5681,7 @@ int main( int argc, char **argv )
         {
             auto e = std::make_unique<Engine>();
             e->loadPreset( index );
+            e->setParam( ParamIdE::FIGURES, 2.0f );   // the bank has none since 25.11.2026; the audit plays them too
             opened = openOffline( *e, true );
             if ( opened ) (void)render( *e, 120.0 );
         }
@@ -5671,6 +5691,7 @@ int main( int argc, char **argv )
         {
             auto e = std::make_unique<Engine>();
             e->loadPreset( index );
+            e->setParam( ParamIdE::FIGURES, 2.0f );
             e->setParam( ParamIdE::BRAIN_ON, 1.0f );
             EngineConfig c;
             c.m_maxHostBlock = 256;
@@ -5787,6 +5808,11 @@ int main( int argc, char **argv )
         if ( opened )
         {
             e->loadPreset( index );
+            // the figures Crimson Giant had until 25.11.2026, when the bank lost them: enough notes for the ring
+            e->setParam( ParamIdE::FIGURES, 3.0f );
+            e->setParam( ParamIdE::FIGURE_NOTES, 4.0f );
+            e->setParam( ParamIdE::FIGURE_EVERY, 28.8f );
+            e->setParam( ParamIdE::FIGURE_PACE, 1.71f );
             opened = openOffline( *e, true );
         }
         if ( !opened ) Engine::M_NoteTrace = nullptr;
@@ -6281,6 +6307,7 @@ int main( int argc, char **argv )
             auto         e = std::make_unique<Engine>();
             EngineConfig c;
             c.m_seed = 1261;
+            noFrame( *e );   // 25.11.2026: the jam's hearing alone, as it was measured
             e->setParam( ParamIdE::AUTO_RATE, 6.0f );
             e->setParam( ParamIdE::BRAIN_DENSITY, 4.0f );
             e->setParam( ParamIdE::BRAIN_CONSONANCE, 1.0f );

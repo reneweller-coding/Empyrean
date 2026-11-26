@@ -388,6 +388,7 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     static const float BalanceLo[BalanceMatch::Bands] = { -14.0f, -7.6f, -9.0f, -13.1f, -22.0f, -36.8f };
     static const float BalanceHi[BalanceMatch::Bands] = { -5.3f, -3.2f, -3.6f, -6.4f, -15.3f, -22.5f };
     m_balance.prepare( m_cfg.m_sampleRate );
+    m_tame.prepare( m_cfg.m_sampleRate );
     m_balance.setRanges( BalanceLo, BalanceHi );
     m_limiter.prepare( m_cfg.m_sampleRate, 1.5f );   // its latency is part of latencySamples()
     m_limiter.set( -1.0f, 120.0f );
@@ -1427,6 +1428,11 @@ void Engine::readBrainParams()
     m_bp.m_chordTension = g( ParamIdE::AUTO_TENSION );
     m_bp.m_rootMove = g( ParamIdE::AUTO_ROOT_MOVE );
     m_bp.m_timbre = g( ParamIdE::BRAIN_TIMBRE );
+    // The harmonic frame (25.11.2026); the second conductor copies it below. And the voices' attack, so that the frame
+    // lets no voice go before it has arrived (26.11.2026: 90 notes of the music audit's 200 hours went before their
+    // attack, 22 without the frame); the arrival repairs stay off (m_arrive 0), as decided on 20.11.2026.
+    m_bp.m_frame = g( ParamIdE::BRAIN_FRAME );
+    m_bp.m_attack = g( ParamIdE::ATTACK );
     m_bp.m_spectrum = &m_brainSpec;
     // The rest a pitch keeps after it is let go before the conductor may take it again (20.11.2026). Noctuary's presets
     // set it (thirty seconds is its rule; its library 33 to 111, about nine tenths of the rate); Empyrean had no knob for
@@ -5001,6 +5007,7 @@ void Engine::stepConductors( double dt )
     updateFoundation();
     m_brain2.setRoot( std::clamp( m_brain.root() + m_blk.m_brain2Interval, 0, 127 ) );
     m_brain2.listenTo( &m_brain, freqOf );
+    m_brain2.followFrame( &m_brain );   // the second conductor keeps to the first one's chord (25.11.2026)
     m_brain2.hearAlso( m_jamHeard, m_jamHeardCount );
     m_brain2.update( dt, m_bp2, -1, freqOf2,
                      [this]( const BrainEvent &e )
@@ -5421,6 +5428,7 @@ void Engine::renderBlock()
         cv.m_grainNorm = 1.0f / std::sqrt( 0.375f * std::clamp( m_blk.m_grainDuty, 0.01f, 1.0f ) );
         stepHarmonics( v, cv, dtf, gain, std::clamp( expr( MpeTargetE::BREATH ), 0.0f, 1.0f ) );
         cv.m_presenceDb = m_blk.m_presence;
+        cv.m_keyDark = std::clamp( cur( ParamIdE::KEY_DARK ), 0.0f, 1.0f );   // 25.11.2026
         cv.m_lowCut = m_blk.m_padLowCut;
         cv.m_filterModel = static_cast<int>( model );
         cv.m_filterMix = m_sound.m_filterMix;   // for the panel; the card reads the filter list below
@@ -6412,6 +6420,8 @@ void Engine::renderBlock()
     // The tonal balance (21.10.2026, Balance.h): the same on both ears, so the binaural mode keeps it too.
     m_balance.set( cur( ParamIdE::BALANCE ) );
     m_balance.process( m_nearL.data(), m_nearR.data(), G );
+    // The highs tamed (25.11.2026, Tame.h): what the Balance's four slow decibels leave over Rich's calm presence and air.
+    m_tame.process( m_nearL.data(), m_nearR.data(), G, cur( ParamIdE::TAME ) );
     followFloor( m_nearL.data(), m_nearR.data(), G );   // Floor (Phase 32): how much of the mix is the floor
     for ( int s = 0; s < G; ++s )
     {   // the master, the soft clip that rounds the sample peaks, then the true-peak limiter for what lies between them

@@ -4780,6 +4780,9 @@ def build():
                 p26_effects(r, GROUPS[g])
             floor_rule(r)   # and the floor under every preset (Phase 32), after everything
             figure_rule(r, group)   # and the figures in front of the chord (11.11.2026), after that
+            # ... and out again (25.11.2026). Rene, 25.11.2026: "Die Near-Melodien im Eno-Style klingen furchtbar ... der reine Klang ist viel zu langweilig und passt nicht zum Rest, zum anderen aber auch die Melodie an fuer sich. Das sollten wir weglassen, wenn wir es nicht substantiell verbessern koennen." The rule is still drawn, so the long loop below draws as it did.
+            for k in [k for k in r.p if k.startswith("figure")]:
+                r.p.pop(k)
             loop_rule(r, group, names[i], loop_trim)   # and the long loop where it belongs (19.11.2026), last
             r.p.pop("_sleep", None)   # the sleep modulations' bookkeeping, not a parameter
             assert len(r.rows) <= 16, (group, i, r.rows)

@@ -546,6 +546,9 @@ const std::array<ParamDesc, NumParams> Table = { {
     F( ParamIdE::FIGURE_PURE, "figure_pure", "Figure Pure", "Figures", 0.f, 1.f, 0.7f, 1.f, "" ),
     // 11.11.2026: the far plane's lows stay out of the hall
     F( ParamIdE::FAR_LOWCUT, "far_lowcut", "Far Low Cut", "Space", 20.f, 500.f, 160.f, 0.5f, "Hz" ),
+    F( ParamIdE::BRAIN_FRAME, "brain_frame", "Frame", "Conductor", 0.f, 1.f, 1.f, 1.f, "" ),   // 25.11.2026
+    F( ParamIdE::TAME, "tame", "Tame Highs", "Space", 0.f, 1.f, 1.f, 1.f, "" ),                // 25.11.2026 (Tame.h)
+    F( ParamIdE::KEY_DARK, "key_dark", "Key Dark", "Cloud", 0.f, 1.f, 1.f, 1.f, "" ),   // 25.11.2026 (Spectrum.h)
 } };
 
 }   // namespace

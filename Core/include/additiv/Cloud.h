@@ -307,7 +307,7 @@ struct CloudVoice
     // Phase 34
     float m_lines = 0.0f;    ///< 0 .. 1: the harmonics drawn to hydrogen's lines (the h-th harmonic to the h-th line)
     float m_zeeman = 0.0f;   ///< Hz: Zeeman's triplet -- a quarter of the members this far below, a quarter above
-    float m_pad34a = 0.0f;   ///< keeps the voice a multiple of 16 bytes
+    float m_keyDark = 0.0f;   ///< 0 .. 1: Key Dark, partials over 24 times the fundamental (1.5 .. 14 kHz) roll off
     float m_pad34b = 0.0f;   ///< likewise
 };
 

@@ -526,7 +526,9 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
               IdsT{ ParamIdE::QUANTUM } } } );
     // The figures (11.11.2026): the loops, and the voice their notes have. A page of their own -- on the conductor's
     // they made a fourth row, and the picture gave way for every page.
-    page( "Figures", { { "Figures", F::MOTION,
+    // The harmonic frame (25.11.2026) beside the figures: the Conductor page has no row to spare at 1280 x 860.
+    page( "Figures", { { "Chords", F::MOTION, IdsT{ ParamIdE::BRAIN_FRAME } },
+                       { "Figures", F::MOTION,
                          IdsT{ ParamIdE::FIGURES, ParamIdE::FIGURE_EVERY, ParamIdE::FIGURE_NOTES, ParamIdE::FIGURE_PACE,
                                ParamIdE::FIGURE_CHANGE, ParamIdE::FIGURE_REGISTER },
                          IdsT{ ParamIdE::FIGURES } },

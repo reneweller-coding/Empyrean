@@ -143,13 +143,16 @@ const Info InfoTable[] = {
     { "balance", "Brings the tonal balance of six bands into the range of Ultimae's and Robert Rich's masters: a band "
                  "louder than theirs is lowered, a quieter one raised -- at most 4 dB, slowly, and only where there is "
                  "something to raise (the Floor gives the bass where there is none)." },
-    { "scene", "Sets the space as a place, once when chosen: Forest a short dark scattering room, Canyon echoes off "
-               "walls 85 and 140 m away, Desert nearly dry, Sky an endless soft reverb, Ocean a long dark one. The knobs "
-               "then stand there and turn from there." },
-    { "loop_mix", "Robert Rich's sleep-concert loops: the voices circle on a delay of many seconds, a little darker and "
-                  "softer each round, under what is played now. 0 switches it off." },
-    { "loop_time", "How long a round lasts, 4 to 16 seconds; the right side is a 23rd longer, so the rounds drift apart. "
-                   "A new time glides in like a tape's speed." },
+    { "scene",
+      "Sets the space as a place, once when chosen: Forest a short dark scattering room, Canyon echoes off "
+      "walls 85 and 140 m away, Desert nearly dry, Sky an endless soft reverb, Ocean a long dark one. The knobs "
+      "then stand there and turn from there." },
+    { "loop_mix",
+      "Robert Rich's sleep-concert loops: the voices circle on a delay of many seconds, a little darker and "
+      "softer each round, under what is played now. 0 switches it off." },
+    { "loop_time",
+      "How long a round lasts, 4 to 16 seconds; the right side is a 23rd longer, so the rounds drift apart. "
+      "A new time glides in like a tape's speed." },
     { "loop_feedback", "How much comes round again: at 0.9 a round loses about a decibel, the loop lasts minutes." },
     { "loop_tone", "The low pass inside the loop: lower and every round grows darker sooner." },
     { "loop_drive", "A gentle saturation inside the loop: every round a little softer, as a tape loop wears." },
@@ -158,6 +161,13 @@ const Info InfoTable[] = {
                "side under its mid, so nothing cancels in mono. Off in the binaural mode." },
     { "brain_consonance", "How consonant the conductor's choices are: 0 anything goes, 1 strictly sweet." },
     { "brain_wander", "How far the conductor's register wanders." },
+    { "key_dark", "Low notes darker: partials over 24 times the note (1.5 to 14 kHz) roll off. 0: as bright as "
+                  "the spectrum." },
+    { "tame", "The highs taken down where they stand over Robert Rich's calm recordings: shelves at 2 and 6 kHz, up to "
+              "15 dB, nothing raised. 0: as they are." },
+    { "brain_frame",
+      "One chord at a time over a pedal: the root alone under 100 Hz, root and fifth to 200, the colours "
+      "above; the chord moves by a tone or two. 0: every note on its own, as before." },
     { "auto_lead", "How far, in semitones, a voice may move when it is exchanged." },
     { "auto_tension", "Lets in notes that lean against the chord." },
     { "auto_root_move", "How readily the harmony travels to a new root." },

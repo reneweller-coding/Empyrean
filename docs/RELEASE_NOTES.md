@@ -252,6 +252,33 @@
   Measured offline over 13 preset pairs with Noctuary, an hour each way and 5 % of the messages lost: the two
   conductors stood a semitone apart 65 to 69 % of the time, with it 0.02 to 0.03 %. Without a leader on the network
   nothing changes. Not yet tried with two running instruments against each other.
+- **A harmonic frame for the conductors** (25.11.2026, the family's conductor). Rene, after hearing all three ambient
+  synths: the chord progressions -- the slow way from one chord to the next, which the conductor is there for -- did not
+  fit. Measured, every note had been weighed on its own against the root: under Steel Span the second conductor laid the
+  second degree under the root for two minutes and the notes above it held no chord at all. Both conductors now keep to
+  one chord at a time (Frame, 1 by default; 0 plays as before). The bass follows the rule of thumb Rene sent: under 100
+  Hz the root alone, up to 200 Hz the root and its fifth or octave, and no second or third whose lower note is under 200
+  Hz. Above it stands one chord built on the scale's own degrees, of the kinds that float -- sus2, sus4, add9, minor
+  add9, major and minor sevenths and ninths, 6/9, fourths or fifths stacked; never a dominant seventh; on a just scale
+  the harmonic seventh 7/4 and the otonal 4:5:6:7:9. A chord stands four to eight units of a third of the event rate,
+  uneven, then one or two of its tones move by a semitone or a whole tone, the parsimonious moves of Neo-Riemannian
+  theory; now and then it comes home, and three roots in ten swing between two chords. The tones that left go one at a
+  time, so one chord dissolves into the next. A scale of more than seven pitch classes gets a mode per root (Dorian,
+  Aeolian, Lydian, Ionian, Mixolydian; the dark families Phrygian or Aeolian). The conductor is one source for the three
+  instruments (Tools/family/ClusterBrain.h.in). The frame lets a voice go only once its attack is over: the conductor is
+  told the attack now (the arrival repairs stay off, as decided on 20.11.), and over the music audit's 200 hours 5 notes
+  went before it, 22 before the frame.
+- **The figures are out of the bank** (25.11.2026). Rene: "Die Near-Melodien im Eno-Style klingen furchtbar ... Das
+  sollten wir weglassen, wenn wir es nicht substantiell verbessern koennen." The 8430 presets that had figures have none
+  now; nothing else in them moved. The Figures page stays, for a sound made by hand.
+- **Darker highs** (25.11.2026). Rene: too noisy up high, low notes too bright, the whole too bright. Two new stages, on
+  by default. Key Dark rolls off every partial on the card at 24 times its pitch, between 1.5 and 14 kHz, 12 dB an
+  octave, so a low note loses the presence its harmonics, counted per note, put there. Tame Highs takes presence and air
+  down where they stand over Robert Rich's calm recordings (159 measured: presence -23.6, air -39.9 dB of the whole; the
+  aims a dB under), by second-order shelves at 1.8 and 6 kHz up to 15 dB, quick to cut and slow to give back --
+  Zodiacal's tamer, now in all three. On twelve presets as played (five minutes each): presence -16.3 -> -23.5 dB of the
+  whole (Rich -23.6), its loudest tenth -12.8 -> -21.5, the brightest preset (Leafy Fernbrake) -7.7 -> -15.4; the air
+  -30.3 -> -44.4 (Rich -39.9). The bank's levels were measured before; it is measured again.
 
 ## 1.0.0 (17.10.2026)
 

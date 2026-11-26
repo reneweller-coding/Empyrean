@@ -1522,6 +1522,8 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             colour *= ( 1.0f - K.m_depth * ( 0.5f - 0.5f * __cosf( 6.2831853f * x ) ) ) * K.m_makeup;
         }
         if ( !isAir ) colour *= presenceGain( f, cv.m_presenceDb, dist ) * lowCutGain( f, cv.m_lowCut );
+        // Key Dark (25.11.2026), the air too: its noise is what a low note sounds bright with.
+        colour *= keyDarkGain( f, cv.m_hz, cv.m_keyDark );
         // The floor (Phase 32): under floorHz nothing the voice is filtered through takes its depth -- a formant,
         // a band pass, a low cut --, which comes back over the octave above; Floor's gain on it.
         if ( cv.m_floorHz > 0.0f && !isAir )

@@ -46,6 +46,24 @@ ADDITIV_HD inline float harmonicShape( int h, float tilt, float oddEven, float b
 }
 
 /**
+ * @brief Key Dark (25.11.2026): a partial over 24 times its voice's fundamental -- at least 1.5 kHz, at most 14 kHz
+ *        -- falls as through a second-order low pass there, so a low note keeps its body and loses the presence its
+ *        harmonics, counted per note, would otherwise put there (Rene: "tiefe Toene enthalten zuviele hohe Anteile").
+ * @param[in] f       the partial, Hz
+ * @param[in] f0      the voice's fundamental, Hz
+ * @param[in] amount  0 .. 1, 0 leaves it alone
+ * @return the gain
+ */
+ADDITIV_HD inline float keyDarkGain( float f, float f0, float amount )
+{
+    if ( amount <= 0.0f || f <= 0.0f ) return 1.0f;
+    const float fc = fminf( fmaxf( f0 * 24.0f, 1500.0f ), 14000.0f );
+    const float x = f / fc;
+    const float g = 1.0f / sqrtf( 1.0f + x * x * x * x );
+    return 1.0f + amount * ( g - 1.0f );
+}
+
+/**
  * @brief The presence bell: a parabola in log frequency on 3.2 kHz, zero at +-0.8 octave, up to
  *        presenceDb at the ear and nothing on the far plane.
  * @param[in] f           Hz

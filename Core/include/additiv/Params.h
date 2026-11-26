@@ -438,7 +438,10 @@ enum class ParamIdE : int
     FIGURE_DEPTH,      ///< 0 .. 1: where they stand, 0 at the ear
     FIGURE_PURE,       ///< 0 .. 1: how much narrower their clouds and rounder their spectra are than the chord's
     FAR_LOWCUT,        ///< Hz: under it the far plane stays out of the hall and is heard dry (11.11.2026); 20: off
-    COUNT              ///< number of parameters
+    BRAIN_FRAME,       ///< 0 .. 1: the conductors' harmonic frame (25.11.2026, ClusterBrain::Frame); 0: as before
+    TAME,              ///< 0 .. 1: the highs taken down where they stand over Robert Rich's calm recordings (Tame.h)
+    KEY_DARK,   ///< 0 .. 1: partials over 24 times their voice's fundamental (1.5 .. 14 kHz) roll off (25.11.2026)
+    COUNT       ///< number of parameters
 };
 
 constexpr int NumParams = static_cast<int>( ParamIdE::COUNT );   ///< rows of the table
