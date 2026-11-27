@@ -1716,13 +1716,11 @@ void AdditivProcessor::setStateInformation( const void *data, int size )
         ParamIdE m_id;      ///< the parameter
         float    m_value;   ///< its value in a state saved before it
     };
+    // (27.11.2026, for now: the cast, Vary, Form, Answer and Spread load at their DEFAULTS -- nothing of them is
+    // released, the only older states are the listener's own sessions, and he is to hear what is new when the
+    // instrument starts. Before a release: CAST_ON 0, NOTE_VARY 0, PIECE_FORM 0, BRAIN2_ANSWER 0, FLOOR_SPREAD 0.)
     static const Neutral neutral[] = {
-        { ParamIdE::CAST_ON, 0.0f },         // 27.11.2026: no guests
-        { ParamIdE::NOTE_VARY, 0.0f },       // every note as before
-        { ParamIdE::PIECE_FORM, 0.0f },      // no form
-        { ParamIdE::BRAIN2_ANSWER, 0.0f },   // no answer
-        { ParamIdE::BRAIN_PACE, 1.0f },      // the pace as before
-        { ParamIdE::FLOOR_SPREAD, 0.0f },    // the floor one tone, as it was
+        { ParamIdE::BRAIN_PACE, 1.0f },   // the pace as before
     };
     for ( const ParamDesc &d : additiv::paramTable() )
     {

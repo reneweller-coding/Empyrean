@@ -5,8 +5,8 @@
 - **After the reviews of the cast** (27.11.2026, Noctuary's docs/PLAN_MOTION.md M16). The listener's knobs -- Cast,
   Per Piece, Registers, Guest Level, Vary, Form, Answer, Pace, Spread -- are kept across presets: a preset change, a
   journey's step and the map had set them back to their defaults, so Cast switched off came back on. A state saved
-  before today loads them neutral (Cast off, Vary, Form, Answer and Spread 0, Pace 1): an old project sounds as it was
-  saved. A new pool no longer makes every place wait: a guest that is seated already stays, wherever in the pool it
+  before today loads them at their defaults (for now: nothing of this is released, and the listener is to hear what is
+  new; before a release an old project may want them neutral). A new pool no longer makes every place wait: a guest that is seated already stays, wherever in the pool it
   comes (the cast had been off for minutes after each journey step, until the old guests' releases had rung out), and
   its level follows the new home. The render app has the cast too. The conductor's opening piece is one of the shorter
   ones (three to seven minutes; the root first moved after about fifteen), and Answer only ever draws the second
