@@ -272,6 +272,24 @@ struct Journey
 };
 
 /**
+ * @brief The key a journey's step comes in (27.11.2026, Noctuary's rule): its own, unless that lies a semitone or a
+ *        tritone from the step before -- then the same key, or the fifth. The two presets sound together for the
+ *        length of the glide, and a semitone apart the notes handed over sounded in a key a semitone away.
+ * @param[in] from  the step before's root, a pitch class
+ * @param[in] own   the step's own root, a pitch class
+ * @return the root it plays, a pitch class
+ */
+inline int journeyKey( int from, int own )
+{
+    from = ( ( from % 12 ) + 12 ) % 12;
+    own = ( ( own % 12 ) + 12 ) % 12;
+    const int d = ( own - from + 12 ) % 12;
+    if ( d == 1 || d == 11 ) return from;   // a semitone: the same key
+    if ( d == 6 ) return ( from + 7 ) % 12;   // a tritone: the fifth
+    return own;
+}
+
+/**
  * @brief Plays a journey: which step is on, how long it has left, and what the next one asks for.
  *
  * The host advances it with the seconds that passed (a timer, or the render's blocks) and acts on

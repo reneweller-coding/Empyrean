@@ -303,8 +303,9 @@
   map. A guest brings what makes a note's timbre -- the cloud's spectrum, width, drift and shimmer, its streams, air,
   filter, motion, the harmonics' own lives, horizon, grains and lines; the envelope, the conductors, the planes, the
   space, every effect, the master and the modulation stay the preset's own. Every note keeps the sound it began with
-  until it has rung out, and a guest's place is given to another preset only while none of its notes sound. With every
-  piece the frame plays, a new pair: the first conductor's notes one sound and the second's the other (or, one time in
+  until it has rung out, and a guest's place is given to another preset only while none of its notes sound. A guest's
+  notes are as loud as the voice's own, corrected by a quarter of the two presets' levelled gains (at most 6 dB).
+  With every piece the frame plays, a new pair: the first conductor's notes one sound and the second's the other (or, one time in
   Registers, the low notes one and the high ones the other); at least one of the two changes, and the preset's own
   sound keeps coming back. A preset that needs what the engine holds once for every voice -- the seasons' rotation,
   Talbot's system, or a landscape for Aurora other than the playing preset's -- is no guest. The Figures page has the
@@ -319,6 +320,11 @@
   the preset as it is. Answer (0.5): the second conductor waits for the first to speak and answers shortly after. Pace
   (1): how often anything begins. A note keeps what it began with; the frame waits for the longest attack Vary allows.
   The frame's pieces stand still less often (still 10 and field 20 in a hundred, were 20 and 25).
+- **Journeys keep their key** (27.11.2026, as in Noctuary). A journey's step came in its preset's own key, a semitone
+  or a tritone from the step before as often as not, while both sounded through the glide. A step now keeps its own
+  key unless it lies a semitone or a tritone from the one before; then it comes in the same key, or the fifth
+  (`journeyKey`, Journey.h; the instrument, `empy_render --journey` and Empyrean Journeys). The first step keeps its own.
+
 ## 1.0.0 (17.10.2026)
 
 The first public release: an additive synthesizer that does on a graphics card what no processor could -- and then

@@ -783,6 +783,7 @@ private:
     std::string                         m_slotMods[2];     ///< the slots' matrices (for the state)
     additiv::Journey                    m_journey;         ///< the journey under way
     additiv::JourneyPlayer              m_journeyPlayer;   ///< its clock and step
+    bool m_journeyKeyed = false;   ///< a step of the journey has played: the next comes in its key (journeyKey)
     double                              m_journeyLastTick = 0.0;   ///< seconds of the last tick, 0 before the first
     additiv::Journey                    m_draft;                   ///< the journey being written
     additiv::Landscape                  m_userLand;                ///< the player's own landscape, as read

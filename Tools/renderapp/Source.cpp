@@ -269,8 +269,14 @@ public:
         double               glide = 0.0;
         const double         dt = frames / SampleRate;
         if ( m_player.advance( dt, st, glide ) && m_time + dt < m_seconds )
-        {   // a step begins, as the instrument does it on a journey (not the one after the end)
-            applyStep( *m_engine, st.m_preset, std::max( glide, 0.5 ), m_own );
+        {   // a step begins, as the instrument does it on a journey (not the one after the end), in the key of the one
+            // before it or a fifth from it (journeyKey, 27.11.2026)
+            const int from = static_cast<int>( std::lround( m_engine->param( additiv::ParamIdE::ROOT_NOTE ) ) );
+            if ( applyStep( *m_engine, st.m_preset, std::max( glide, 0.5 ), m_own ) )
+                m_engine->setParam( additiv::ParamIdE::ROOT_NOTE,
+                                    static_cast<float>( additiv::journeyKey(
+                                        from, static_cast<int>( std::lround(
+                                                  m_engine->param( additiv::ParamIdE::ROOT_NOTE ) ) ) ) ) );
             const std::lock_guard<std::mutex> hold( m_lock );
             m_step = st.m_preset;
         }

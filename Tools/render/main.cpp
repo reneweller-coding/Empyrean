@@ -720,8 +720,12 @@ int main( int argc, char **argv )
             {
                 const int index = findPreset( st.m_preset.c_str() );
                 if ( index >= 0 )
-                {
+                {   // the step in the key of the one before it or a fifth from it (journeyKey), as the instrument
+                    const int from = static_cast<int>( std::lround( e.param( ParamIdE::ROOT_NOTE ) ) );
                     e.loadPreset( index, std::max( glide, 0.5 ) );
+                    e.setParam( ParamIdE::ROOT_NOTE,
+                                static_cast<float>( journeyKey(
+                                    from, static_cast<int>( std::lround( e.param( ParamIdE::ROOT_NOTE ) ) ) ) ) );
                     e.setParam( ParamIdE::BRAIN_ON, 1.0f );
                     if ( cast != "off" ) castNow( index, player.step() );
                 }

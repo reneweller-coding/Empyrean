@@ -1294,6 +1294,7 @@ bool AdditivProcessor::startJourney( const JourneyEntry &entry )
     m_journeyPlayer.setSkip( m_neverAgain );
     m_journeyPlayer.start( m_journey, static_cast<std::uint64_t>( juce::Time::currentTimeMillis() ) | 1ull, 0 );
     m_journeyLastTick = 0.0;
+    m_journeyKeyed = false;   // the first step in its own key
     journeyTick();   // the first step begins now
     return true;
 }
@@ -1311,6 +1312,8 @@ void AdditivProcessor::journeyTick()
     const int index = additiv::findPreset( st.m_preset.c_str() );
     const int own =
         index < 0 ? findUserPreset( juce::String( st.m_preset ) ) : -1;   // one of the player's presets by that name
+    // A step comes in the key of the one before it or a fifth from it (journeyKey, 27.11.2026); the first its own.
+    const int from = m_journeyKeyed ? juce::roundToInt( value( static_cast<int>( ParamIdE::ROOT_NOTE ) ) ) : -1;
     if ( index >= 0 )
         applyPreset( index,
                      std::max( glide, 0.5 ) );   // a name the bank no longer has: nothing changes until the next step
@@ -1319,6 +1322,11 @@ void AdditivProcessor::journeyTick()
     // A journey is listened to, not played: the conductor plays on through a preset made for the
     // hands (it would stop for the whole of that step).
     if ( index >= 0 || own >= 0 ) setValue( static_cast<int>( ParamIdE::BRAIN_ON ), 1.0f );
+    if ( ( index >= 0 || own >= 0 ) && from >= 0 )
+        setValue( static_cast<int>( ParamIdE::ROOT_NOTE ),
+                  static_cast<float>( additiv::journeyKey(
+                      from, juce::roundToInt( value( static_cast<int>( ParamIdE::ROOT_NOTE ) ) ) ) ) );
+    m_journeyKeyed = m_journeyKeyed || index >= 0 || own >= 0;
 }
 
 juce::String AdditivProcessor::journeyStatus() const
