@@ -530,7 +530,9 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
     // The cast (27.11.2026, plan M1 .. M3) beside them: no page of its own yet.
     page( "Figures", { { "Chords", F::MOTION, IdsT{ ParamIdE::BRAIN_FRAME } },
                        { "Cast", F::MOTION,
-                         IdsT{ ParamIdE::CAST_ON, ParamIdE::CAST_PIECES, ParamIdE::CAST_SPLIT, ParamIdE::CAST_LEVEL },
+                         IdsT{ ParamIdE::CAST_ON, ParamIdE::CAST_PIECES, ParamIdE::CAST_SPLIT, ParamIdE::CAST_LEVEL,
+                               ParamIdE::NOTE_VARY, ParamIdE::PIECE_FORM, ParamIdE::BRAIN2_ANSWER,
+                               ParamIdE::BRAIN_PACE },
                          IdsT{ ParamIdE::CAST_ON } },
                        { "Figures", F::MOTION,
                          IdsT{ ParamIdE::FIGURES, ParamIdE::FIGURE_EVERY, ParamIdE::FIGURE_NOTES, ParamIdE::FIGURE_PACE,

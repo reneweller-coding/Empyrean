@@ -1021,6 +1021,16 @@ private:
         float m_preTotal = 0.0f;   ///< the premonition's whole length for this note
         float m_suck = 0.0f;       ///< 1 .. 0 over 0.15 s after the note began: the swell drawn into it
         int   m_cast = 0;          ///< the cast (plan M1): its sound, 0 home, 1 .. CastGuests a guest
+        // Plan M4 and M6: what a conductor's note began with (1 and 0: as the preset is)
+        float m_formBright = 1.0f;    ///< Form: its brightness against the preset's (0.7 .. 1)
+        float m_varyBright = 1.0f;    ///< Vary: its brightness, times
+        float m_varyWidth = 1.0f;     ///< Vary: its cloud's width, times
+        float m_varyAttack = 1.0f;    ///< Vary: its attack, times (0.75 .. 1.5 at Vary 1)
+        float m_breathDepth = 1.0f;   ///< Vary: its breath's depth, times (where the preset breathes)
+        float m_breathRate = 1.0f;    ///< Vary: its breath's rate, times
+        float m_swellDb = 0.0f;       ///< Vary: its level's slow swell, dB either way (where the preset does not breathe)
+        float m_swellHz = 0.03f;      ///< the swell's rate, Hz (a period of 20 .. 60 s)
+        float m_swellPhase = 0.0f;    ///< and where it begins, radians
         int   m_nextCast = 0;      ///< the sound of the note waiting for it while it is stolen
     };
 

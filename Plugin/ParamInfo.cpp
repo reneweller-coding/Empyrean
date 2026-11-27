@@ -169,6 +169,14 @@ const Info InfoTable[] = {
     { "cast_split", "How often a note's sound goes by its register (one sound under the middle, the other over it) "
                     "rather than by its conductor (the first conductor one sound, the second the other)." },
     { "cast_level", "The guests' notes against this preset's own, in dB." },
+    { "note_vary", "Every conductor's note a little different: brightness, width, attack, place, and a slow swell of "
+                   "its level. 0: every note alike." },
+    { "piece_form", "A piece sets out, rises and recedes: at its edges fewer notes, darker and farther, at its height "
+                    "the preset as it is. 0: every moment of a piece alike." },
+    { "brain2_answer", "The second conductor waits for the first to speak and answers shortly after, rather than "
+                       "keeping its own clock. 0: its own clock." },
+    { "brain_pace", "How often anything begins: gaps, holds and the chords' dwell divided by it -- as many voices, "
+                    "changing more often. 1: as before." },
     { "key_dark", "Low notes darker: partials over 24 times the note (1.5 to 14 kHz) roll off. 0: as bright as "
                   "the spectrum." },
     { "tame", "The highs taken down where they stand over Robert Rich's calm recordings: shelves at 2 and 6 kHz, up to "

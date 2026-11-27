@@ -311,7 +311,14 @@
   Cast row (Cast, Cast Pieces, Registers, Guest Level); a player's own preset has no guests. `empy_render --cast
   auto|off|"Name;Name;Name"` (off by default) and `--cast-force N`; `--note-log` prints the sound each conductor's note
   took (`C,<s>,<note>,<source>,<sound>`).
-
+- **Every note a little different, and pieces with a form** (27.11.2026, plan "Motion"). Vary (0.3 by default, the
+  Cast row): each conductor's note begins with its own brightness (+-15 % at 1), cloud width (+-25 %), attack (0.75 to
+  1.5 times) and place (+-0.08), and a slow swell of its level (up to 2 dB, a period of 20 to 60 s) -- where the preset
+  breathes, its breath's depth and rate are varied instead. Form (0.5): a piece sets out, rises and recedes -- at its
+  edges the conductors play fewer notes, darker (by up to Form x 30 %) and farther (by up to Form x 0.2); at its height
+  the preset as it is. Answer (0.5): the second conductor waits for the first to speak and answers shortly after. Pace
+  (1): how often anything begins. A note keeps what it began with; the frame waits for the longest attack Vary allows.
+  The frame's pieces stand still less often (still 10 and field 20 in a hundred, were 20 and 25).
 ## 1.0.0 (17.10.2026)
 
 The first public release: an additive synthesizer that does on a graphics card what no processor could -- and then

@@ -5814,6 +5814,9 @@ int main( int argc, char **argv )
             e->setParam( ParamIdE::FIGURE_NOTES, 4.0f );
             e->setParam( ParamIdE::FIGURE_EVERY, 28.8f );
             e->setParam( ParamIdE::FIGURE_PACE, 1.71f );
+            // the conductors as dense as before Form and Answer (27.11.2026): the ring fills within the first minute
+            e->setParam( ParamIdE::PIECE_FORM, 0.0f );
+            e->setParam( ParamIdE::BRAIN2_ANSWER, 0.0f );
             opened = openOffline( *e, true );
         }
         if ( !opened ) Engine::M_NoteTrace = nullptr;
@@ -6430,6 +6433,7 @@ int main( int argc, char **argv )
     {
         static std::vector<std::array<int, 2>> cast;   // M_CastTrace is a plain function: (sound, after the swap)
         static bool                            swapped = false;
+        static const Engine                   *watched = nullptr;   // whose first place may be waiting
         cast.clear();
         swapped = false;
         const int index = findPreset( "Crimson Giant" );
@@ -6457,7 +6461,13 @@ int main( int argc, char **argv )
         };
         std::vector<float> plain, off, forced;
         if ( opened ) opened = play( 0, plain ) != nullptr && play( 1, off ) != nullptr;
-        Engine::M_CastTrace = []( double, int, int, int sound ) { cast.push_back( { sound, swapped ? 1 : 0 } ); };
+        // after the swap only the notes that begin while the first place still waits count (once seated, the forced
+        // notes take its new guest)
+        Engine::M_CastTrace = []( double, int, int, int sound )
+        {
+            if ( !swapped || ( watched != nullptr && watched->castWaiting( 1 ) ) )
+                cast.push_back( { sound, swapped ? 1 : 0 } );
+        };
         bool   waited = false, homeMeanwhile = true, seated = false;
         int    under = 0;
         double seatedAfter = 0.0;
@@ -6468,18 +6478,22 @@ int main( int argc, char **argv )
             if ( opened )
             {   // a new set: the first place's guest changes while its voices sound
                 under = e->castVoices( 1 );
+                watched = e.get();
                 const float *again[Engine::CastGuests] = { ptr[1], ptr[2], ptr[0] };
                 e->setCastGuests( again, n );
                 swapped = true;
                 (void)render( *e, 2.0 );
                 waited = e->castWaiting( 1 ) && e->castVoices( 1 ) > 0;
-                e->setParam( ParamIdE::BRAIN_ON, 0.0f );   // the old guest's notes let go and ring out (a long release)
+                // both conductors stop: the old guest's notes let go and ring out (a long release), the place is seated
+                e->setParam( ParamIdE::BRAIN_ON, 0.0f );
+                e->setParam( ParamIdE::BRAIN2_ON, 0.0f );
                 for ( int k = 0; k < 15 && !seated; ++k )
                 {
                     (void)render( *e, 20.0 );
-                    seated = !e->castWaiting( 1 ) && e->castVoices( 1 ) == 0;
+                    seated = !e->castWaiting( 1 );
                     seatedAfter = 20.0 * ( k + 1 );
                 }
+                watched = nullptr;
             }
         }
         Engine::M_CastTrace = nullptr;

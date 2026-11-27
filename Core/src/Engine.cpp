@@ -1447,7 +1447,10 @@ void Engine::readBrainParams()
     // lets no voice go before it has arrived (26.11.2026: 90 notes of the music audit's 200 hours went before their
     // attack, 22 without the frame); the arrival repairs stay off (m_arrive 0), as decided on 20.11.2026.
     m_bp.m_frame = g( ParamIdE::BRAIN_FRAME );
-    m_bp.m_attack = g( ParamIdE::ATTACK );
+    // Vary (plan M6) lengthens a note's attack by up to 1.5 times at 1: the frame waits for the longest.
+    m_bp.m_attack = g( ParamIdE::ATTACK ) * std::pow( 1.5f, std::clamp( g( ParamIdE::NOTE_VARY ), 0.0f, 1.0f ) );
+    m_bp.m_form = std::clamp( g( ParamIdE::PIECE_FORM ), 0.0f, 1.0f );   // plan M4: the density behind it is the lead's
+    m_bp.m_pace = std::clamp( g( ParamIdE::BRAIN_PACE ), 0.5f, 4.0f );   // both conductors (copied below)
     m_bp.m_spectrum = &m_brainSpec;
     // The rest a pitch keeps after it is let go before the conductor may take it again (20.11.2026). Noctuary's presets
     // set it (thirty seconds is its rule; its library 33 to 111, about nine tenths of the rate); Empyrean had no knob for
@@ -1467,6 +1470,7 @@ void Engine::readBrainParams()
     m_bp2.m_density = static_cast<int>( std::lround( g( ParamIdE::BRAIN2_DENSITY ) ) );
     m_bp2.m_rateSeconds = g( ParamIdE::BRAIN2_RATE );
     m_bp2.m_retrigger = pitchRest( m_bp2.m_rateSeconds );
+    m_bp2.m_answer = std::clamp( g( ParamIdE::BRAIN2_ANSWER ), 0.0f, 1.0f );   // plan M7
     m_bp2.m_holdMin = 2.0f * m_bp.m_holdMin;
     m_bp2.m_holdMax = 2.0f * m_bp.m_holdMax;
     m_bp2.m_low = std::clamp( m_bp.m_low + m_blk.m_brain2Interval, 12, 115 );
@@ -1913,6 +1917,42 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_glow.fill( 0.0f );
     v.m_glowTarget.fill( 0.0f );
     v.m_subOn = ( v.m_cast > 0 ? m_guests[static_cast<size_t>( v.m_cast - 1 )].m_blk : m_blk ).m_subharmonics > 0.0f;
+    // Plan M4 and M6: a conductor's note takes the piece's form and its own small differences when it begins, and keeps
+    // them. Form: at the piece's edges darker (by up to Form x 30 %) and farther (by up to Form x 0.2); at its height
+    // as the preset is. Vary: brightness +-15 %, width +-25 %, attack x0.75 .. x1.5, the plane +-0.08, all times Vary,
+    // and a slow swell of up to 2 dB x Vary (where the preset breathes, its breath's depth and rate varied instead).
+    v.m_formBright = v.m_varyBright = v.m_varyWidth = v.m_varyAttack = v.m_breathDepth = v.m_breathRate = 1.0f;
+    v.m_swellDb = 0.0f;
+    if ( source == 1 || source == 2 )
+    {
+        const float form = std::clamp( cur( ParamIdE::PIECE_FORM ), 0.0f, 1.0f );
+        const float a = std::clamp( m_brain.pieceArc(), 0.0f, 1.0f );
+        v.m_formBright = 1.0f - 0.3f * form * ( 1.0f - a );
+        v.m_place = std::clamp( v.m_place + 0.2f * form * ( 1.0f - a ), 0.0f, 1.0f );
+        const float vary = std::clamp( cur( ParamIdE::NOTE_VARY ), 0.0f, 1.0f );
+        if ( vary > 0.0f )
+        {
+            auto bi = [this]() { return 2.0f * m_castRng.uniform() - 1.0f; };
+            v.m_varyBright = 1.0f + 0.15f * vary * bi();
+            v.m_varyWidth = 1.0f + 0.25f * vary * bi();
+            v.m_varyAttack = std::exp2( vary * ( -0.4150375f + m_castRng.uniform() ) );   // log2 0.75 .. log2 1.5
+            v.m_place = std::clamp( v.m_place + 0.08f * vary * bi(), 0.0f, 1.0f );
+            const float depth = bi(), rate = bi(), period = 20.0f + 40.0f * m_castRng.uniform();
+            if ( m_blk.m_breath > 0.0f )
+            {
+                v.m_breathDepth = 1.0f + 0.5f * vary * depth;
+                v.m_breathRate = 1.0f + 0.5f * vary * rate;
+            }
+            else
+            {
+                v.m_swellDb = 2.0f * vary * ( 0.5f + 0.5f * std::fabs( depth ) );
+                v.m_swellHz = 1.0f / period;
+                v.m_swellPhase = 3.1415927f * ( rate + 1.0f );
+            }
+        }
+        v.m_distance = v.m_place;
+        v.m_prevDistance = v.m_place;
+    }
     v.m_sub.fill( 0.0f );
     if ( !m_audit ) m_cloud.voice( i ).m_releaseAt = -1.0f;
 }
@@ -5547,7 +5587,7 @@ void Engine::renderBlock()
         if ( v.m_source == FigureSource )   // a figure's note: a line with its own envelope, not the pad's
             v.m_env.setTimes( m_blk.m_figAttack, 1.5f, 0.55f, m_blk.m_figRelease );
         else
-            v.m_env.setTimes( m_blk.m_attack, m_blk.m_decay, m_blk.m_sustain, m_blk.m_release );
+            v.m_env.setTimes( m_blk.m_attack * v.m_varyAttack, m_blk.m_decay, m_blk.m_sustain, m_blk.m_release );
         // Premonition: before the note its swell -- rising as a reverb does backwards, a quarter of the way an e-fold
         // -- the cloud wide and far; at its start the swell is drawn into the note over 0.15 s.
         float preWide = 0.0f;
@@ -5618,8 +5658,9 @@ void Engine::renderBlock()
         }
         // Breath: the voice's plane wanders (Noctuary's "the room breathes"); Doppler: coming closer
         // raises it, receding lowers it.
-        v.m_distance = std::clamp(
-            v.m_place + 0.35f * m_blk.m_breath * v.m_breath.update( dtf, m_blk.m_breathRate, m_side ), 0.0f, 1.0f );
+        v.m_distance = std::clamp( v.m_place + 0.35f * m_blk.m_breath * v.m_breathDepth *
+                                                   v.m_breath.update( dtf, m_blk.m_breathRate * v.m_breathRate, m_side ),
+                                   0.0f, 1.0f );
         const float  velocity = ( v.m_distance - v.m_prevDistance ) / dtf * MetresPerUnit;
         const double doppler =
             v.m_restart ? 1.0 : 1.0 - static_cast<double>( m_blk.m_doppler * velocity / SpeedOfSound );
@@ -5686,6 +5727,9 @@ void Engine::renderBlock()
                              : m_castGain;
         cv.m_level = level * lm * std::exp2( expr( MpeTargetE::LEVEL ) );   // up to 6 dB
         cv.m_gain = gain * m_rissetGain;   // Risset's pulse (Phase 30), 1 when it is off
+        if ( v.m_swellDb > 0.0f )   // Vary (plan M6): the note's slow swell; the card ramps the gain across the block
+            cv.m_gain *= std::exp2( 0.16609640f * v.m_swellDb *
+                                    std::sin( 6.2831853f * v.m_swellHz * static_cast<float>( v.m_age ) + v.m_swellPhase ) );
         // MPE's Brightness: the tilt flattened (or steepened) by up to 0.6 and the window opened by up
         // to a half -- the window alone moves little under a falling spectrum.
         cv.m_tilt = std::max( 0.0f, m_blk.m_tilt - 0.6f * expr( MpeTargetE::BRIGHTNESS ) );
@@ -5818,6 +5862,9 @@ void Engine::renderBlock()
         applyMotion( guest ? static_cast<MotionKindE>( std::clamp( m_blk.m_motion, 0, NumMotions - 1 ) ) : motion, cv,
                      m_blk.m_motionRate,
                      std::clamp( m_blk.m_motionDepth * ( 1.0f + expr( MpeTargetE::MOTION ) ), 0.0f, 1.0f ) );
+        // Form and Vary (plan M4, M6): what the note began with.
+        cv.m_brightness = std::clamp( cv.m_brightness * v.m_formBright * v.m_varyBright, 0.0f, 1.0f );
+        cv.m_width *= v.m_varyWidth;
         if ( guest ) m_blk = homeBlk;
         v.m_restart = false;
         v.m_onset = 0;

@@ -445,6 +445,10 @@ enum class ParamIdE : int
     CAST_PIECES,   ///< switch: a new cast with every piece of the frame (plan M2)
     CAST_SPLIT,    ///< 0 .. 1: how often a note's sound goes by its register rather than its conductor (plan M3)
     CAST_LEVEL,    ///< dB, -12 .. +6: the guests' notes against home's
+    NOTE_VARY,     ///< 0 .. 1: every conductor's note a little different (plan M6)
+    PIECE_FORM,    ///< 0 .. 1: a piece sets out, rises and recedes (plan M4; the conductors' m_form)
+    BRAIN2_ANSWER,   ///< 0 .. 1: the second conductor answers the first (plan M7; its m_answer)
+    BRAIN_PACE,      ///< 0.5 .. 4: how often anything begins, both conductors (their m_pace; 1 as before)
     COUNT       ///< number of parameters
 };
 
