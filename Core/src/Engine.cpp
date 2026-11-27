@@ -8,6 +8,7 @@
 
 #include "additiv/Landscape.h"
 #include "additiv/Motion.h"
+#include "additiv/PresetMap.h"
 #include "additiv/Presets.h"
 #include "additiv/Shapes.h"
 #include "additiv/Spectrum.h"
@@ -614,6 +615,12 @@ void Engine::beginPiece( double controlRate )
     m_figLeft.store( 0, std::memory_order_relaxed );
     for ( auto &l : m_figLog ) l.store( -1, std::memory_order_relaxed );
     m_stepWas = param( ParamIdE::AUTO_STEP ) >= 0.5f;
+    // The cast (plan M1 .. M3): its own dice; the guests set stay.
+    m_castRng.seed( static_cast<std::uint64_t>( m_cfg.m_seed ) * 0xD1B54A32D192ED03ull + 0xCA57ull );
+    m_castA = 0;
+    m_castB = 1;
+    m_castPiece = -1;
+    m_castNow = 0;
 }
 
 void Engine::auditConductor( double seconds, const EngineConfig &config, double dt, int paramEvery,
@@ -696,6 +703,7 @@ void Engine::auditVoices( double dt )
                 continue;
             }
             v.m_stealing = false;
+            m_castNow = v.m_nextCast;
             if ( v.m_next.m_type == 0 )
                 beginOn( i, v.m_next.m_note, v.m_next.m_velocity, v.m_nextDistance, v.m_nextSource, 0,
                          v.m_next.m_channel );
@@ -1116,6 +1124,96 @@ void Engine::runOwnModulators( float dt )
     }
 }
 
+template <class GetT> void Engine::fillBlock( Block &b, GetT g )
+{
+    b.m_master = dbToGain( g( ParamIdE::MASTER_GAIN ) );
+    b.m_partials = static_cast<int>( std::lround( g( ParamIdE::PARTIALS ) ) );
+    b.m_tilt = g( ParamIdE::TILT );
+    b.m_brightness = g( ParamIdE::BRIGHTNESS );
+    b.m_oddEven = g( ParamIdE::ODD_EVEN );
+    b.m_inharmonicB = inharmonicB( g( ParamIdE::INHARMONIC ) );
+    b.m_stretch = g( ParamIdE::STRETCH ) / 1200.0f;
+    b.m_shift = g( ParamIdE::SHIFT );
+    b.m_purity = g( ParamIdE::PURITY );
+    b.m_width = g( ParamIdE::CLOUD_WIDTH ) * ( 1.0f - PurityNarrowing * b.m_purity );
+    b.m_widthSlope = g( ParamIdE::WIDTH_SLOPE );
+    b.m_drift = g( ParamIdE::DRIFT );
+    b.m_driftRate = g( ParamIdE::DRIFT_RATE );
+    b.m_shimmer = g( ParamIdE::SHIMMER );
+    b.m_shimmerRate = g( ParamIdE::SHIMMER_RATE );
+    b.m_streams = std::clamp( static_cast<int>( std::lround( g( ParamIdE::STREAMS ) ) ), 0, NumStreams - 1 );
+    b.m_streamDepth = g( ParamIdE::STREAM_DEPTH );
+    b.m_streamRate = g( ParamIdE::STREAM_RATE );
+    b.m_fusion = g( ParamIdE::FUSION );
+    b.m_pressure = g( ParamIdE::PRESSURE );
+    b.m_pressureRate = g( ParamIdE::PRESSURE_RATE );
+    b.m_stereo = g( ParamIdE::STEREO );
+    b.m_air = g( ParamIdE::AIR );
+    b.m_airCenter = g( ParamIdE::AIR_CENTER );
+    b.m_airWidth = g( ParamIdE::AIR_WIDTH );
+    b.m_airJitter = g( ParamIdE::AIR_JITTER );
+    b.m_filterModel = static_cast<int>( std::lround( g( ParamIdE::FILTER_MODEL ) ) );
+    b.m_cutoff = g( ParamIdE::CUTOFF );
+    b.m_resonance = g( ParamIdE::RESONANCE );
+    b.m_filterEnv = g( ParamIdE::FILTER_ENV );
+    b.m_keyTrack = g( ParamIdE::KEY_TRACK );
+    b.m_filterDrift = g( ParamIdE::FILTER_DRIFT );
+    b.m_motion = static_cast<int>( std::lround( g( ParamIdE::MOTION ) ) );
+    b.m_motionRate = g( ParamIdE::MOTION_RATE );
+    b.m_motionDepth = g( ParamIdE::MOTION_DEPTH );
+    b.m_attack = g( ParamIdE::ATTACK );
+    b.m_decay = g( ParamIdE::DECAY );
+    b.m_sustain = g( ParamIdE::SUSTAIN );
+    b.m_release = g( ParamIdE::RELEASE );
+    b.m_refPitch = g( ParamIdE::REF_PITCH );
+    b.m_tide = g( ParamIdE::TIDE );
+    b.m_tidePeriod = g( ParamIdE::TIDE_PERIOD );
+    b.m_depth = g( ParamIdE::DEPTH );
+    b.m_keysDepth = g( ParamIdE::KEYS_DEPTH );
+    b.m_farLevel = g( ParamIdE::FAR_LEVEL );
+    b.m_presence = g( ParamIdE::PRESENCE );
+    b.m_padLowCut = g( ParamIdE::PAD_LOW_CUT );
+    b.m_breath = g( ParamIdE::BREATH );
+    b.m_breathRate = g( ParamIdE::BREATH_RATE );
+    b.m_doppler = g( ParamIdE::DOPPLER );
+    b.m_brain2 = g( ParamIdE::BRAIN2_ON ) >= 0.5f;
+    b.m_brain2Interval = static_cast<int>( std::lround( g( ParamIdE::BRAIN2_INTERVAL ) ) );
+    b.m_brain2Depth = g( ParamIdE::BRAIN2_DEPTH );
+    b.m_figures = std::clamp( static_cast<int>( std::lround( g( ParamIdE::FIGURES ) ) ), 0, MaxFigures );
+    b.m_figEvery = std::max( g( ParamIdE::FIGURE_EVERY ), 1.0f );
+    b.m_figNotes = std::clamp( static_cast<int>( std::lround( g( ParamIdE::FIGURE_NOTES ) ) ), 1, FigureNotes );
+    b.m_figPace = std::max( g( ParamIdE::FIGURE_PACE ), 0.05f );
+    b.m_figChange = std::clamp( g( ParamIdE::FIGURE_CHANGE ), 0.0f, 1.0f );
+    b.m_figRegister = static_cast<int>( std::lround( g( ParamIdE::FIGURE_REGISTER ) ) );
+    b.m_figLevel = std::clamp( g( ParamIdE::FIGURE_LEVEL ), 0.0f, 1.0f );
+    b.m_figAttack = std::max( g( ParamIdE::FIGURE_ATTACK ), 0.001f );
+    b.m_figRelease = std::max( g( ParamIdE::FIGURE_RELEASE ), 0.05f );
+    b.m_figDepth = std::clamp( g( ParamIdE::FIGURE_DEPTH ), 0.0f, 1.0f );
+    b.m_figPure = std::clamp( g( ParamIdE::FIGURE_PURE ), 0.0f, 1.0f );
+    b.m_overblow = g( ParamIdE::OVERBLOW );
+    b.m_overblowTime = g( ParamIdE::OVERBLOW_TIME );
+    b.m_seasons = g( ParamIdE::SEASONS );
+    b.m_seasonTime = g( ParamIdE::SEASON_TIME );
+    b.m_avalanche = g( ParamIdE::AVALANCHE );
+    b.m_avalancheRate = g( ParamIdE::AVALANCHE_RATE );
+    b.m_avalancheGlow = g( ParamIdE::AVALANCHE_GLOW );
+    b.m_subharmonics = g( ParamIdE::SUBHARMONICS );
+    b.m_subTime = g( ParamIdE::SUB_TIME );
+    b.m_horizon = g( ParamIdE::HORIZON );
+    b.m_horizonRatio = std::exp2( g( ParamIdE::HORIZON_HEIGHT ) );
+    b.m_grain = g( ParamIdE::GRAIN );
+    b.m_grainLength = g( ParamIdE::GRAIN_LENGTH );
+    b.m_grainDuty = g( ParamIdE::GRAIN_DENSITY );
+    b.m_talbot = g( ParamIdE::TALBOT );
+    b.m_talbotMode = std::round( g( ParamIdE::TALBOT_MODE ) );
+    b.m_talbotTime = g( ParamIdE::TALBOT_TIME );
+    b.m_premonition = g( ParamIdE::PREMONITION );
+    b.m_premonitionTime = g( ParamIdE::PREMONITION_TIME );
+    b.m_lines = g( ParamIdE::LINES );
+    b.m_zeeman = g( ParamIdE::ZEEMAN );
+    b.m_lineHeat = g( ParamIdE::LINE_HEAT );
+}
+
 void Engine::readParams()
 {
     // What plays before the matrix: the knobs, the A/B morph, or a glide between (Morph.h).
@@ -1321,90 +1419,7 @@ void Engine::readParams()
                 m_cur[static_cast<size_t>( ParamIdE::CUTOFF )] * std::exp2( 2.0f * ( e - 0.5f ) ), 40.0f, 18000.0f );
         }
     }
-    auto g = [this]( ParamIdE id ) { return cur( id ); };
-    m_blk.m_master = dbToGain( g( ParamIdE::MASTER_GAIN ) );
-    m_blk.m_partials = static_cast<int>( std::lround( g( ParamIdE::PARTIALS ) ) );
-    m_blk.m_tilt = g( ParamIdE::TILT );
-    m_blk.m_brightness = g( ParamIdE::BRIGHTNESS );
-    m_blk.m_oddEven = g( ParamIdE::ODD_EVEN );
-    m_blk.m_inharmonicB = inharmonicB( g( ParamIdE::INHARMONIC ) );
-    m_blk.m_stretch = g( ParamIdE::STRETCH ) / 1200.0f;
-    m_blk.m_shift = g( ParamIdE::SHIFT );
-    m_blk.m_purity = g( ParamIdE::PURITY );
-    m_blk.m_width = g( ParamIdE::CLOUD_WIDTH ) * ( 1.0f - PurityNarrowing * m_blk.m_purity );
-    m_blk.m_widthSlope = g( ParamIdE::WIDTH_SLOPE );
-    m_blk.m_drift = g( ParamIdE::DRIFT );
-    m_blk.m_driftRate = g( ParamIdE::DRIFT_RATE );
-    m_blk.m_shimmer = g( ParamIdE::SHIMMER );
-    m_blk.m_shimmerRate = g( ParamIdE::SHIMMER_RATE );
-    m_blk.m_streams = std::clamp( static_cast<int>( std::lround( g( ParamIdE::STREAMS ) ) ), 0, NumStreams - 1 );
-    m_blk.m_streamDepth = g( ParamIdE::STREAM_DEPTH );
-    m_blk.m_streamRate = g( ParamIdE::STREAM_RATE );
-    m_blk.m_fusion = g( ParamIdE::FUSION );
-    m_blk.m_pressure = g( ParamIdE::PRESSURE );
-    m_blk.m_pressureRate = g( ParamIdE::PRESSURE_RATE );
-    m_blk.m_stereo = g( ParamIdE::STEREO );
-    m_blk.m_air = g( ParamIdE::AIR );
-    m_blk.m_airCenter = g( ParamIdE::AIR_CENTER );
-    m_blk.m_airWidth = g( ParamIdE::AIR_WIDTH );
-    m_blk.m_airJitter = g( ParamIdE::AIR_JITTER );
-    m_blk.m_filterModel = static_cast<int>( std::lround( g( ParamIdE::FILTER_MODEL ) ) );
-    m_blk.m_cutoff = g( ParamIdE::CUTOFF );
-    m_blk.m_resonance = g( ParamIdE::RESONANCE );
-    m_blk.m_filterEnv = g( ParamIdE::FILTER_ENV );
-    m_blk.m_keyTrack = g( ParamIdE::KEY_TRACK );
-    m_blk.m_filterDrift = g( ParamIdE::FILTER_DRIFT );
-    m_blk.m_motion = static_cast<int>( std::lround( g( ParamIdE::MOTION ) ) );
-    m_blk.m_motionRate = g( ParamIdE::MOTION_RATE );
-    m_blk.m_motionDepth = g( ParamIdE::MOTION_DEPTH );
-    m_blk.m_attack = g( ParamIdE::ATTACK );
-    m_blk.m_decay = g( ParamIdE::DECAY );
-    m_blk.m_sustain = g( ParamIdE::SUSTAIN );
-    m_blk.m_release = g( ParamIdE::RELEASE );
-    m_blk.m_refPitch = g( ParamIdE::REF_PITCH );
-    m_blk.m_tide = g( ParamIdE::TIDE );
-    m_blk.m_tidePeriod = g( ParamIdE::TIDE_PERIOD );
-    m_blk.m_depth = g( ParamIdE::DEPTH );
-    m_blk.m_keysDepth = g( ParamIdE::KEYS_DEPTH );
-    m_blk.m_farLevel = g( ParamIdE::FAR_LEVEL );
-    m_blk.m_presence = g( ParamIdE::PRESENCE );
-    m_blk.m_padLowCut = g( ParamIdE::PAD_LOW_CUT );
-    m_blk.m_breath = g( ParamIdE::BREATH );
-    m_blk.m_breathRate = g( ParamIdE::BREATH_RATE );
-    m_blk.m_doppler = g( ParamIdE::DOPPLER );
-    m_blk.m_brain2 = g( ParamIdE::BRAIN2_ON ) >= 0.5f;
-    m_blk.m_brain2Interval = static_cast<int>( std::lround( g( ParamIdE::BRAIN2_INTERVAL ) ) );
-    m_blk.m_brain2Depth = g( ParamIdE::BRAIN2_DEPTH );
-    m_blk.m_figures = std::clamp( static_cast<int>( std::lround( g( ParamIdE::FIGURES ) ) ), 0, MaxFigures );
-    m_blk.m_figEvery = std::max( g( ParamIdE::FIGURE_EVERY ), 1.0f );
-    m_blk.m_figNotes = std::clamp( static_cast<int>( std::lround( g( ParamIdE::FIGURE_NOTES ) ) ), 1, FigureNotes );
-    m_blk.m_figPace = std::max( g( ParamIdE::FIGURE_PACE ), 0.05f );
-    m_blk.m_figChange = std::clamp( g( ParamIdE::FIGURE_CHANGE ), 0.0f, 1.0f );
-    m_blk.m_figRegister = static_cast<int>( std::lround( g( ParamIdE::FIGURE_REGISTER ) ) );
-    m_blk.m_figLevel = std::clamp( g( ParamIdE::FIGURE_LEVEL ), 0.0f, 1.0f );
-    m_blk.m_figAttack = std::max( g( ParamIdE::FIGURE_ATTACK ), 0.001f );
-    m_blk.m_figRelease = std::max( g( ParamIdE::FIGURE_RELEASE ), 0.05f );
-    m_blk.m_figDepth = std::clamp( g( ParamIdE::FIGURE_DEPTH ), 0.0f, 1.0f );
-    m_blk.m_figPure = std::clamp( g( ParamIdE::FIGURE_PURE ), 0.0f, 1.0f );
-    m_blk.m_overblow = g( ParamIdE::OVERBLOW );
-    m_blk.m_overblowTime = g( ParamIdE::OVERBLOW_TIME );
-    m_blk.m_seasons = g( ParamIdE::SEASONS );
-    m_blk.m_seasonTime = g( ParamIdE::SEASON_TIME );
-    m_blk.m_avalanche = g( ParamIdE::AVALANCHE );
-    m_blk.m_avalancheRate = g( ParamIdE::AVALANCHE_RATE );
-    m_blk.m_avalancheGlow = g( ParamIdE::AVALANCHE_GLOW );
-    m_blk.m_subharmonics = g( ParamIdE::SUBHARMONICS );
-    m_blk.m_subTime = g( ParamIdE::SUB_TIME );
-    m_blk.m_horizon = g( ParamIdE::HORIZON );
-    m_blk.m_horizonRatio = std::exp2( g( ParamIdE::HORIZON_HEIGHT ) );
-    m_blk.m_grain = g( ParamIdE::GRAIN );
-    m_blk.m_grainLength = g( ParamIdE::GRAIN_LENGTH );
-    m_blk.m_grainDuty = g( ParamIdE::GRAIN_DENSITY );
-    m_blk.m_talbot = g( ParamIdE::TALBOT );
-    m_blk.m_talbotMode = std::round( g( ParamIdE::TALBOT_MODE ) );
-    m_blk.m_talbotTime = g( ParamIdE::TALBOT_TIME );
-    m_blk.m_premonition = g( ParamIdE::PREMONITION );
-    m_blk.m_premonitionTime = g( ParamIdE::PREMONITION_TIME );
+    fillBlock( m_blk, [this]( ParamIdE id ) { return cur( id ); } );
 
     readBrainParams();
 }
@@ -1854,6 +1869,8 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     if ( !figure ) m_lastVelocity = velocity;
     v.m_note = note;
     v.m_source = source;
+    v.m_cast = m_castNow;   // the cast (plan M1): the sound startNote() chose
+    m_castNow = 0;
     v.m_pinHz = 0.0;   // a new note is tuned as the tuning stands (setHoldPitch)
     v.m_channel = source == 0 ? channel : -1;
     v.m_bend =
@@ -1895,9 +1912,254 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_pileDepth = 0.0f;
     v.m_glow.fill( 0.0f );
     v.m_glowTarget.fill( 0.0f );
-    v.m_subOn = m_blk.m_subharmonics > 0.0f;
+    v.m_subOn = ( v.m_cast > 0 ? m_guests[static_cast<size_t>( v.m_cast - 1 )].m_blk : m_blk ).m_subharmonics > 0.0f;
     v.m_sub.fill( 0.0f );
     if ( !m_audit ) m_cloud.voice( i ).m_releaseAt = -1.0f;
+}
+
+// ---- the cast (plan M1 .. M3, 27.11.2026)
+
+void Engine::setCastGuests( const float *const *values, int count )
+{
+    {
+        const std::lock_guard<std::mutex> lock( m_castLock );
+        int                               n = 0;
+        for ( int k = 0; k < std::clamp( count, 0, CastGuests ); ++k )
+            if ( values != nullptr && values[k] != nullptr )
+                std::copy( values[k], values[k] + NumParams, m_castPending[n++] );
+        m_castPendingCount = n;
+    }
+    m_castVersion.fetch_add( 1, std::memory_order_release );
+}
+
+bool Engine::castFits( const float *home, const float *guest )
+{
+    // What the engine holds once for every voice: the seasons' rotation, Talbot's system, the landscape Aurora reads
+    // (home's choice of it).
+    const auto at = [guest]( ParamIdE id ) { return guest[static_cast<size_t>( id )]; };
+    if ( at( ParamIdE::SEASONS ) > 0.0f || at( ParamIdE::TALBOT ) > 0.0f ) return false;
+    if ( !motionUsesLandscape( static_cast<MotionKindE>( std::lround( at( ParamIdE::MOTION ) ) ) ) ) return true;
+    return home != nullptr && std::lround( home[static_cast<size_t>( ParamIdE::LANDSCAPE )] ) ==
+                                  std::lround( at( ParamIdE::LANDSCAPE ) );
+}
+
+int Engine::castPool( int home, const std::vector<int> &steps, int step, bool cyclic, int *out )
+{
+    if ( home < 0 || home >= numPresets() ) return 0;
+    int   n = 0;
+    float values[NumParams], homeValues[NumParams];
+    presetValues( home, homeValues, nullptr );
+    auto  take = [&]( int p )
+    {
+        if ( p < 0 || p >= numPresets() || p == home || n >= CastGuests ) return false;
+        for ( int k = 0; k < n; ++k )
+            if ( out[k] == p ) return false;
+        presetValues( p, values, nullptr );
+        if ( !castFits( homeValues, values ) ) return false;
+        out[n++] = p;
+        return true;
+    };
+    if ( !steps.empty() )
+    {   // a journey: its other steps, the nearest first
+        const int count = static_cast<int>( steps.size() );
+        for ( const int d : { 1, -1, 2, -2, 3 } )
+        {
+            int at = step + d;
+            if ( cyclic ) at = ( ( at % count ) + count ) % count;
+            if ( at >= 0 && at < count ) take( steps[static_cast<size_t>( at )] );
+        }
+        return n;
+    }
+    // The map: the presets by their distance from home's place; the 3rd, 8th and 16th that may be guests.
+    float hx = 0.0f, hy = 0.0f;
+    presetMapPosition( home, hx, hy );
+    std::vector<std::pair<float, int>> byDistance;
+    byDistance.reserve( static_cast<size_t>( numPresets() ) );
+    for ( int p = 0; p < numPresets(); ++p )
+        if ( p != home )
+        {
+            float x = 0.0f, y = 0.0f;
+            presetMapPosition( p, x, y );
+            byDistance.emplace_back( ( x - hx ) * ( x - hx ) + ( y - hy ) * ( y - hy ), p );
+        }
+    std::sort( byDistance.begin(), byDistance.end() );
+    int rank = 0;
+    for ( const auto &entry : byDistance )
+    {
+        const int p = entry.second;
+        presetValues( p, values, nullptr );
+        if ( !castFits( homeValues, values ) ) continue;
+        ++rank;
+        if ( rank == 3 || rank == 8 || rank == 16 ) out[n++] = p;
+        if ( n >= CastGuests ) break;
+    }
+    return n;
+}
+
+void Engine::castTimbre( Block &b, const Block &g )
+{
+    b.m_partials = g.m_partials;
+    b.m_tilt = g.m_tilt;
+    b.m_width = g.m_width;
+    b.m_widthSlope = g.m_widthSlope;
+    b.m_drift = g.m_drift;
+    b.m_driftRate = g.m_driftRate;
+    b.m_shimmer = g.m_shimmer;
+    b.m_shimmerRate = g.m_shimmerRate;
+    b.m_streams = g.m_streams;
+    b.m_streamDepth = g.m_streamDepth;
+    b.m_streamRate = g.m_streamRate;
+    b.m_fusion = g.m_fusion;
+    b.m_stereo = g.m_stereo;
+    b.m_motion = g.m_motion;
+    b.m_motionRate = g.m_motionRate;
+    b.m_motionDepth = g.m_motionDepth;
+    b.m_brightness = g.m_brightness;
+    b.m_oddEven = g.m_oddEven;
+    b.m_inharmonicB = g.m_inharmonicB;
+    b.m_stretch = g.m_stretch;
+    b.m_shift = g.m_shift;
+    b.m_air = g.m_air;
+    b.m_airCenter = g.m_airCenter;
+    b.m_airWidth = g.m_airWidth;
+    b.m_airJitter = g.m_airJitter;
+    b.m_filterModel = g.m_filterModel;
+    b.m_cutoff = g.m_cutoff;
+    b.m_resonance = g.m_resonance;
+    b.m_filterEnv = g.m_filterEnv;
+    b.m_keyTrack = g.m_keyTrack;
+    b.m_filterDrift = g.m_filterDrift;
+    b.m_presence = g.m_presence;
+    b.m_overblow = g.m_overblow;
+    b.m_overblowTime = g.m_overblowTime;
+    b.m_avalanche = g.m_avalanche;
+    b.m_avalancheRate = g.m_avalancheRate;
+    b.m_avalancheGlow = g.m_avalancheGlow;
+    b.m_subharmonics = g.m_subharmonics;
+    b.m_subTime = g.m_subTime;
+    b.m_horizon = g.m_horizon;
+    b.m_horizonRatio = g.m_horizonRatio;
+    b.m_grain = g.m_grain;
+    b.m_grainLength = g.m_grainLength;
+    b.m_grainDuty = g.m_grainDuty;
+    b.m_lines = g.m_lines;
+    b.m_zeeman = g.m_zeeman;
+    b.m_lineHeat = g.m_lineHeat;
+}
+
+void Engine::stepCast()
+{
+    const int version = m_castVersion.load( std::memory_order_acquire );
+    if ( version != m_castSeen && m_castLock.try_lock() )
+    {   // a new set: every place waits for its old guest's voices to go (an empty place takes its guest at once)
+        for ( int k = 0; k < CastGuests; ++k )
+        {
+            CastGuest &g = m_guests[static_cast<size_t>( k )];
+            g.m_waitSet = k < m_castPendingCount;
+            if ( g.m_waitSet ) std::copy( m_castPending[k], m_castPending[k] + NumParams, g.m_raw );
+            g.m_waiting = g.m_set || g.m_waitSet;
+        }
+        m_castLock.unlock();
+        m_castSeen = version;
+    }
+    m_castGain = dbToGain( std::clamp( cur( ParamIdE::CAST_LEVEL ), -12.0f, 6.0f ) );
+    for ( int k = 0; k < CastGuests; ++k )
+    {
+        CastGuest &g = m_guests[static_cast<size_t>( k )];
+        if ( !g.m_waiting ) continue;
+        bool busy = false;
+        for ( const Voice &v : m_voices )
+            busy = busy || ( v.m_note >= 0 && v.m_cast == k + 1 ) || ( v.m_stealing && v.m_nextCast == k + 1 );
+        if ( busy ) continue;   // a guest's place is never given away under a sounding voice
+        g.m_waiting = false;
+        g.m_set = g.m_waitSet;
+        if ( g.m_set )
+        {
+            const float *raw = g.m_raw;
+            fillBlock( g.m_blk,
+                       [raw]( ParamIdE id )
+                       {
+                           const ParamDesc &d = paramTable()[static_cast<size_t>( id )];
+                           const float      x = raw[static_cast<size_t>( id )];
+                           return d.m_kind == ParamKindE::INT ? std::round( x ) : x;
+                       } );
+        }
+    }
+}
+
+bool Engine::castReady( int k ) const
+{
+    if ( k <= 0 ) return true;
+    if ( k > CastGuests ) return false;
+    const CastGuest &g = m_guests[static_cast<size_t>( k - 1 )];
+    return g.m_set && !g.m_waiting;
+}
+
+int Engine::castFor( int note, int source )
+{
+    if ( source != 1 && source != 2 ) return 0;   // the player's notes, the foundation and the figures stay home's
+    if ( m_castForce >= 0 ) return castReady( m_castForce ) ? m_castForce : 0;
+    if ( cur( ParamIdE::CAST_ON ) < 0.5f ) return 0;
+    int ready[CastGuests], n = 0;
+    for ( int k = 1; k <= CastGuests; ++k )
+        if ( castReady( k ) ) ready[n++] = k;
+    if ( n == 0 ) return 0;   // no guests: no draw, the instrument as before
+    // Plan M2: per piece two sounds. The opening (or Cast Pieces off): home and the first guest; every new piece B
+    // becomes a guest other than the old B and A, and A stays one time in two or changes sides.
+    const int  piece = m_brain.pieceCount();
+    const bool pieces = cur( ParamIdE::CAST_PIECES ) >= 0.5f;
+    if ( !pieces || m_castPiece < 0 )
+    {
+        m_castA = 0;
+        m_castB = ready[0];
+        m_castPiece = piece;
+    }
+    else if ( piece != m_castPiece )
+    {
+        m_castPiece = piece;
+        const int oldB = m_castB;
+        int       pick[CastGuests], m = 0;
+        if ( m_castRng.uniform() >= 0.5f )
+        {   // A changes sides: home -> a guest other than B, a guest -> home
+            if ( m_castA == 0 )
+            {
+                for ( int k = 0; k < n; ++k )
+                    if ( ready[k] != oldB ) pick[m++] = ready[k];
+                if ( m > 0 ) m_castA = pick[std::min( m - 1, static_cast<int>( m_castRng.uniform() * m ) )];
+            }
+            else
+                m_castA = 0;
+        }
+        m = 0;
+        for ( int k = 0; k < n; ++k )
+            if ( ready[k] != oldB && ready[k] != m_castA ) pick[m++] = ready[k];
+        if ( m == 0 )   // the pool is too small: any guest but A, else home
+            for ( int k = 0; k < n; ++k )
+                if ( ready[k] != m_castA ) pick[m++] = ready[k];
+        m_castB = m > 0 ? pick[std::min( m - 1, static_cast<int>( m_castRng.uniform() * m ) )] : 0;
+    }
+    // Plan M3: one time in Registers by register (A under the middle of the conductors' range, B over it, a coin
+    // within two semitones of it), else by conductor (a coin per note when the second one rests).
+    int sound;
+    if ( m_castRng.uniform() < std::clamp( cur( ParamIdE::CAST_SPLIT ), 0.0f, 1.0f ) )
+    {
+        int lo = std::min( m_bp.m_low, m_bp.m_high ), hi = std::max( m_bp.m_low, m_bp.m_high );
+        if ( m_blk.m_brain2 )
+        {
+            lo = std::min( lo, m_bp2.m_low );
+            hi = std::max( hi, m_bp2.m_high );
+        }
+        const double split = 0.5 * ( lo + hi );
+        if ( std::fabs( note - split ) <= 2.0 )
+            sound = m_castRng.uniform() < 0.5f ? m_castA : m_castB;
+        else
+            sound = note < split ? m_castA : m_castB;
+    }
+    else if ( m_blk.m_brain2 )
+        sound = source == 1 ? m_castA : m_castB;
+    else
+        sound = m_castRng.uniform() < 0.5f ? m_castA : m_castB;
+    return castReady( sound ) ? sound : 0;
 }
 
 void Engine::startNote( int note, float velocity, float distance, int source, int onset, int channel )
@@ -1909,6 +2171,11 @@ void Engine::startNote( int note, float velocity, float distance, int source, in
         m_auditSink( AuditNote{ m_auditTime, source, true, note, velocity, frequencyOf( note ), m_auditFigure,
                                 m_auditStep } );
     tickNote( source, true, note, onset );
+    const int cast = castFor( note, source );   // the cast (plan M2, M3): which sound the note takes
+    if ( M_CastTrace && ( source == 1 || source == 2 ) )
+        M_CastTrace( static_cast<double>( m_renderPos.load( std::memory_order_relaxed ) + onset ) / m_cfg.m_sampleRate,
+                     note, source, cast );
+    m_castNow = cast;
     const int count = static_cast<int>( m_voices.size() );
     for ( int i = 0; i < count; ++i )
         if ( m_voices[static_cast<size_t>( i )].m_note < 0 && !m_voices[static_cast<size_t>( i )].m_stealing )
@@ -1962,6 +2229,8 @@ void Engine::startNote( int note, float velocity, float distance, int source, in
     v.m_next = { 0, note, velocity, 0, channel };
     v.m_nextSource = source;
     v.m_nextDistance = distance;
+    v.m_nextCast = cast;
+    m_castNow = 0;
 }
 
 void Engine::purge()
@@ -4954,6 +5223,7 @@ int Engine::jamNotes( float *hz, int cap )
 
 void Engine::stepConductors( double dt )
 {
+    stepCast();   // the cast's guests (plan M1), before any note of this step chooses its sound
     const bool step = cur( ParamIdE::AUTO_STEP ) >= 0.5f;
     if ( ( step && !m_stepWas ) | m_stepAsked.exchange( false, std::memory_order_relaxed ) ) m_brain.requestStep();
     m_stepWas = step;
@@ -5262,6 +5532,7 @@ void Engine::renderBlock()
                 continue;
             }
             v.m_stealing = false;
+            m_castNow = v.m_nextCast;
             if ( v.m_next.m_type == 0 )
                 beginOn( i, v.m_next.m_note, v.m_next.m_velocity, v.m_nextDistance, v.m_nextSource, 0,
                          v.m_next.m_channel );
@@ -5379,6 +5650,15 @@ void Engine::renderBlock()
             }
         }
         auto expr = [&mpe]( MpeTargetE t ) { return mpe[static_cast<int>( t )]; };
+        // The cast (plan M1): a guest's note takes the guest's timbre for the rest of this voice's block, everything
+        // else stays home's; home's block comes back after the motion below.
+        const bool guest = v.m_cast > 0 && m_guests[static_cast<size_t>( v.m_cast - 1 )].m_set;
+        Block      homeBlk;
+        if ( guest )
+        {
+            homeBlk = m_blk;
+            castTimbre( m_blk, m_guests[static_cast<size_t>( v.m_cast - 1 )].m_blk );
+        }
         // The filter's cutoff: key tracking, the envelope, its own drift of up to an octave, and MPE's up to three.
         const float oct = m_blk.m_keyTrack * static_cast<float>( v.m_note - 60 ) / 12.0f + m_blk.m_filterEnv * gain +
                           m_blk.m_filterDrift * v.m_cutoffDrift.update( dtf, 0.05f, m_side ) +
@@ -5400,7 +5680,11 @@ void Engine::renderBlock()
                            : v.m_source != 0 ? 0.6f + 0.4f * v.m_velocity
                                              : 0.4f + 0.6f * v.m_velocity );
         cv.m_hz = static_cast<float>( v.m_hz * doppler * std::exp2( static_cast<double>( mpeBend ) / 12.0 ) );
-        cv.m_level = level * landMakeup * std::exp2( expr( MpeTargetE::LEVEL ) );   // up to 6 dB
+        const float lm = !guest ? landMakeup
+                         : motionUsesLandscape( static_cast<MotionKindE>( std::clamp( m_blk.m_motion, 0, NumMotions - 1 ) ) )
+                             ? m_castGain / std::max( 0.125f, 1.0f - m_blk.m_motionDepth + m_blk.m_motionDepth * m_landRms )
+                             : m_castGain;
+        cv.m_level = level * lm * std::exp2( expr( MpeTargetE::LEVEL ) );   // up to 6 dB
         cv.m_gain = gain * m_rissetGain;   // Risset's pulse (Phase 30), 1 when it is off
         // MPE's Brightness: the tilt flattened (or steepened) by up to 0.6 and the window opened by up
         // to a half -- the window alone moves little under a falling spectrum.
@@ -5439,7 +5723,7 @@ void Engine::renderBlock()
         // with this voice's key tracking, envelope and drift and the matrix's push, transported into
         // each other on the card. One filter alone is the filter above.
         cv.m_filterCount = 0;
-        if ( m_sound.m_filterCount > 1 )
+        if ( m_sound.m_filterCount > 1 && !guest )
         {
             int       order[MorphFilters];
             const int n = m_sound.m_filterCount;
@@ -5491,11 +5775,11 @@ void Engine::renderBlock()
         cv.m_floorGain = v.m_source == FoundationSource ? m_floorBoost : 1.0f;
         // Lines (Phase 34): hydrogen's spectrum on every voice; each line a Doppler width in cents, as hot as Heat
         // (2 .. 40 cents, the same at every line: Doppler's width is a share of the frequency).
-        cv.m_lines = std::clamp( cur( ParamIdE::LINES ), 0.0f, 1.0f );
-        cv.m_zeeman = cur( ParamIdE::ZEEMAN );
+        cv.m_lines = std::clamp( m_blk.m_lines, 0.0f, 1.0f );
+        cv.m_zeeman = m_blk.m_zeeman;
         if ( cv.m_lines > 0.0f )
         {
-            const float heat = 2.0f + 38.0f * std::clamp( cur( ParamIdE::LINE_HEAT ), 0.0f, 1.0f );
+            const float heat = 2.0f + 38.0f * std::clamp( m_blk.m_lineHeat, 0.0f, 1.0f );
             cv.m_width += ( heat - cv.m_width ) * cv.m_lines;
             cv.m_widthSlope *= 1.0f - cv.m_lines;
         }
@@ -5531,8 +5815,10 @@ void Engine::renderBlock()
         if ( v.m_restart && m_rippleStrikeCount < 64 )
             m_rippleStrikes[m_rippleStrikeCount++] = static_cast<float>( v.m_hz );
         cv.m_onset = v.m_restart ? v.m_onset : 0;
-        applyMotion( motion, cv, m_blk.m_motionRate,
+        applyMotion( guest ? static_cast<MotionKindE>( std::clamp( m_blk.m_motion, 0, NumMotions - 1 ) ) : motion, cv,
+                     m_blk.m_motionRate,
                      std::clamp( m_blk.m_motionDepth * ( 1.0f + expr( MpeTargetE::MOTION ) ), 0.0f, 1.0f ) );
+        if ( guest ) m_blk = homeBlk;
         v.m_restart = false;
         v.m_onset = 0;
         v.m_age += dt;

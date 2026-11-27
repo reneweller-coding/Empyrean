@@ -6421,6 +6421,95 @@ int main( int argc, char **argv )
                     defaultOn ? "on" : "OFF", on, worstOn, zero ) );
     }
 
+    // 128. The cast (27.11.2026, plan M1 .. M3, M8): guests lend their sound to some of the conductors' notes. With
+    //      guests set but Cast off the render is the one without guests, bit for bit (the cast draws from its own
+    //      dice); with every note forced on the first guest its notes are there and the sound differs; a new guest
+    //      for that place waits while the old one's voices sound (the notes meanwhile go home) and is seated once
+    //      they have rung out.
+    if ( wanted( 128, "The cast: guests lend their sound (27.11.2026, plan M1)" ) )
+    {
+        static std::vector<std::array<int, 2>> cast;   // M_CastTrace is a plain function: (sound, after the swap)
+        static bool                            swapped = false;
+        cast.clear();
+        swapped = false;
+        const int index = findPreset( "Crimson Giant" );
+        int       pool[Engine::CastGuests] = {};
+        const int n = index >= 0 ? Engine::castPool( index, {}, 0, false, pool ) : 0;
+        std::vector<std::vector<float>> values( Engine::CastGuests, std::vector<float>( NumParams ) );
+        const float                    *ptr[Engine::CastGuests] = {};
+        for ( int k = 0; k < n; ++k )
+        {
+            presetValues( pool[k], values[static_cast<size_t>( k )].data(), nullptr );
+            ptr[k] = values[static_cast<size_t>( k )].data();
+        }
+        bool opened = n == Engine::CastGuests;
+        auto play = [&]( int mode, std::vector<float> &out ) -> std::unique_ptr<Engine>
+        {   // 0 no guests, 1 guests but Cast off, 2 guests and every note on the first
+            auto e = std::make_unique<Engine>();
+            e->loadPreset( index );
+            if ( mode > 0 ) e->setCastGuests( ptr, n );
+            if ( mode == 1 ) e->setParam( ParamIdE::CAST_ON, 0.0f );
+            if ( mode == 2 ) e->forceCast( 1 );
+            if ( !openOffline( *e, true, 1281 ) ) return nullptr;
+            e->requestFill();
+            out = render( *e, 20.0 );
+            return e;
+        };
+        std::vector<float> plain, off, forced;
+        if ( opened ) opened = play( 0, plain ) != nullptr && play( 1, off ) != nullptr;
+        Engine::M_CastTrace = []( double, int, int, int sound ) { cast.push_back( { sound, swapped ? 1 : 0 } ); };
+        bool   waited = false, homeMeanwhile = true, seated = false;
+        int    under = 0;
+        double seatedAfter = 0.0;
+        if ( opened )
+        {
+            std::unique_ptr<Engine> e = play( 2, forced );
+            opened = e != nullptr;
+            if ( opened )
+            {   // a new set: the first place's guest changes while its voices sound
+                under = e->castVoices( 1 );
+                const float *again[Engine::CastGuests] = { ptr[1], ptr[2], ptr[0] };
+                e->setCastGuests( again, n );
+                swapped = true;
+                (void)render( *e, 2.0 );
+                waited = e->castWaiting( 1 ) && e->castVoices( 1 ) > 0;
+                e->setParam( ParamIdE::BRAIN_ON, 0.0f );   // the old guest's notes let go and ring out (a long release)
+                for ( int k = 0; k < 15 && !seated; ++k )
+                {
+                    (void)render( *e, 20.0 );
+                    seated = !e->castWaiting( 1 ) && e->castVoices( 1 ) == 0;
+                    seatedAfter = 20.0 * ( k + 1 );
+                }
+            }
+        }
+        Engine::M_CastTrace = nullptr;
+        if ( !opened ) return 1;
+        int guestNotes = 0, notesBefore = 0;
+        for ( const auto &c : cast )
+        {
+            if ( c[1] == 0 )
+            {
+                ++notesBefore;
+                guestNotes += c[0] == 1 ? 1 : 0;
+            }
+            else if ( c[0] == 1 )
+                homeMeanwhile = false;
+        }
+        const bool same = plain.size() == off.size() &&
+                          std::memcmp( plain.data(), off.data(), sizeof( float ) * plain.size() ) == 0;
+        double diff = 0.0;
+        for ( size_t i = 0; i < std::min( plain.size(), forced.size() ); ++i )
+            diff = std::max( diff, static_cast<double>( std::fabs( plain[i] - forced[i] ) ) );
+        check( same && guestNotes > 0 && guestNotes == notesBefore && diff > 1.0e-3 && under > 0 && waited &&
+                   homeMeanwhile && seated,
+               "cast: Cast off is bit for bit no guests; forced, every conductor's note takes the guest; a new guest "
+               "waits for the old one's voices",
+               fmt( "Cast off %s; forced %d of %d notes on the guest, the sound %.4f apart; %d voices under the swap, "
+                    "waited %s, notes meanwhile home %s, seated %s (%.0f s after the conductor stopped)",
+                    same ? "identical" : "DIFFERS", guestNotes, notesBefore, diff, under, waited ? "yes" : "NO",
+                    homeMeanwhile ? "yes" : "NO", seated ? "yes" : "NO", seatedAfter ) );
+    }
+
     finishTest();
     if ( g_sel.m_list ) return 0;
     for ( size_t r = 0; r < g_sel.m_only.size(); ++r )

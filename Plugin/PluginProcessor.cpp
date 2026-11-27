@@ -301,6 +301,30 @@ void AdditivProcessor::applyPreset( int index, double glide )
     m_current.store( index, std::memory_order_relaxed );
     m_currentUser.clear();
     setReference();
+    castFor( index );
+}
+
+void AdditivProcessor::castFor( int index )
+{
+    std::vector<int> steps;
+    int              step = 0;
+    if ( m_journeyPlayer.running() )
+    {
+        for ( const additiv::JourneyStep &st : m_journey.m_steps )
+            steps.push_back( additiv::findPreset( st.m_preset.c_str() ) );
+        step = std::max( m_journeyPlayer.step(), 0 );
+    }
+    int       pool[additiv::Engine::CastGuests] = {};
+    const int n = additiv::Engine::castPool( index, steps, step, m_journey.m_cyclic, pool );
+    std::vector<float> values( static_cast<size_t>( additiv::Engine::CastGuests * additiv::NumParams ) );
+    const float       *ptr[additiv::Engine::CastGuests] = {};
+    for ( int k = 0; k < n; ++k )
+    {
+        float *v = values.data() + static_cast<size_t>( k ) * additiv::NumParams;
+        additiv::presetValues( pool[k], v, nullptr );
+        ptr[k] = v;
+    }
+    m_engine.setCastGuests( ptr, n );   // taken by the renderer at its next block (Engine::stepCast)
 }
 
 // ---- the player's own presets
@@ -405,6 +429,7 @@ void AdditivProcessor::applyUserPreset( int i, double glide )
     m_current.store( -1, std::memory_order_relaxed );
     m_currentUser = u.m_name;
     setReference();
+    castFor( -1 );   // a player's own preset has no neighbours on the map: no guests (plan M8)
 }
 
 void AdditivProcessor::chooseUserPreset( int i )
@@ -1684,6 +1709,7 @@ void AdditivProcessor::setStateInformation( const void *data, int size )
     }
     m_current.store( xml->getIntAttribute( "preset", -1 ), std::memory_order_relaxed );
     m_currentUser = xml->getStringAttribute( "userPreset" );
+    castFor( m_currentUser.isEmpty() ? m_current.load( std::memory_order_relaxed ) : -1 );   // the cast (plan M8)
     {   // the player's own landscape, read again from its file (a moved file: Aurora plays instead)
         const juce::File f( xml->getStringAttribute( "landscapeFile" ) );
         const float      choice = value( static_cast<int>( ParamIdE::LANDSCAPE ) );

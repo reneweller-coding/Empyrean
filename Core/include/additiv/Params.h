@@ -441,6 +441,10 @@ enum class ParamIdE : int
     BRAIN_FRAME,       ///< 0 .. 1: the conductors' harmonic frame (25.11.2026, ClusterBrain::Frame); 0: as before
     TAME,              ///< 0 .. 1: the highs taken down where they stand over Robert Rich's calm recordings (Tame.h)
     KEY_DARK,   ///< 0 .. 1: partials over 24 times their voice's fundamental (1.5 .. 14 kHz) roll off (25.11.2026)
+    CAST_ON,       ///< switch: guests lend their sound to some of the conductors' notes (plan M1, 27.11.2026)
+    CAST_PIECES,   ///< switch: a new cast with every piece of the frame (plan M2)
+    CAST_SPLIT,    ///< 0 .. 1: how often a note's sound goes by its register rather than its conductor (plan M3)
+    CAST_LEVEL,    ///< dB, -12 .. +6: the guests' notes against home's
     COUNT       ///< number of parameters
 };
 

@@ -836,6 +836,12 @@ private:
     /** @brief The sound now is what "changed" is measured against (after a preset arrives or is saved). */
     void setReference();
     /**
+     * @brief The cast's guests for a factory preset (plan M8, Engine::castPool): a journey's other steps while one
+     *        runs, else the preset's neighbours on the map; none for -1 (a player's own preset). Message thread.
+     * @param[in] index  the preset that plays, -1 none
+     */
+    void castFor( int index );
+    /**
      * @brief One of the player's presets applied (no journey or morph let go).
      * @param[in] i      its index
      * @param[in] glide  seconds, -1: Preset Glide

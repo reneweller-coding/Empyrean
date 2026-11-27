@@ -336,6 +336,8 @@ int main( int argc, char **argv )
     std::string              jamLead, jamFollow;        // plan E3: the family jam offline (JamSim.h)
     int                      jamHear = 0;
     frame::JamNetwork        jamNet;
+    std::string              cast = "off";    // --cast: auto, off, or "Name;Name;Name" (plan M8)
+    int                      castForce = -1;  // --cast-force: every conductor's note on one sound (plan M1's check)
     for ( int i = 1; i < argc; ++i )
     {
         const std::string a = argv[i];
@@ -356,6 +358,10 @@ int main( int argc, char **argv )
             brain = false;
         else if ( a == "--fill" )
             fill = true;
+        else if ( a == "--cast" && has )
+            cast = argv[++i];
+        else if ( a == "--cast-force" && has )
+            castForce = std::atoi( argv[++i] );
         else if ( a == "--note-log" )   // every note begun and let go, as N,<s>,<note>,<source>,<on>,<Hz> on stdout
             noteLog = true;
         else if ( a == "--log" && has )
@@ -414,6 +420,7 @@ int main( int argc, char **argv )
                 "empy_render [--seconds S] [--out FILE] [--seed N] [--preset NAME|N] [--set key=value]... [--mod ROWS] [--chord 50,57,62] [--hold S] [--no-brain]\n"
                 "            [--journey NAME|FILE] [--journey-seed N] [--route NAME|FILE] [--route-speed X]\n"
                 "            [--then NAME --at S --glide S [--then-only LIST]] [--hold-pitch N] [--fill] [--log S] [--note-log]\n"
+                "            [--cast auto|off|\"NAME;NAME;NAME\"] [--cast-force SOUND]\n"
                 "empy_render --dump-params\n" );
             return 1;
         }
@@ -429,6 +436,9 @@ int main( int argc, char **argv )
         // --hold-pitch: each note kept at its pitch where the glide changes the tuning, as H,<s>,<source>,<note>,<Hz>
         Engine::M_PinTrace = []( double t, int note, int source, double hz )
         { std::printf( "H,%.4f,%d,%d,%.3f\n", t, source, note, hz ); };
+        // the cast (plan M8): the sound each conductor's note took, as C,<s>,<note>,<source>,<sound> (0 home)
+        Engine::M_CastTrace = []( double t, int note, int source, int sound )
+        { std::printf( "C,%.4f,%d,%d,%d\n", t, note, source, sound ); };
     }
     const int thenIndex = thenName.empty() ? -1 : findPreset( thenName.c_str() );
     if ( !thenName.empty() && thenIndex < 0 )
@@ -437,9 +447,11 @@ int main( int argc, char **argv )
         return 1;
     }
     bool thenDone = thenIndex < 0;
+    int  homeIndex = -1;   // the preset --preset loaded (the cast's home)
     if ( !presetName.empty() )
     {
         const int index = applyPreset( e, presetName );
+        homeIndex = index;
         if ( index < 0 )
         {
             std::fprintf( stderr, "empy_render: no preset %s\n", presetName.c_str() );
@@ -511,6 +523,51 @@ int main( int argc, char **argv )
         }
     }
     if ( !modRows.empty() ) e.setModText( modRows );   // replaces the preset's matrix
+    // The cast (plan M8): the guests by the instrument's rule (auto), by name, or none.
+    std::vector<int> journeyIndex;
+    for ( const JourneyStep &st : journey.m_steps ) journeyIndex.push_back( findPreset( st.m_preset.c_str() ) );
+    auto castNow = [&]( int home, int step )
+    {
+        int n = 0, pool[Engine::CastGuests] = {};
+        if ( cast == "auto" )
+            n = Engine::castPool( home, journeyIndex, step, journey.m_cyclic, pool );
+        else if ( cast != "off" )
+        {
+            for ( size_t p = 0; p <= cast.size() && n < Engine::CastGuests; )
+            {
+                const size_t      c = cast.find( ';', p );
+                const std::string name = cast.substr( p, c == std::string::npos ? std::string::npos : c - p );
+                if ( const int k = findPreset( name.c_str() ); k >= 0 )
+                    pool[n++] = k;
+                else if ( !name.empty() )
+                    std::fprintf( stderr, "empy_render: --cast: no preset %s\n", name.c_str() );
+                if ( c == std::string::npos ) break;
+                p = c + 1;
+            }
+        }
+        std::vector<std::vector<float>> values( static_cast<size_t>( n ), std::vector<float>( NumParams ) );
+        const float                    *ptr[Engine::CastGuests] = {};
+        std::vector<float> homeValues( NumParams );
+        if ( home >= 0 ) presetValues( home, homeValues.data(), nullptr );
+        std::printf( "cast:" );
+        for ( int k = 0; k < n; ++k )
+        {
+            presetValues( pool[k], values[static_cast<size_t>( k )].data(), nullptr );
+            ptr[k] = values[static_cast<size_t>( k )].data();
+            std::printf( "%s %d %s%s", k ? "," : "", k + 1, preset( pool[k] ).m_name,
+                         Engine::castFits( home >= 0 ? homeValues.data() : nullptr, ptr[k] )
+                             ? ""
+                             : " (needs what home holds otherwise: a landscape, the seasons, Talbot)" );
+        }
+        std::printf( "%s\n", n ? "" : " none" );
+        e.setCastGuests( ptr, n );
+    };
+    if ( cast != "off" )
+        castNow( homeIndex >= 0 ? homeIndex
+                 : !journey.m_steps.empty() ? journeyIndex[static_cast<size_t>( std::max( player.step(), 0 ) )]
+                                            : -1,
+                 std::max( player.step(), 0 ) );
+    e.forceCast( castForce );
     if ( !brain ) e.setParam( ParamIdE::BRAIN_ON, 0.0f );
     EngineConfig c;
     c.m_sampleRate = DefaultSampleRate;
@@ -666,6 +723,7 @@ int main( int argc, char **argv )
                 {
                     e.loadPreset( index, std::max( glide, 0.5 ) );
                     e.setParam( ParamIdE::BRAIN_ON, 1.0f );
+                    if ( cast != "off" ) castNow( index, player.step() );
                 }
                 std::printf( "  %5.0f s: step %d, %s, glide %.0f s\n", done / c.m_sampleRate, player.step() + 1,
                              st.m_preset.c_str(), glide );

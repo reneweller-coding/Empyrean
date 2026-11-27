@@ -297,6 +297,20 @@
   pendulum of two chords or a loop of three or four. The chord's third is voiced first and the Thirds knob picks the
   kinds (open chords under -0.3); the lowest voice stands on the root or its fifth; Mixolydian is the commonest mode and
   Lydian the rarest; a dark piece with a minor second in its scale may carry the spread minor ninth over the root.
+- **A cast of sounds** (27.11.2026, plan "Motion"; Rene: "sehr, sehr statisch" -- one preset for the first conductor,
+  another for the second). Up to three other presets lend their sound to some of the conductors' notes: in a journey
+  its other steps (the next, the one before, the one after next), otherwise the 3rd, 8th and 16th nearest preset on the
+  map. A guest brings what makes a note's timbre -- the cloud's spectrum, width, drift and shimmer, its streams, air,
+  filter, motion, the harmonics' own lives, horizon, grains and lines; the envelope, the conductors, the planes, the
+  space, every effect, the master and the modulation stay the preset's own. Every note keeps the sound it began with
+  until it has rung out, and a guest's place is given to another preset only while none of its notes sound. With every
+  piece the frame plays, a new pair: the first conductor's notes one sound and the second's the other (or, one time in
+  Registers, the low notes one and the high ones the other); at least one of the two changes, and the preset's own
+  sound keeps coming back. A preset that needs what the engine holds once for every voice -- the seasons' rotation,
+  Talbot's system, or a landscape for Aurora other than the playing preset's -- is no guest. The Figures page has the
+  Cast row (Cast, Cast Pieces, Registers, Guest Level); a player's own preset has no guests. `empy_render --cast
+  auto|off|"Name;Name;Name"` (off by default) and `--cast-force N`; `--note-log` prints the sound each conductor's note
+  took (`C,<s>,<note>,<source>,<sound>`).
 
 ## 1.0.0 (17.10.2026)
 

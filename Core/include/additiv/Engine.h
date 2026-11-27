@@ -407,6 +407,76 @@ public:
      * @pre called on the message thread
      */
     void setMorphSlot( int slot, const float *values, const std::string &modText );
+
+    /**
+     * @name The cast (plan M1 .. M3, 27.11.2026)
+     * Up to CastGuests other presets lend their sound to some of the conductors' notes. Sound 0 is home -- the knobs,
+     * the matrix, the morph and the map as ever; sounds 1 .. 3 are the guests, each a preset's raw values of which only
+     * what makes one note's timbre is heard (the cloud's spectrum, width, drift, shimmer, streams, air, filter, motion,
+     * the harmonics' own lives, horizon, grains and lines -- castTimbre()). The envelope's times, both conductors, the
+     * planes, the space, every effect, the master, Key Dark, Tame, the low cuts and floors and the modulation stay
+     * home's. A note keeps the sound it began with until it has rung out; a guest's place takes another preset only
+     * while no voice plays it. Per piece of the frame two sounds, A and B, play: the first conductor's notes A and the
+     * second's B, or one time in Registers A under the middle of the register and B over it. Every draw of the cast
+     * comes from a stream of its own: with no guests, or Cast off, the instrument plays as it did before.
+     * @{ */
+    static constexpr int CastGuests = 3;   ///< guests at most
+    /**
+     * @brief Hands the cast its guests. Any thread but the renderer; taken at the next block (a guest's place as soon
+     *        as no voice plays it).
+     * @param[in] values  for each guest NumParams raw values (a preset's), null for none
+     * @param[in] count   how many, 0 .. CastGuests (0: no guests)
+     */
+    void setCastGuests( const float *const *values, int count );
+    /**
+     * @brief Diagnostics for the tools (empy_render --note-log): every conductor's note as it begins, with the sound it
+     *        took (0 home, 1 .. 3 the guests). Never set in the instrument.
+     */
+    static inline void ( *M_CastTrace )( double seconds, int note, int source, int sound ) = nullptr;
+    /**
+     * @brief For the tools' level check (plan M1): every conductor's note on one sound, regardless of the cast.
+     * @param[in] sound  0 .. CastGuests, -1 the cast as it is (default)
+     */
+    void forceCast( int sound ) { m_castForce = sound; }
+    /**
+     * @brief For the tests (offline, between blocks): whether a guest's place waits for its voices to go.
+     * @param[in] k  1 .. CastGuests
+     * @return true while a new guest (or none) waits there
+     */
+    bool castWaiting( int k ) const { return k >= 1 && k <= CastGuests && m_guests[static_cast<size_t>( k - 1 )].m_waiting; }
+    /**
+     * @brief For the tests (offline, between blocks): how many voices sound with a sound.
+     * @param[in] sound  0 home, 1 .. CastGuests a guest
+     * @return voices
+     */
+    int castVoices( int sound ) const
+    {
+        int n = 0;
+        for ( const Voice &v : m_voices ) n += v.m_note >= 0 && v.m_cast == sound ? 1 : 0;
+        return n;
+    }
+    /**
+     * @brief Whether a preset may be a guest beside another: it needs nothing the engine holds once for all voices and
+     *        home holds otherwise -- the seasons' rotation and Talbot's system never, the landscape Aurora reads only
+     *        when home has the same.
+     * @param[in] home   home's NumParams raw values, null when unknown (then no guest with Aurora)
+     * @param[in] guest  the guest's NumParams raw values
+     * @return true when it can lend its sound
+     */
+    static bool castFits( const float *home, const float *guest );
+    /**
+     * @brief Who may be a guest of a factory preset (plan M8): in a journey its other steps, the nearest first (the
+     *        next, the one before, the one after next); otherwise the 3rd, 8th and 16th nearest preset on the map (the
+     *        nearest two are near twins). Only presets that castFits() and that are not home.
+     * @param[in]  home    the factory preset that plays, -1 none (a player's own preset: no guests)
+     * @param[in]  steps   a journey's steps as factory presets (-1 for one that is not), empty outside a journey
+     * @param[in]  step    the step that plays now
+     * @param[in]  cyclic  whether the journey begins again after its last step
+     * @param[out] out     receives up to CastGuests presets
+     * @return how many
+     */
+    static int castPool( int home, const std::vector<int> &steps, int step, bool cyclic, int *out );
+    /** @} */
     /**
      * @brief Whether a slot has been chosen. Any thread.
      * @param[in] slot  0 or 1
@@ -950,6 +1020,8 @@ private:
         float m_pre = 0.0f;        ///< Premonition: seconds before the note sounds (its swell meanwhile), 0 sounding
         float m_preTotal = 0.0f;   ///< the premonition's whole length for this note
         float m_suck = 0.0f;       ///< 1 .. 0 over 0.15 s after the note began: the swell drawn into it
+        int   m_cast = 0;          ///< the cast (plan M1): its sound, 0 home, 1 .. CastGuests a guest
+        int   m_nextCast = 0;      ///< the sound of the note waiting for it while it is stolen
     };
 
     void workerLoop();    ///< the worker: renders while the ring is short of the latency
@@ -2030,7 +2102,56 @@ private:
         float m_talbotTime = 60.0f;       ///< s
         float m_premonition = 0.0f;       ///< Premonition, 0 .. 1
         float m_premonitionTime = 5.0f;   ///< s
+        float m_lines = 0.0f;             ///< Lines, 0 .. 1
+        float m_zeeman = 0.0f;            ///< Zeeman, Hz
+        float m_lineHeat = 0.0f;          ///< Line Heat, 0 .. 1
     } m_blk;                              ///< read by readParams()
+    /**
+     * @brief A Block's values from a getter of the parameters (readParams() with cur(), a guest with its raw values).
+     * @param[out] b  the block
+     * @param[in]  g  the getter, ParamIdE -> float
+     */
+    template <class GetT> static void fillBlock( Block &b, GetT g );
+    /**
+     * @brief What a guest brings into a block: its timbre over home's (plan M1); the rest stays home's.
+     * @param[in,out] b      home's block, the guest's timbre on return
+     * @param[in]     guest  the guest's block
+     */
+    static void castTimbre( Block &b, const Block &guest );
+
+    /** @brief A guest's place in the cast (plan M1). */
+    struct CastGuest
+    {
+        bool  m_set = false;                  ///< it holds a guest
+        Block m_blk;                          ///< the guest's values as one block reads them
+        float m_raw[NumParams] = {};          ///< its raw values, waiting to be taken
+        bool  m_waiting = false;              ///< a new guest (or none) waits for the voices of the old one to go
+        bool  m_waitSet = false;              ///< what waits: a guest (true) or none
+    };
+    std::array<CastGuest, CastGuests> m_guests;   ///< the renderer's guests
+    std::mutex       m_castLock;                 ///< guards m_castPending (the worker only tries it)
+    float            m_castPending[CastGuests][NumParams] = {};   ///< the guests set, on their way to the renderer
+    int              m_castPendingCount = 0;                     ///< how many
+    std::atomic<int> m_castVersion{ 0 };                         ///< bumped by setCastGuests()
+    int              m_castSeen = 0;                             ///< the version the renderer took
+    Rng              m_castRng;            ///< the cast's dice (its own stream: no guests, the instrument as before)
+    int              m_castA = 0;          ///< this piece's sound A (the first conductor's, under the split)
+    int              m_castB = 1;          ///< and B (the second's, over the split)
+    int              m_castPiece = -1;     ///< the piece the two were drawn for (the first conductor's pieceCount())
+    int              m_castNow = 0;        ///< the sound startNote() hands beginOn()
+    int              m_castForce = -1;     ///< forceCast()
+    float            m_castGain = 1.0f;    ///< Guest Level as a gain
+    /** @brief The cast's guests: a new set taken, a waiting guest seated once its old voices are gone. */
+    void stepCast();
+    /** @brief Whether a guest's place plays now (seated, and not waiting for a new one). @param[in] k 1 .. CastGuests @return true when its sound may be cast */
+    bool castReady( int k ) const;
+    /**
+     * @brief The sound a conductor's note takes (plan M2, M3). Draws only when a guest is there.
+     * @param[in] note    MIDI note
+     * @param[in] source  whose note
+     * @return 0 home, 1 .. CastGuests a guest
+     */
+    int castFor( int note, int source );
 
     std::vector<Event>         m_queue;        ///< audio thread -> renderer, a single-producer single-consumer ring
     std::atomic<std::uint32_t> m_qHead{ 0 };   ///< written by the audio thread

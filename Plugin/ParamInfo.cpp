@@ -161,6 +161,14 @@ const Info InfoTable[] = {
                "side under its mid, so nothing cancels in mono. Off in the binaural mode." },
     { "brain_consonance", "How consonant the conductor's choices are: 0 anything goes, 1 strictly sweet." },
     { "brain_wander", "How far the conductor's register wanders." },
+    { "cast_on", "Other presets lend their sound to some of the conductors' notes: in a journey its other steps, "
+                 "otherwise neighbours on the map. Each note keeps the sound it began with; the envelope, the space and "
+                 "the effects stay this preset's. Off: one sound, as before." },
+    { "cast_pieces", "A new pair of sounds with every piece the chords play: at least one of them changes, and this "
+                     "preset's own sound keeps coming back. Off: this preset and the first guest throughout." },
+    { "cast_split", "How often a note's sound goes by its register (one sound under the middle, the other over it) "
+                    "rather than by its conductor (the first conductor one sound, the second the other)." },
+    { "cast_level", "The guests' notes against this preset's own, in dB." },
     { "key_dark", "Low notes darker: partials over 24 times the note (1.5 to 14 kHz) roll off. 0: as bright as "
                   "the spectrum." },
     { "tame", "The highs taken down where they stand over Robert Rich's calm recordings: shelves at 2 and 6 kHz, up to "

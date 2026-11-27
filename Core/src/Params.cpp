@@ -549,6 +549,11 @@ const std::array<ParamDesc, NumParams> Table = { {
     F( ParamIdE::BRAIN_FRAME, "brain_frame", "Frame", "Conductor", 0.f, 1.f, 1.f, 1.f, "" ),   // 25.11.2026
     F( ParamIdE::TAME, "tame", "Tame Highs", "Space", 0.f, 1.f, 1.f, 1.f, "" ),                // 25.11.2026 (Tame.h)
     F( ParamIdE::KEY_DARK, "key_dark", "Key Dark", "Cloud", 0.f, 1.f, 1.f, 1.f, "" ),   // 25.11.2026 (Spectrum.h)
+    // The cast (27.11.2026, plan M1 .. M3; Engine.h): guests lend their sound to some of the conductors' notes
+    B( ParamIdE::CAST_ON, "cast_on", "Cast", "Cast", true ),
+    B( ParamIdE::CAST_PIECES, "cast_pieces", "Cast Pieces", "Cast", true ),
+    F( ParamIdE::CAST_SPLIT, "cast_split", "Registers", "Cast", 0.f, 1.f, 0.35f, 1.f, "" ),
+    F( ParamIdE::CAST_LEVEL, "cast_level", "Guest Level", "Cast", -12.f, 6.f, 0.f, 1.f, "dB" ),
 } };
 
 }   // namespace
