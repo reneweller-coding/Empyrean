@@ -2,6 +2,12 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **No tick when the memory makes room** (27.11.2026, late evening). With every ghost place taken, a voice let go
+  replaced the faintest ghost at once, though it still sounded: its partials stopped between two samples, a tick at the
+  block's edge. Rare under the conductors' long notes, heard under the near events' Sequence (a note let go every half
+  second, Lunar Hall's Memory Time 164 s): 3 audible in seven minutes, a step at almost every let-go. A ghost that
+  still sounds now fades out over 50 ms and the new one begins after it (Engine::captureGhost); the steps at the
+  let-go are gone (as at any other block), the click finder finds none.
 - **Near events** (27.11.2026, evening; Noctuary's, as Zodiacal has them since 26.11.2026). A Phrase -- one note that
   slides and bends (its glide, then the meri's quarter tone), arriving from the horizon and going back into it -- or a
   Sequence, a ring of steps that slowly mutates, with ghosts between them and accents sent far. They are voices of

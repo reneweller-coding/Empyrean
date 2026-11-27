@@ -2636,7 +2636,12 @@ void Engine::purge()
         v.m_pre = 0.0f;
         v.m_lastGain = 0.0f;
     }
-    for ( Ghost &g : m_ghosts ) g.m_on = false;
+    for ( Ghost &g : m_ghosts )
+    {
+        g.m_on = false;
+        g.m_hasNext = false;
+        g.m_fade = 1.0f;
+    }
     m_foundationNote = m_floorSubNote = m_floorFifthNote = m_floorOctaveNote = -1;
     m_spreadFifth = m_spreadOctave = 0.0f;
     m_spreadFifthHold = m_spreadOctaveHold = false;
@@ -5554,26 +5559,47 @@ void Engine::stepRooms( float dt )
 
 void Engine::captureGhost( int i )
 {
-    size_t slot = 0;
-    for ( size_t g = 0; g < m_ghosts.size(); ++g )
+    // Where it goes: a free place; else the one already making room for a ghost before (it takes this newer one
+    // instead); else the faintest. A place whose ghost still sounds is not restarted at once (27.11.2026): its
+    // partials would stop between two samples. With all places taken -- the near events' Sequence lets a note go every
+    // half second, under a Memory Time of minutes -- every let-go cut a ghost still sounding, a tick at the block's
+    // edge each time (nah_sequenz.wav). It fades out over GhostFade, and the new ghost begins after it.
+    size_t slot = m_ghosts.size();
+    for ( size_t g = 0; g < m_ghosts.size() && slot == m_ghosts.size(); ++g )
+        if ( !m_ghosts[g].m_on ) slot = g;
+    for ( size_t g = 0; g < m_ghosts.size() && slot == m_ghosts.size(); ++g )
+        if ( m_ghosts[g].m_hasNext ) slot = g;
+    if ( slot == m_ghosts.size() )
     {
-        if ( !m_ghosts[g].m_on )
-        {
-            slot = g;
-            break;
-        }
-        if ( m_ghosts[g].m_env < m_ghosts[slot].m_env ) slot = g;
+        slot = 0;
+        for ( size_t g = 1; g < m_ghosts.size(); ++g )
+            if ( m_ghosts[g].m_env < m_ghosts[slot].m_env ) slot = g;
     }
     Ghost &g = m_ghosts[slot];
-    g.m_base = m_cloud.voice( i );
-    g.m_base.m_releaseAt = -1.0f;   // a ghost is held: its motion loops on
+    CloudVoice base = m_cloud.voice( i );
+    base.m_releaseAt = -1.0f;   // a ghost is held: its motion loops on
+    const std::uint32_t seed = static_cast<std::uint32_t>( m_ghostRng.next() ) | 1u;
+    const float         life = std::max( 1.0f, cur( ParamIdE::MEMORY_TIME ) );
+    const float         bloom = std::max( 0.05f, cur( ParamIdE::MEMORY_BLOOM ) );
+    if ( g.m_on && g.m_env * g.m_fade > 1.0e-4f )
+    {   // it sounds: it makes room first
+        g.m_hasNext = true;
+        g.m_nextBase = base;
+        g.m_nextSeed = seed;
+        g.m_nextLife = life;
+        g.m_nextBloom = bloom;
+        return;
+    }
+    g.m_base = base;
     g.m_on = true;
     g.m_restart = true;
-    g.m_seed = static_cast<std::uint32_t>( m_ghostRng.next() ) | 1u;
+    g.m_seed = seed;
     g.m_age = 0.0f;
-    g.m_life = std::max( 1.0f, cur( ParamIdE::MEMORY_TIME ) );
-    g.m_bloom = std::max( 0.05f, cur( ParamIdE::MEMORY_BLOOM ) );
+    g.m_life = life;
+    g.m_bloom = bloom;
     g.m_env = 0.0f;
+    g.m_fade = 1.0f;
+    g.m_hasNext = false;
 }
 
 void Engine::setJamHeard( const double *hz, int n )
@@ -6284,6 +6310,20 @@ void Engine::renderBlock()
             g.m_age += dtf;
             g.m_env = std::min( 1.0f, g.m_age / g.m_bloom ) *
                       std::exp( -6.9077553f * std::max( 0.0f, g.m_age - g.m_bloom ) / g.m_life );
+            if ( g.m_hasNext && ( g.m_fade <= 0.0f || ( g.m_age > g.m_bloom && g.m_env < 1.0e-4f ) ) )
+            {   // it has made room (its last block ended at nothing): the waiting ghost begins in its place
+                g.m_base = g.m_nextBase;
+                g.m_seed = g.m_nextSeed;
+                g.m_life = g.m_nextLife;
+                g.m_bloom = g.m_nextBloom;
+                g.m_restart = true;
+                g.m_age = 0.0f;
+                g.m_env = 0.0f;
+                g.m_fade = 1.0f;
+                g.m_hasNext = false;
+            }
+            else if ( g.m_hasNext )
+                g.m_fade = std::max( 0.0f, g.m_fade - dtf / GhostFade );   // making room, over GhostFade
             if ( g.m_age > g.m_bloom && g.m_env < 1.0e-4f )
             {
                 g.m_on = false;
@@ -6298,7 +6338,7 @@ void Engine::renderBlock()
             cv.m_onset = 0;
             cv.m_seed = g.m_seed;
             cv.m_active = 1;
-            cv.m_gain = g.m_env * level;
+            cv.m_gain = g.m_env * level * g.m_fade;
             cv.m_width = g.m_base.m_width * ( 1.0f + 3.0f * blur * x );
             cv.m_drift = g.m_base.m_drift + 12.0f * blur * x;
             cv.m_brightness = g.m_base.m_brightness * ( 1.0f - 0.7f * blur * x );

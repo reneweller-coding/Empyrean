@@ -1896,7 +1896,15 @@ private:
         float         m_life = 60.0f;     ///< its fade (60 dB), from Memory Time when it formed
         float         m_bloom = 4.0f;     ///< its rise, from Bloom when it formed
         float         m_env = 0.0f;       ///< its level now, 0 .. 1 (the weakest is replaced first)
+        // A ghost that still sounds is never cut for a new one (27.11.2026): it fades out over GhostFade first.
+        float         m_fade = 1.0f;          ///< 1 sounding; falling to 0 while a new ghost waits for its place
+        bool          m_hasNext = false;      ///< a new ghost waits for this place
+        CloudVoice    m_nextBase;             ///< the waiting ghost: the voice as it was let go
+        std::uint32_t m_nextSeed = 1;         ///< its dice
+        float         m_nextLife = 60.0f;     ///< its fade (Memory Time when it formed)
+        float         m_nextBloom = 4.0f;     ///< its rise (Bloom when it formed)
     };
+    static constexpr float GhostFade = 0.05f;   ///< seconds a sounding ghost takes to make room for a new one
     std::vector<Ghost> m_ghosts;     ///< the memory's ghosts, on the GPU voices after m_voices
     Rng                m_ghostRng;   ///< the ghosts' dice: their own stream, so the memory never moves the conductor
     Rng                m_noteRng;    ///< the Random per Note source's dice (its own stream)
@@ -2151,7 +2159,8 @@ private:
     float m_lifeQuiet = 0.0f;       ///< seconds since it was last seeded (it is not seeded again sooner than 2 s)
     float m_lifeMakeup = 1.0f;      ///< the make-up as it glides (half a second), so a seeding does not jump
     /**
-     * @brief A released voice's ghost into a free slot, or over the faintest.
+     * @brief A released voice's ghost into a free slot, else after the one already making room, else after the faintest
+     *        -- which fades out over GhostFade first while it still sounds.
      * @param[in] i  the voice
      */
     void captureGhost( int i );
