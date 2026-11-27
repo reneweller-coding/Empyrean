@@ -291,6 +291,12 @@
   the major seventh as a seventh. The old rule took a close second down only under middle C and only against the
   conductor's own notes, and the welcome of a chord tone not yet sounding won it back; the Seconds knob now seeks only
   the spread second under the frame.
+- **The frame plays pieces** (27.11.2026, the family conductor, after Rene's paper "Harmonik im (Dark) Ambient" and its
+  56 measured albums, whose pieces run into each other). A piece lasts what theirs do (seven minutes in the middle), the
+  root moves only where one ends, and each moves its own way: still on one chord, a field of the mode's tones, a
+  pendulum of two chords or a loop of three or four. The chord's third is voiced first and the Thirds knob picks the
+  kinds (open chords under -0.3); the lowest voice stands on the root or its fifth; Mixolydian is the commonest mode and
+  Lydian the rarest; a dark piece with a minor second in its scale may carry the spread minor ninth over the root.
 
 ## 1.0.0 (17.10.2026)
 
