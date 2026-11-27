@@ -2137,6 +2137,7 @@ private:
         float m_raw[NumParams] = {};          ///< its raw values, waiting to be taken
         bool  m_waiting = false;              ///< a new guest (or none) waits for the voices of the old one to go
         bool  m_waitSet = false;              ///< what waits: a guest (true) or none
+        float m_level = 1.0f;                 ///< its notes' gain against home's (plan M1's level, castLevel())
     };
     std::array<CastGuest, CastGuests> m_guests;   ///< the renderer's guests
     std::mutex       m_castLock;                 ///< guards m_castPending (the worker only tries it)

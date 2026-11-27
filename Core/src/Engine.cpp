@@ -2115,6 +2115,14 @@ void Engine::stepCast()
         g.m_set = g.m_waitSet;
         if ( g.m_set )
         {
+            // Its level (plan M1): a voice is normalised to its RMS, but the ear hears a darker or thinner timbre as
+            // quieter, and the bank's gains know it -- each preset was levelled as it is played. A quarter of the two
+            // gains' difference (the rest of it is the effects, the density and the space, which stay home's), at most
+            // 6 dB either way: guest alone inside home within 2 LU of home alone in the four presets of hoerprobe2711
+            // (Heavy Drone -5.2 -> -0.2, Lunar Hall -3.6 -> -1.3, Vowel Choir -1.3 -> -1.9, Dark Nebula -0.9 -> +0.3
+            // as worked out from the uncorrected renders).
+            const float diff = g.m_raw[static_cast<size_t>( ParamIdE::MASTER_GAIN )] - param( ParamIdE::MASTER_GAIN );
+            g.m_level = dbToGain( std::clamp( 0.25f * diff, -6.0f, 6.0f ) );
             const float *raw = g.m_raw;
             fillBlock( g.m_blk,
                        [raw]( ParamIdE id )
@@ -5721,10 +5729,11 @@ void Engine::renderBlock()
                            : v.m_source != 0 ? 0.6f + 0.4f * v.m_velocity
                                              : 0.4f + 0.6f * v.m_velocity );
         cv.m_hz = static_cast<float>( v.m_hz * doppler * std::exp2( static_cast<double>( mpeBend ) / 12.0 ) );
+        const float gl = guest ? m_castGain * m_guests[static_cast<size_t>( v.m_cast - 1 )].m_level : 1.0f;
         const float lm = !guest ? landMakeup
                          : motionUsesLandscape( static_cast<MotionKindE>( std::clamp( m_blk.m_motion, 0, NumMotions - 1 ) ) )
-                             ? m_castGain / std::max( 0.125f, 1.0f - m_blk.m_motionDepth + m_blk.m_motionDepth * m_landRms )
-                             : m_castGain;
+                             ? gl / std::max( 0.125f, 1.0f - m_blk.m_motionDepth + m_blk.m_motionDepth * m_landRms )
+                             : gl;
         cv.m_level = level * lm * std::exp2( expr( MpeTargetE::LEVEL ) );   // up to 6 dB
         cv.m_gain = gain * m_rissetGain;   // Risset's pulse (Phase 30), 1 when it is off
         if ( v.m_swellDb > 0.0f )   // Vary (plan M6): the note's slow swell; the card ramps the gain across the block
