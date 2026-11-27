@@ -2,6 +2,10 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **No steps in the balance and the tamer** (27.11.2026, late evening): the tonal balance's equaliser glides to its new
+  trims over 100 ms instead of jumping every 100 ms, Tame's shelves across the block instead of at its edge -- faint
+  steps in the highs, most of the jumps a click finder saw once the memory's ticks were gone (after both: none in
+  seven minutes of the near events' Sequence, before 154).
 - **No tick when the memory makes room** (27.11.2026, late evening). With every ghost place taken, a voice let go
   replaced the faintest ghost at once, though it still sounded: its partials stopped between two samples, a tick at the
   block's edge. Rare under the conductors' long notes, heard under the near events' Sequence (a note let go every half
