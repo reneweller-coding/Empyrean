@@ -2,6 +2,10 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **The body between 100 and 400 Hz** (27.11.2026, late): the conductor draws a voice into 100 .. 200 Hz and one into
+  200 .. 400 Hz where nothing sounds there yet; no preset plays fewer than four voices of the first conductor (2727 were
+  raised); the sub and bass bands 3 dB lower; with Spread the chord begins a fifth over the foundation again, not an
+  octave. The cast's two sounds no longer change together: B where a piece begins, A in its middle.
 - **No steps in the balance and the tamer** (27.11.2026, late evening): the tonal balance's equaliser glides to its new
   trims over 100 ms instead of jumping every 100 ms, Tame's shelves across the block instead of at its edge -- faint
   steps in the highs, most of the jumps a click finder saw once the memory's ticks were gone (after both: none in

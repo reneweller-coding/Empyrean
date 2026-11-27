@@ -386,8 +386,10 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     // -17.8 .. -11.5, -31.2 .. -19.9) was worked out with the recordings' third-octave curve read as if it began at
     // 40 Hz; it begins at 24.8 Hz, so every band stood two thirds of an octave too low -- a sub aimed 15 to 20 dB
     // under the recordings', presence and air 2 to 5 dB over them.
-    static const float BalanceLo[BalanceMatch::Bands] = { -14.0f, -7.6f, -9.0f, -13.1f, -22.0f, -36.8f };
-    static const float BalanceHi[BalanceMatch::Bands] = { -5.3f, -3.2f, -3.6f, -6.4f, -15.3f, -22.5f };
+    // 27.11.2026, the user's choice "Boden 3 dB leiser": the sub and the bass band 3 dB lower -- the bass now where
+    // Robert Rich's recordings keep it (-10.6 .. -5.7), so the body over it is not held down by the floor.
+    static const float BalanceLo[BalanceMatch::Bands] = { -17.0f, -10.6f, -9.0f, -13.1f, -22.0f, -36.8f };
+    static const float BalanceHi[BalanceMatch::Bands] = { -8.3f, -6.2f, -3.6f, -6.4f, -15.3f, -22.5f };
     m_balance.prepare( m_cfg.m_sampleRate );
     m_tame.prepare( m_cfg.m_sampleRate );
     m_balance.setRanges( BalanceLo, BalanceHi );
@@ -627,6 +629,7 @@ void Engine::beginPiece( double controlRate )
     m_castA = 0;
     m_castB = 1;
     m_castPiece = -1;
+    m_castAWaits = false;
     m_castNow = 0;
 }
 
@@ -1505,9 +1508,10 @@ void Engine::readBrainParams()
     {   // the chord from a fifth above it -- from an octave above when the fifth sounds beside it
         const int hi = std::max( m_bp.m_low, m_bp.m_high );
         const int f = foundationNote( floorRoot(), m_foundationLow );
-        // (with Spread the floor has a fifth and an octave of its own: the chord from the octave too)
-        m_bp.m_low = std::max( std::min( m_bp.m_low, hi ),
-                               std::min( f + ( m_floorFifth > 0.0f || m_floorSpread > 0.0f ? 12 : 7 ), hi - 12 ) );
+        // (Spread's fifth and octave share the floor's power and stand under 215 Hz -- the chord is not moved up for
+        // them: from an octave over the foundation, as it did on 27.11.2026 for the rest of that day, every chord
+        // left the band 125 .. 400 Hz 10 to 15 dB under Robert Rich's, "der Basskoerper fehlt")
+        m_bp.m_low = std::max( std::min( m_bp.m_low, hi ), std::min( f + ( m_floorFifth > 0.0f ? 12 : 7 ), hi - 12 ) );
         m_bp.m_high = hi;
     }
     readNearParams();
@@ -2484,7 +2488,8 @@ int Engine::castFor( int note, int source )
         if ( castReady( k ) ) ready[n++] = k;
     if ( n == 0 ) return 0;   // no guests: no draw, the instrument as before
     // Plan M2: per piece two sounds. The opening (or Cast Pieces off): home and the first guest; every new piece B
-    // becomes a guest other than the old B and A, and A stays one time in two or changes sides.
+    // becomes a guest other than the old B and A, and A stays one time in two or changes sides -- in the piece's
+    // middle (27.11.2026), so the two never change together.
     const int  piece = m_brain.pieceCount();
     const bool pieces = cur( ParamIdE::CAST_PIECES ) >= 0.5f;
     if ( !pieces || m_castPiece < 0 )
@@ -2492,24 +2497,30 @@ int Engine::castFor( int note, int source )
         m_castA = 0;
         m_castB = ready[0];
         m_castPiece = piece;
+        m_castAWaits = false;
+    }
+    else if ( piece == m_castPiece && m_castAWaits && m_brain.piecePhase() >= static_cast<double>( m_castAAt ) )
+    {   // A changes sides in the piece's middle, not where it begins (27.11.2026): the two sounds never end together.
+        // Home -> a guest other than B, a guest -> home.
+        m_castAWaits = false;
+        if ( m_castA == 0 )
+        {
+            int pick[CastGuests], m = 0;
+            for ( int k = 0; k < n; ++k )
+                if ( ready[k] != m_castB ) pick[m++] = ready[k];
+            if ( m > 0 ) m_castA = pick[std::min( m - 1, static_cast<int>( m_castRng.uniform() * m ) )];
+        }
+        else
+            m_castA = 0;
     }
     else if ( piece != m_castPiece )
     {
         m_castPiece = piece;
         const int oldB = m_castB;
         int       pick[CastGuests], m = 0;
-        if ( m_castRng.uniform() >= 0.5f )
-        {   // A changes sides: home -> a guest other than B, a guest -> home
-            if ( m_castA == 0 )
-            {
-                for ( int k = 0; k < n; ++k )
-                    if ( ready[k] != oldB ) pick[m++] = ready[k];
-                if ( m > 0 ) m_castA = pick[std::min( m - 1, static_cast<int>( m_castRng.uniform() * m ) )];
-            }
-            else
-                m_castA = 0;
-        }
-        m = 0;
+        // A: one time in two it changes sides, somewhere between 30 and 70 % of the piece (above)
+        m_castAWaits = m_castRng.uniform() >= 0.5f;
+        m_castAAt = 0.3f + 0.4f * m_castRng.uniform();
         for ( int k = 0; k < n; ++k )
             if ( ready[k] != oldB && ready[k] != m_castA ) pick[m++] = ready[k];
         if ( m == 0 )   // the pool is too small: any guest but A, else home

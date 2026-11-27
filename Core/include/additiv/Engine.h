@@ -2300,6 +2300,8 @@ private:
     int              m_castA = 0;          ///< this piece's sound A (the first conductor's, under the split)
     int              m_castB = 1;          ///< and B (the second's, over the split)
     int              m_castPiece = -1;     ///< the piece the two were drawn for (the first conductor's pieceCount())
+    bool             m_castAWaits = false; ///< A changes sides in this piece, at m_castAAt (27.11.2026)
+    float            m_castAAt = 0.5f;     ///< the piece's phase where it does
     int              m_castNow = 0;        ///< the sound startNote() hands beginOn()
     int              m_castForce = -1;     ///< forceCast()
     float            m_castGain = 1.0f;    ///< Guest Level as a gain

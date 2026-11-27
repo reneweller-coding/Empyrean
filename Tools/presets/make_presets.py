@@ -735,7 +735,7 @@ def conductor(r, chords=True, every=(30, 120), density=(4, 6), low=(36, 43), hig
     r.set("auto_mode", 1 if chords else 0)
     r.set("auto_rate", f(r.lg(*every), 1))
     r.set("brain_rate", f(r.lg(15, 60), 1))
-    r.set("brain_density", r.rng.randint(*density))
+    r.set("brain_density", max(4, r.rng.randint(*density)))
     r.set("brain_low", r.rng.randint(*low))
     r.set("brain_high", r.rng.randint(*high))
     r.set("root", r.rng.randint(0, 11))
@@ -1506,7 +1506,7 @@ def sleepy(r, attack=(6, 25), release=(15, 45)):
     r.set("auto_mode", 1)
     r.set("auto_rate", f(r.lg(90, 300), 1))
     r.set("brain_rate", f(r.lg(30, 90), 1))
-    r.set("brain_density", r.rng.randint(3, 5))
+    r.set("brain_density", max(4, r.rng.randint(3, 5)))
     r.set("brain_low", r.rng.randint(31, 40))
     r.set("brain_high", r.rng.randint(62, 74))
     # Nothing sudden: soft echoes, slow low ripples, slow sync.
@@ -1624,7 +1624,7 @@ def s_deep(r):
     r.set("tilt", f(r.u(2.0, 2.6), 2))
     r.set("brightness", f(r.u(0.2, 0.4), 2))
     r.set("auto_rate", f(r.lg(180, 420), 1))
-    r.set("brain_density", r.rng.randint(2, 4))
+    r.set("brain_density", max(4, r.rng.randint(2, 4)))
     r.set("brain_high", r.rng.randint(55, 64))
     sleep_rows(r, ["tide", "night", "chaos"], 4)
 
@@ -1694,7 +1694,7 @@ def s_cradle(r):
 def s_star(r):
     based(r, "Deep Space", "Glass", "Bells", "Sleep Concert")
     sleepy(r)
-    r.set("brain_density", r.rng.randint(2, 3))
+    r.set("brain_density", max(4, r.rng.randint(2, 3)))
     set_melt(r, (0.35, 0.7), (20, 60), (0.2, 0.8))
     sleep_rows(r, ["chaos", "tide", "night"], 4)
 
@@ -1726,7 +1726,7 @@ def s_choirs(r):
 def s_warm(r):
     based(r, "Organs", "Strings", "Dark Drones", "Sleep Concert")
     sleepy(r)
-    r.set("brain_density", r.rng.randint(2, 3))
+    r.set("brain_density", max(4, r.rng.randint(2, 3)))
     r.set("brain2_on", 1)
     r.set("brain2_interval", -12)
     r.set("brain2_depth", f(r.u(0.6, 0.9), 2))
