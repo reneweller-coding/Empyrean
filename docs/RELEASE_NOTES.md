@@ -286,6 +286,11 @@
   another degree best, a chord stands three to five units instead of four to eight, and the tones the chord left go a
   sixth of the rate apart instead of a quarter. The second conductor, where its register held nothing the bass rule
   allows, looks an octave higher instead of staying a voice short.
+- **Chords voiced open** (27.11.2026, the family conductor, found in Noctuary's Dream Depth: "sehr viele Sekunden").
+  Under the frame no second stands close under C6, whichever conductor holds the other note: the ninth sounds as a ninth,
+  the major seventh as a seventh. The old rule took a close second down only under middle C and only against the
+  conductor's own notes, and the welcome of a chord tone not yet sounding won it back; the Seconds knob now seeks only
+  the spread second under the frame.
 
 ## 1.0.0 (17.10.2026)
 
