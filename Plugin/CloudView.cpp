@@ -288,6 +288,7 @@ void CloudView::paintTicker( juce::Graphics &g, juce::Rectangle<float> spec )
         const int          s = static_cast<int>( e.m_seconds );
         const juce::String who = e.m_source == 1   ? juce::String( "Conductor" )
                                  : e.m_source == 2 ? juce::String( "Brain 2" )
+                                 : e.m_source == 6 ? juce::String( "Near" )
                                                    : "Figure " + juce::String( e.m_figure + 1 );
         lines.push_back( { juce::String( s / 60 ) + ":" + juce::String( s % 60 ).paddedLeft( '0', 2 ), who, what,
                            e.m_source == 1 ? 1 : e.m_source == 2 ? 2 : 4 } );

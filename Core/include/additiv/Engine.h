@@ -37,6 +37,7 @@
 #include "additiv/Landscape.h"
 #include "additiv/Modulation.h"
 #include "additiv/Morph.h"
+#include "additiv/Near.h"
 #include "additiv/Params.h"
 #include "additiv/Tuning.h"
 
@@ -111,6 +112,29 @@ struct TickerNote
     bool   m_on = false;      ///< it began (false: it was let go)
     int    m_note = -1;       ///< MIDI
     int    m_figure = -1;     ///< a figure's onset: which figure, 0 .. 3; -1 otherwise
+};
+
+/**
+ * @brief The cast as the panel's Cast page draws it (27.11.2026): this piece's two sounds, who sits in the places, and
+ *        the conductors' notes that sound with the sound each plays (Engine::castPicture).
+ */
+struct CastPicture
+{
+    static constexpr int MaxNotes = 16;   ///< notes it holds at most
+    bool  m_on = false;                   ///< Cast is on
+    int   m_a = 0;                        ///< this piece's sound A (the first conductor's, or the low notes): 0 home
+    int   m_b = 0;                        ///< and B (the second's, or the high notes)
+    int   m_piece = 0;                    ///< the pieces the first conductor has played
+    int   m_grade = -1;                   ///< the piece's kind: 0 still, 1 field, 2 pendulum, 3 loop; -1 no frame
+    float m_phase = 0.0f;                 ///< how far through the piece, 0 .. 1
+    float m_arc = 0.0f;                   ///< its form's height there, 0 .. 1
+    int   m_preset[4] = { -1, -1, -1, -1 };   ///< per place 1 .. 3 the preset seated (index 0 unused), -1 none
+    bool  m_waiting[4] = {};                  ///< per place: a new guest waits for the old one's voices
+    int   m_count = 0;                        ///< notes below
+    int   m_note[MaxNotes] = {};              ///< the conductors' notes that sound, MIDI
+    int   m_sound[MaxNotes] = {};             ///< the sound each plays: 0 home, 1 .. 3 a place
+    int   m_source[MaxNotes] = {};            ///< its conductor, 1 or 2
+    float m_gain[MaxNotes] = {};              ///< its envelope, 0 .. 1
 };
 
 /** @brief The instrument (see the file comment). */
@@ -426,8 +450,9 @@ public:
      *        as no voice plays it).
      * @param[in] values  for each guest NumParams raw values (a preset's), null for none
      * @param[in] count   how many, 0 .. CastGuests (0: no guests)
+     * @param[in] presets for each guest its preset's index (the Cast page's names), or null when unknown
      */
-    void setCastGuests( const float *const *values, int count );
+    void setCastGuests( const float *const *values, int count, const int *presets = nullptr );
     /**
      * @brief Diagnostics for the tools (empy_render --note-log): every conductor's note as it begins, with the sound it
      *        took (0 home, 1 .. 3 the guests). Never set in the instrument.
@@ -736,6 +761,12 @@ public:
     }
     /** @brief Voices the figures sound after the last block (20.11.2026; the conductor's before). @return count */
     int soundingFigures() const { return m_soundingBy[3].load( std::memory_order_relaxed ); }
+    /** @brief Notes the near events have begun or slid to since prepare (27.11.2026). Any thread. @return the count */
+    int nearNotes() const { return m_nearNotes.load( std::memory_order_relaxed ); }
+    /** @brief The near events since prepare (27.11.2026). Any thread. @return the count */
+    int nearEvents() const { return m_nearEventsView.load( std::memory_order_relaxed ); }
+    /** @brief The cast as the panel's Cast page draws it, after the last block (27.11.2026). Any thread. @return it */
+    CastPicture castPicture() const;
     /**
      * @brief The last notes the conductors and the figures began and let go, newest first: the panel's ticker
      *        (20.11.2026). Any thread; the render thread writes them into a ring of atomics, never locking or
@@ -1035,6 +1066,16 @@ private:
         int   m_floorRole = 0;      ///< a floor voice's role (FloorRoleE as a number): 1 foundation, 2 sub, 3 fifth, 4 octave
         int   m_nextFloorRole = 0;  ///< the role of the note waiting for it while it is stolen
         float m_floorKeep = -1.0f;  ///< a floor voice's level factor while it was held (kept once it is let go), -1 none
+        // the near events (27.11.2026): a note's slide, its way between the planes, its shape
+        float m_nearBend = 0.0f;          ///< cents off its note now (a Phrase's slide, its meri)
+        float m_nearBendTo = 0.0f;        ///< where the slide goes
+        float m_nearBendRate = 0.0f;      ///< cents a second
+        float m_placeTo = 0.0f;           ///< where its plane goes (Approach)
+        float m_placeRate = 0.0f;         ///< planes a second; 0 standing
+        float m_nearRelease = 1.0f;       ///< its release, times Figure Release (a Sequence's gate)
+        float m_nearBloom = 1.0f;         ///< its brightness's factor (a Sequence's bloom)
+        float m_nextNearRelease = 1.0f;   ///< the release of the note waiting for it while it is stolen
+        float m_nextNearBloom = 1.0f;     ///< and its bloom
     };
 
     void workerLoop();    ///< the worker: renders while the ring is short of the latency
@@ -1335,6 +1376,37 @@ private:
      * @return s
      */
     double figureRing( double pace ) const;
+    /** @} */
+    /**
+     * @name The near events (27.11.2026)
+     * Noctuary's Near.h -- a Phrase (one note that slides and bends, arriving from the horizon and going back into it)
+     * or a Sequence (a ring of steps that mutates, with ghosts between them) -- as voices of their own (NearSource)
+     * with the figures' envelope and sound knobs (Figure Attack, Release, Depth, Pure, Level). While a Phrase speaks
+     * the conductors begin nothing; under a Sequence the root holds (as in Noctuary). Their dice are their own: with
+     * Near off the instrument plays as before.
+     * @{ */
+    static constexpr int NearSource = 6;   ///< a voice's source for a near event's note
+    NearEvents       m_nearEv;              ///< the scheduler
+    NearParams       m_np;                  ///< its settings this block
+    Rng              m_nearRng;             ///< the near voices' dice
+    bool             m_nearHolds = false;   ///< it holds the conductors' onsets or their root
+    float            m_nearRelNow = 1.0f;     ///< a near note's release factor, from nearEmit() to beginOn()
+    float            m_nearBloomNow = 1.0f;   ///< and its bloom
+    std::atomic<int> m_nearNotes{ 0 };        ///< nearNotes()
+    std::atomic<int> m_nearEventsView{ 0 };   ///< nearEvents()
+    /** @brief The near events' settings from the knobs (readBrainParams' end). */
+    void readNearParams();
+    /**
+     * @brief Steps the near events with what they need of the piece and passes on what they ask of the conductors.
+     * @param[in] dt  seconds
+     */
+    void stepNear( double dt );
+    /**
+     * @brief Carries out a near event: a note begun, let go, slid (a Phrase's glide, its meri), or moved between
+     *        the planes.
+     * @param[in] e  the event
+     */
+    void nearEmit( const NearNote &e );
     /** @} */
 
     // The foundation (Foundation): one voice on the conductor's root in the octave from C2 up (from
@@ -2196,7 +2268,19 @@ private:
         bool  m_waiting = false;              ///< a new guest (or none) waits for the voices of the old one to go
         bool  m_waitSet = false;              ///< what waits: a guest (true) or none
         float m_level = 1.0f;                 ///< its notes' gain against home's (plan M1's level, castLevel())
+        int   m_preset = -1;                  ///< the preset seated, -1 unknown (the Cast page's names)
+        int   m_waitPreset = -1;              ///< the preset waiting
     };
+    int              m_castPendingPreset[CastGuests] = { -1, -1, -1 };   ///< the presets set, beside m_castPending
+    std::atomic<int> m_picHead{ 0 };       ///< castPicture(): A, B, the grade + 1 and Cast on, packed
+    std::atomic<int> m_picPiece{ 0 };      ///< castPicture(): the piece
+    std::atomic<float> m_picPhase{ 0.0f }; ///< castPicture(): its phase
+    std::atomic<float> m_picArc{ 0.0f };   ///< castPicture(): its form's height
+    std::atomic<int> m_picCount{ 0 };      ///< castPicture(): notes
+    std::array<std::atomic<std::uint32_t>, CastPicture::MaxNotes> m_picNotes{};   ///< castPicture(): packed notes
+    std::array<std::atomic<int>, CastGuests> m_picSeat{};   ///< castPicture(): preset + 1 (0 none), waiting x 2^20
+    /** @brief Publishes castPicture()'s values after a block (renderer). */
+    void publishCastPicture();
     std::array<CastGuest, CastGuests> m_guests;   ///< the renderer's guests
     std::mutex       m_castLock;                 ///< guards m_castPending (the worker only tries it)
     float            m_castPending[CastGuests][NumParams] = {};   ///< the guests set, on their way to the renderer

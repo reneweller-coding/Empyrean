@@ -6528,6 +6528,54 @@ int main( int argc, char **argv )
                     homeMeanwhile ? "yes" : "NO", seated ? "yes" : "NO", seatedAfter ) );
     }
 
+    // 129. The near events (27.11.2026, Noctuary's Near.h on voices of their own). With Near off nothing of them
+    //      sounds; a Phrase begins notes and slides them (the audit hears a slide as the next note); a Sequence runs
+    //      its steps, more notes than the Phrase. On the audit's clock (no card), a quarter of an hour each, and the
+    //      conductors' notes with Near off are those of an engine that never heard of them (their own dice).
+    if ( wanted( 129, "The near events (27.11.2026)" ) )
+    {
+        int counts[3] = {}, conductor[3] = {}, events[3] = {};
+        for ( int kind = 0; kind < 3; ++kind )
+        {
+            auto         e = std::make_unique<Engine>();
+            EngineConfig c;
+            c.m_seed = 4711;
+            e->setParam( ParamIdE::BRAIN_ON, 1.0f );
+            e->setParam( ParamIdE::NEAR_KIND, static_cast<float>( kind ) );
+            e->setParam( ParamIdE::NEAR_RATE, 30.0f );
+            e->setParam( ParamIdE::NEAR_LENGTH, 10.0f );
+            e->setParam( ParamIdE::NEAR_GLIDE, 1.0f );
+            e->auditConductor( 900.0, c, c.m_gpuBlock / c.m_sampleRate, 1,
+                               [&]( const Engine::AuditNote &n )
+                               {
+                                   if ( !n.m_on ) return;
+                                   if ( n.m_source == 6 )
+                                       ++counts[kind];
+                                   else if ( n.m_source == 1 || n.m_source == 2 )
+                                       ++conductor[kind];
+                               },
+                               {} );
+            events[kind] = e->nearEvents();
+        }
+        int plainConductor = 0;
+        {
+            auto         e = std::make_unique<Engine>();
+            EngineConfig c;
+            c.m_seed = 4711;
+            e->setParam( ParamIdE::BRAIN_ON, 1.0f );
+            e->auditConductor( 900.0, c, c.m_gpuBlock / c.m_sampleRate, 1,
+                               [&]( const Engine::AuditNote &n )
+                               { plainConductor += n.m_on && ( n.m_source == 1 || n.m_source == 2 ) ? 1 : 0; },
+                               {} );
+        }
+        check( counts[0] == 0 && events[0] == 0 && counts[1] > 0 && events[1] > 0 && counts[2] > counts[1] &&
+                   conductor[0] == plainConductor,
+               "near events: none with Near off; a Phrase and a Sequence play; the conductors untouched when off",
+               fmt( "near notes off / Phrase / Sequence: %d / %d / %d in %d / %d / %d events; conductors' onsets %d "
+                    "(%d without the knobs)",
+                    counts[0], counts[1], counts[2], events[0], events[1], events[2], conductor[0], plainConductor ) );
+    }
+
     finishTest();
     if ( g_sel.m_list ) return 0;
     for ( size_t r = 0; r < g_sel.m_only.size(); ++r )

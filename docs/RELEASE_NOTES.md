@@ -2,6 +2,17 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **Near events** (27.11.2026, evening; Noctuary's, as Zodiacal has them since 26.11.2026). A Phrase -- one note that
+  slides and bends (its glide, then the meri's quarter tone), arriving from the horizon and going back into it -- or a
+  Sequence, a ring of steps that slowly mutates, with ghosts between them and accents sent far. They are voices of
+  their own with the figures' voice (Figure Attack, Release, Depth, Pure, Level); while a Phrase speaks the conductors
+  begin nothing, under a Sequence the root holds. Nine knobs on the Figures page (Near Events, Rate, Length, Glide,
+  Approach, Steps, Step, Mutation, Scatter), off by default and in no preset yet; their dice are their own, so with
+  Near off the instrument plays as before. The ticker names their notes "Near".
+- **The Cast page** (27.11.2026, evening): a page of its own in Harmony with the cast's knobs (Cast, Per Piece,
+  Registers, Guest Level, Vary; Form, Answer, Pace; Spread) and a picture of who plays what -- home and its three
+  guests by name, this piece's sounds A and B, the piece's progress with its form as it unfolds, and the conductors'
+  notes that sound, each in the row of the sound it plays. The Figures page has the near events instead.
 - **After the reviews of the cast** (27.11.2026, Noctuary's docs/PLAN_MOTION.md M16). The listener's knobs -- Cast,
   Per Piece, Registers, Guest Level, Vary, Form, Answer, Pace, Spread -- are kept across presets: a preset change, a
   journey's step and the map had set them back to their defaults, so Cast switched off came back on. A state saved
@@ -11,7 +22,7 @@
   its level follows the new home. The render app has the cast too. The conductor's opening piece is one of the shorter
   ones (three to seven minutes; the root first moved after about fifteen), and Answer only ever draws the second
   conductor's decision in.
-- **A floor of more than one tone.** Spread (0.6, on the Figures page beside the cast): the foundation shares its power with
+- **A floor of more than one tone.** Spread (0.6, on the Cast page since the evening; first beside the cast on the Figures page): the foundation shares its power with
   its fifth and its octave, both between 95 and 215 Hz, and the three trade slowly (the fifth up to 45 per cent at 1,
   the octave up to 30 and more where a piece stands high). The fifth sounds only where the tuning has one and the
   chord holds it or has no tone a semitone beside it, the octave only where no tone stands a semitone beside the bass.

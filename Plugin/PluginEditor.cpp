@@ -13,6 +13,7 @@
 #include "MapView.h"
 #include "SourcesView.h"
 #include "SpaceView.h"
+#include "CastView.h"
 #include "TuningView.h"
 
 #include "additiv/Find.h"
@@ -524,16 +525,24 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
               IdsT{ ParamIdE::MPE_ON } },
             { "Quantum Walk", F::ENVELOPE, IdsT{ ParamIdE::QUANTUM, ParamIdE::QUANTUM_TIME, ParamIdE::QUANTUM_SPREAD },
               IdsT{ ParamIdE::QUANTUM } } } );
+    // The cast (27.11.2026, plan M1 .. M3): a page of its own -- who plays what, and its knobs (Spread with them:
+    // the Conductor page is full).
+    {
+        auto *cp = new CastPage( m_proc, m_actions, &m_live );
+        m_describe.push_back( [cp] { return cp->describe(); } );
+        m_tabs.addTab( "Cast", additivui::skin().m_panel,
+                       new ScrollPage( cp, [cp]( int w ) { return cp->heightFor( w ); } ), true );
+    }
     // The figures (11.11.2026): the loops, and the voice their notes have. A page of their own -- on the conductor's
     // they made a fourth row, and the picture gave way for every page.
     // The harmonic frame (25.11.2026) beside the figures: the Conductor page has no row to spare at 1280 x 860.
-    // The cast (27.11.2026, plan M1 .. M3) beside them: no page of its own yet.
+    // The near events (27.11.2026, Noctuary's) beside them: they sound with the figures' voice.
     page( "Figures", { { "Chords", F::MOTION, IdsT{ ParamIdE::BRAIN_FRAME } },
-                       { "Cast", F::MOTION,
-                         IdsT{ ParamIdE::CAST_ON, ParamIdE::CAST_PIECES, ParamIdE::CAST_SPLIT, ParamIdE::CAST_LEVEL,
-                               ParamIdE::NOTE_VARY, ParamIdE::PIECE_FORM, ParamIdE::BRAIN2_ANSWER,
-                               ParamIdE::BRAIN_PACE, ParamIdE::FLOOR_SPREAD },   // Spread: the Conductor page is full
-                         IdsT{ ParamIdE::CAST_ON } },
+                       { "Near Events", F::MOTION,
+                         IdsT{ ParamIdE::NEAR_KIND, ParamIdE::NEAR_RATE, ParamIdE::NEAR_LENGTH, ParamIdE::NEAR_GLIDE,
+                               ParamIdE::NEAR_APPROACH, ParamIdE::NEAR_STEPS, ParamIdE::NEAR_STEP,
+                               ParamIdE::NEAR_MUTATION, ParamIdE::NEAR_SCATTER },
+                         IdsT{ ParamIdE::NEAR_KIND } },
                        { "Figures", F::MOTION,
                          IdsT{ ParamIdE::FIGURES, ParamIdE::FIGURE_EVERY, ParamIdE::FIGURE_NOTES, ParamIdE::FIGURE_PACE,
                                ParamIdE::FIGURE_CHANGE, ParamIdE::FIGURE_REGISTER },
@@ -634,7 +643,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
             { "Sound",
               { at( "Cloud & Filter" ), at( "Motion" ), at( "Harmonics" ), at( "Dreams" ), at( "Weather" ),
                 at( "Night" ), at( "Cosmos" ) } },
-            { "Harmony", { at( "Tuning" ), at( "Conductor" ), at( "Figures" ) } },
+            { "Harmony", { at( "Tuning" ), at( "Conductor" ), at( "Cast" ), at( "Figures" ) } },
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
             { "Modulation", { at( "Modulation" ) } },
             { "Explore", { at( "Journey" ), at( "Map" ) } }

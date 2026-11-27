@@ -603,6 +603,13 @@ void Engine::beginPiece( double controlRate )
     m_brain2.reset( m_side.fork(), 36 + m_rootPc );   // its own stream: switching it on never moves the first
     // The figures (11.11.2026): their own dice, seeded from the seed and from nothing else's stream.
     m_figRng.seed( static_cast<std::uint64_t>( m_cfg.m_seed ) * 0x9E3779B97F4A7C15ull + 0xF16A5E5ull );
+    // The near events (27.11.2026): their own dice too, from the seed alone.
+    m_nearEv.reset( 0x4E454152ull + static_cast<std::uint64_t>( m_cfg.m_seed ) + 1 );
+    m_nearRng.seed( static_cast<std::uint64_t>( m_cfg.m_seed ) * 0xC2B2AE3D27D4EB4Full + 0x4E4541ull );
+    m_nearHolds = false;
+    m_nearRelNow = m_nearBloomNow = 1.0f;
+    m_nearNotes.store( 0, std::memory_order_relaxed );
+    m_nearEventsView.store( 0, std::memory_order_relaxed );
     for ( Figure &f : m_figs ) f = Figure{};
     for ( FigureHeld &h : m_figHeld ) h = FigureHeld{};
     for ( FigureGone &g : m_figGone ) g = FigureGone{};
@@ -705,6 +712,8 @@ void Engine::auditVoices( double dt )
             v.m_stealing = false;
             m_castNow = v.m_nextCast;
             m_floorRoleNow = v.m_nextFloorRole;
+            m_nearRelNow = v.m_nextNearRelease;
+            m_nearBloomNow = v.m_nextNearBloom;
             if ( v.m_next.m_type == 0 )
                 beginOn( i, v.m_next.m_note, v.m_next.m_velocity, v.m_nextDistance, v.m_nextSource, 0,
                          v.m_next.m_channel );
@@ -720,8 +729,8 @@ void Engine::auditVoices( double dt )
             v.m_hz = frequencyOf( v.m_note );
             v.m_distance = v.m_place;
         }
-        if ( v.m_source == FigureSource )
-            v.m_env.setTimes( m_blk.m_figAttack, 1.5f, 0.55f, m_blk.m_figRelease );
+        if ( v.m_source == FigureSource || v.m_source == NearSource )
+            v.m_env.setTimes( m_blk.m_figAttack, 1.5f, 0.55f, m_blk.m_figRelease * v.m_nearRelease );
         else
             v.m_env.setTimes( m_blk.m_attack, m_blk.m_decay, m_blk.m_sustain, m_blk.m_release );
         if ( v.m_pre > 0.0f )
@@ -1501,6 +1510,112 @@ void Engine::readBrainParams()
                                std::min( f + ( m_floorFifth > 0.0f || m_floorSpread > 0.0f ? 12 : 7 ), hi - 12 ) );
         m_bp.m_high = hi;
     }
+    readNearParams();
+}
+
+// ---- the near events (27.11.2026): Noctuary's Near.h -- a Phrase or a Sequence -- on voices of their own
+
+void Engine::readNearParams()
+{
+    const int kind = std::clamp( static_cast<int>( std::lround( cur( ParamIdE::NEAR_KIND ) ) ), 0, NumNearKinds - 1 );
+    m_np.m_level = m_bp.m_on && kind > 0 ? 1.0f : 0.0f;   // they sound with the conductor, and rest when it does
+    m_np.m_kind = kind == 2 ? 2 : 1;
+    m_np.m_rate = cur( ParamIdE::NEAR_RATE );
+    m_np.m_length = cur( ParamIdE::NEAR_LENGTH );
+    m_np.m_approach = cur( ParamIdE::NEAR_APPROACH );
+    m_np.m_distance = std::clamp( cur( ParamIdE::FIGURE_DEPTH ), 0.0f, 1.0f );
+    m_np.m_glide = cur( ParamIdE::NEAR_GLIDE );
+    m_np.m_steps = static_cast<int>( std::lround( cur( ParamIdE::NEAR_STEPS ) ) );
+    m_np.m_stepSeconds = cur( ParamIdE::NEAR_STEP );
+    m_np.m_mutation = cur( ParamIdE::NEAR_MUTATION );
+    m_np.m_scatter = cur( ParamIdE::NEAR_SCATTER );
+    m_np.m_attack = std::max( cur( ParamIdE::FIGURE_ATTACK ), 0.001f );
+    m_np.m_release = std::max( cur( ParamIdE::FIGURE_RELEASE ), 0.05f );
+}
+
+void Engine::stepNear( double dt )
+{
+    if ( m_np.m_level <= 0.0f && !m_nearEv.active() && !m_nearHolds ) return;
+    NearInputs in;
+    in.m_root = m_brain.root();
+    {
+        int       chord[ClusterBrain::Slots];
+        const int n = conductorsSounding( chord );
+        in.m_count = std::min( n, 12 );
+        for ( int k = 0; k < in.m_count; ++k ) in.m_cluster[k] = chord[k];
+    }
+    in.m_excitation = m_brain.excitation();
+    in.m_silence = m_brain.inSilence();
+    in.m_rootAge = m_brain.rootAgeSeconds();
+    in.m_sinceOnset = m_brain.sinceOnset();
+    in.m_frameCentre = m_brain.frameCentre();
+    in.m_frameChord = m_brain.frameChord();
+    for ( const Voice &v : m_voices )
+        if ( v.m_note >= 0 && v.m_released && ( v.m_source == 1 || v.m_source == 2 ) )
+        {
+            in.m_releasing = true;
+            break;
+        }
+    auto freqOf = [this]( int note ) { return frequencyOf( note ); };
+    m_nearEv.update( dt, m_np, in, freqOf, [this]( double fa, double fb ) { return m_bp.consonanceOf( fa, fb ); },
+                     [this]( const NearNote &e ) { nearEmit( e ); } );
+    m_nearEventsView.store( m_nearEv.events(), std::memory_order_relaxed );
+    const bool onsets = m_nearEv.holding(), seq = m_nearEv.sequenceRunning();
+    m_brain.holdOnsets( onsets );
+    m_brain2.holdOnsets( onsets );
+    m_brain.holdRoot( seq );
+    m_brain2.holdRoot( seq );
+    m_nearHolds = onsets || seq;
+}
+
+void Engine::nearEmit( const NearNote &e )
+{
+    switch ( e.m_type )
+    {
+    case NearNote::TypeE::ON:
+        if ( e.m_note < 0 || e.m_note > 127 ) break;
+        m_nearRelNow = std::clamp( e.m_releaseMul, 0.05f, 1.0f );
+        m_nearBloomNow = std::clamp( e.m_cutoffMul, 0.25f, 4.0f );
+        startNote( e.m_note, std::clamp( e.m_velocity, 0.0f, 1.0f ), std::clamp( e.m_distance, 0.0f, 1.0f ),
+                   NearSource, 0 );
+        m_nearRelNow = m_nearBloomNow = 1.0f;
+        m_nearNotes.fetch_add( 1, std::memory_order_relaxed );
+        break;
+    case NearNote::TypeE::OFF: stopNote( e.m_note, NearSource ); break;
+    case NearNote::TypeE::GLIDE:
+        for ( Voice &v : m_voices )
+            if ( v.m_source == NearSource && v.m_note >= 0 && !v.m_released && !v.m_stealing )
+            {
+                // The note it goes to becomes its note, and the pitch it sounds now a bend off it -- which then slides
+                // to the meri's detune: no step in what is heard.
+                const double from = frequencyOf( v.m_note ), to = frequencyOf( e.m_note );
+                if ( from <= 0.0 || to <= 0.0 ) break;
+                if ( e.m_note != v.m_note )
+                {
+                    m_nearNotes.fetch_add( 1, std::memory_order_relaxed );
+                    if ( m_audit && m_auditSink )
+                    {   // the audit hears a slide as the next note
+                        m_auditSink( AuditNote{ m_auditTime, NearSource, false, v.m_note, 0.0f, from, -1, -1 } );
+                        m_auditSink( AuditNote{ m_auditTime, NearSource, true, e.m_note, 0.7f, to, -1, -1 } );
+                    }
+                }
+                v.m_nearBend += static_cast<float>( 1200.0 * std::log2( from / to ) );
+                if ( v.m_hz > 0.0 ) v.m_hz *= to / from;
+                v.m_pinHz = 0.0;
+                v.m_note = e.m_note;
+                v.m_nearBendTo = 100.0f * e.m_detune;
+                v.m_nearBendRate = std::fabs( v.m_nearBend - v.m_nearBendTo ) / std::max( e.m_seconds, 0.02f );
+            }
+        break;
+    case NearNote::TypeE::MOVE:
+        for ( Voice &v : m_voices )
+            if ( v.m_source == NearSource && v.m_note >= 0 )
+            {
+                v.m_placeTo = std::clamp( e.m_distance, 0.0f, 1.0f );
+                v.m_placeRate = std::fabs( v.m_place - v.m_placeTo ) / std::max( e.m_seconds, 0.05f );
+            }
+        break;
+    }
 }
 
 void Engine::updateFoundation()
@@ -1981,7 +2096,9 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     Voice &v = m_voices[static_cast<size_t>( i )];
     // A figure's note (11.11.2026) draws from the figures' dice alone and leaves the note sources as they are: the
     // conductor's piece is the same with the figures or without.
-    const bool figure = source == FigureSource;
+    // A near event's note (27.11.2026) is a line as a figure's is, on dice of its own.
+    const bool figure = source == FigureSource || source == NearSource;
+    Rng       &lineRng = source == NearSource ? m_nearRng : m_figRng;
     if ( !figure ) m_lastVelocity = velocity;
     v.m_note = note;
     v.m_source = source;
@@ -1990,6 +2107,10 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_floorRole = m_floorRoleNow;   // a floor voice's role (27.11.2026), 0 for any other note
     m_floorRoleNow = 0;
     v.m_floorKeep = -1.0f;
+    v.m_nearBend = v.m_nearBendTo = v.m_nearBendRate = v.m_placeRate = 0.0f;
+    v.m_nearRelease = source == NearSource ? m_nearRelNow : 1.0f;
+    v.m_nearBloom = source == NearSource ? m_nearBloomNow : 1.0f;
+    m_nearRelNow = m_nearBloomNow = 1.0f;
     v.m_pinHz = 0.0;   // a new note is tuned as the tuning stands (setHoldPitch)
     v.m_channel = source == 0 ? channel : -1;
     v.m_bend =
@@ -2002,8 +2123,8 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_place = std::clamp( distance, 0.0f, 1.0f );
     v.m_distance = v.m_place;
     v.m_prevDistance = v.m_place;
-    v.m_breath.init( figure ? m_figRng : m_side );
-    v.m_cutoffDrift.init( figure ? m_figRng : m_side );
+    v.m_breath.init( figure ? lineRng : m_side );
+    v.m_cutoffDrift.init( figure ? lineRng : m_side );
     v.m_env.kill();
     // Premonition (Phase 27): a conductor's note is heard coming -- its swell first, its envelope after. (A figure's
     // note is a line: it begins when it begins.)
@@ -2011,7 +2132,7 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_preTotal = v.m_pre;
     v.m_suck = 0.0f;
     if ( v.m_pre <= 0.0f ) v.m_env.noteOn();
-    v.m_seed = static_cast<std::uint32_t>( ( figure ? m_figRng : m_rng ).next() ) | 1u;
+    v.m_seed = static_cast<std::uint32_t>( ( figure ? lineRng : m_rng ).next() ) | 1u;
     v.m_restart = true;
     v.m_onset = onset;
     v.m_released = false;
@@ -2026,7 +2147,7 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     // Phase 26: the harmonics' lives begin at rest; the subharmonics' clouds are kept for the note if it
     // starts while they are wanted (the partials are shared out once, so they never jump).
     v.m_share = { 1.0f, 0.0f, 0.0f, 0.0f };
-    v.m_blowWander.init( figure ? m_figRng : m_blowRng );
+    v.m_blowWander.init( figure ? lineRng : m_blowRng );
     v.m_pileLive = false;
     v.m_pileDepth = 0.0f;
     v.m_glow.fill( 0.0f );
@@ -2074,14 +2195,17 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
 
 // ---- the cast (plan M1 .. M3, 27.11.2026)
 
-void Engine::setCastGuests( const float *const *values, int count )
+void Engine::setCastGuests( const float *const *values, int count, const int *presets )
 {
     {
         const std::lock_guard<std::mutex> lock( m_castLock );
         int                               n = 0;
         for ( int k = 0; k < std::clamp( count, 0, CastGuests ); ++k )
             if ( values != nullptr && values[k] != nullptr )
+            {
+                m_castPendingPreset[n] = presets != nullptr ? presets[k] : -1;   // the Cast page's names
                 std::copy( values[k], values[k] + NumParams, m_castPending[n++] );
+            }
         m_castPendingCount = n;
     }
     m_castVersion.fetch_add( 1, std::memory_order_release );
@@ -2233,6 +2357,7 @@ void Engine::stepCast()
             while ( next < m_castPendingCount && taken[next] ) ++next;
             CastGuest &g = m_guests[static_cast<size_t>( k )];
             g.m_waitSet = next < m_castPendingCount;
+            g.m_waitPreset = g.m_waitSet ? m_castPendingPreset[next] : -1;
             if ( g.m_waitSet ) std::copy( m_castPending[next], m_castPending[next] + NumParams, g.m_raw );
             g.m_waiting = g.m_set || g.m_waitSet;
             ++next;
@@ -2251,6 +2376,7 @@ void Engine::stepCast()
         if ( busy ) continue;   // a guest's place is never given away under a sounding voice
         g.m_waiting = false;
         g.m_set = g.m_waitSet;
+        g.m_preset = g.m_set ? g.m_waitPreset : -1;
         if ( g.m_set )
         {
             // Its level (plan M1): a voice is normalised to its RMS, but the ear hears a darker or thinner timbre as
@@ -2286,6 +2412,66 @@ bool Engine::castReady( int k ) const
     if ( k > CastGuests ) return false;
     const CastGuest &g = m_guests[static_cast<size_t>( k - 1 )];
     return g.m_set && !g.m_waiting;
+}
+
+void Engine::publishCastPicture()
+{
+    // The Cast page's picture (27.11.2026): relaxed atomics, a picture may tear between two notes and never matters.
+    const int grade = m_brain.pieceGrade();
+    m_picHead.store( ( m_castA & 15 ) | ( ( m_castB & 15 ) << 4 ) | ( ( std::clamp( grade, -1, 14 ) + 1 ) << 8 ) |
+                         ( cur( ParamIdE::CAST_ON ) >= 0.5f ? 1 << 12 : 0 ),
+                     std::memory_order_relaxed );
+    m_picPiece.store( m_brain.pieceCount(), std::memory_order_relaxed );
+    m_picPhase.store( static_cast<float>( m_brain.piecePhase() ), std::memory_order_relaxed );
+    m_picArc.store( m_brain.pieceArc(), std::memory_order_relaxed );
+    int n = 0;
+    for ( const Voice &v : m_voices )
+    {
+        if ( n >= CastPicture::MaxNotes ) break;
+        if ( v.m_note < 0 || v.m_stealing || ( v.m_source != 1 && v.m_source != 2 ) || v.m_lastGain < 0.01f ) continue;
+        const auto gain = static_cast<std::uint32_t>( std::clamp( v.m_lastGain, 0.0f, 1.0f ) * 255.0f );
+        m_picNotes[static_cast<size_t>( n++ )].store(
+            static_cast<std::uint32_t>( v.m_note & 127 ) | ( static_cast<std::uint32_t>( v.m_cast & 3 ) << 7 ) |
+                ( static_cast<std::uint32_t>( v.m_source & 3 ) << 9 ) | ( gain << 11 ),
+            std::memory_order_relaxed );
+    }
+    m_picCount.store( n, std::memory_order_relaxed );
+    for ( int k = 0; k < CastGuests; ++k )
+    {
+        const CastGuest &g = m_guests[static_cast<size_t>( k )];
+        m_picSeat[static_cast<size_t>( k )].store( ( g.m_set ? std::max( g.m_preset, -1 ) + 1 : 0 ) |
+                                                       ( g.m_waiting ? 1 << 20 : 0 ),
+                                                   std::memory_order_relaxed );
+    }
+}
+
+CastPicture Engine::castPicture() const
+{
+    CastPicture p;
+    const int   head = m_picHead.load( std::memory_order_relaxed );
+    p.m_a = head & 15;
+    p.m_b = ( head >> 4 ) & 15;
+    p.m_grade = ( ( head >> 8 ) & 15 ) - 1;
+    p.m_on = ( head >> 12 ) & 1;
+    p.m_piece = m_picPiece.load( std::memory_order_relaxed );
+    p.m_phase = m_picPhase.load( std::memory_order_relaxed );
+    p.m_arc = m_picArc.load( std::memory_order_relaxed );
+    for ( int k = 0; k < CastGuests; ++k )
+    {
+        const int seat = m_picSeat[static_cast<size_t>( k )].load( std::memory_order_relaxed );
+        p.m_preset[k + 1] = ( seat & 0xFFFFF ) - 1;
+        p.m_waiting[k + 1] = ( seat >> 20 ) & 1;
+    }
+    p.m_count = std::clamp( m_picCount.load( std::memory_order_relaxed ), 0, CastPicture::MaxNotes );
+    for ( int i = 0; i < p.m_count; ++i )
+    {
+        const std::uint32_t v = m_picNotes[static_cast<size_t>( i )].load( std::memory_order_relaxed );
+        p.m_note[i] = static_cast<int>( v & 127u );
+        p.m_sound[i] = static_cast<int>( ( v >> 7 ) & 3u );
+        p.m_source[i] = static_cast<int>( ( v >> 9 ) & 3u );
+        p.m_gain[i] = static_cast<float>( ( v >> 11 ) & 255u ) / 255.0f;
+    }
+    return p;
 }
 
 int Engine::castFor( int note, int source )
@@ -2428,6 +2614,8 @@ void Engine::startNote( int note, float velocity, float distance, int source, in
     v.m_nextDistance = distance;
     v.m_nextCast = cast;
     m_castNow = 0;
+    v.m_nextNearRelease = m_nearRelNow;   // a near note's shape (27.11.2026) waits with it
+    v.m_nextNearBloom = m_nearBloomNow;
     v.m_nextFloorRole = m_floorRoleNow;
     m_floorRoleNow = 0;
 }
@@ -2936,7 +3124,7 @@ void Engine::stepFigures( double dt )
 
 void Engine::tickNote( int source, bool on, int note, int onset )
 {
-    if ( source != 1 && source != 2 && source != FigureSource ) return;
+    if ( source != 1 && source != 2 && source != FigureSource && source != NearSource ) return;
     // Packed: the key (7 bits), on (1), the source (3), the figure + 1 (3), the time in ms (32 bits, 49 days).
     const double       seconds = static_cast<double>( m_renderPos.load( std::memory_order_relaxed ) + onset ) /
                            m_cfg.m_sampleRate;
@@ -5492,6 +5680,7 @@ void Engine::stepConductors( double dt )
                              stopNote( e.m_note, 2 );
                      } );
     stepFigures( dt );   // the figures (11.11.2026), to the chord as it stands now
+    stepNear( dt );      // the near events (27.11.2026)
     m_brainRoot.store( m_brain.root(), std::memory_order_relaxed );
     if ( m_jamLead.load( std::memory_order_relaxed ) )
     {   // the family jam's leader (plan E3): what both conductors sound, for the plugin to send when it changed
@@ -5737,6 +5926,8 @@ void Engine::renderBlock()
             v.m_stealing = false;
             m_castNow = v.m_nextCast;
             m_floorRoleNow = v.m_nextFloorRole;
+            m_nearRelNow = v.m_nextNearRelease;
+            m_nearBloomNow = v.m_nextNearBloom;
             if ( v.m_next.m_type == 0 )
                 beginOn( i, v.m_next.m_note, v.m_next.m_velocity, v.m_nextDistance, v.m_nextSource, 0,
                          v.m_next.m_channel );
@@ -5751,8 +5942,8 @@ void Engine::renderBlock()
             cv.m_active = 0;
             continue;
         }
-        if ( v.m_source == FigureSource )   // a figure's note: a line with its own envelope, not the pad's
-            v.m_env.setTimes( m_blk.m_figAttack, 1.5f, 0.55f, m_blk.m_figRelease );
+        if ( v.m_source == FigureSource || v.m_source == NearSource )   // a line: its own envelope, not the pad's
+            v.m_env.setTimes( m_blk.m_figAttack, 1.5f, 0.55f, m_blk.m_figRelease * v.m_nearRelease );
         else
             v.m_env.setTimes( m_blk.m_attack * v.m_varyAttack, m_blk.m_decay, m_blk.m_sustain, m_blk.m_release );
         // Premonition: before the note its swell -- rising as a reverb does backwards, a quarter of the way an e-fold
@@ -5823,6 +6014,13 @@ void Engine::renderBlock()
             }
             continue;
         }
+        if ( v.m_source == NearSource )
+        {   // a near event's slide and its way between the planes (27.11.2026), by the block
+            auto toward = [dtf]( float &x, float to, float rate )
+            { x = x < to ? std::min( to, x + rate * dtf ) : std::max( to, x - rate * dtf ); };
+            toward( v.m_nearBend, v.m_nearBendTo, v.m_nearBendRate );
+            if ( v.m_placeRate > 0.0f ) toward( v.m_place, v.m_placeTo, v.m_placeRate );
+        }
         // Breath: the voice's plane wanders (Noctuary's "the room breathes"); Doppler: coming closer
         // raises it, receding lowers it.
         v.m_distance = std::clamp( v.m_place + 0.35f * m_blk.m_breath * v.m_breathDepth *
@@ -5883,11 +6081,13 @@ void Engine::renderBlock()
         float level =
             VoiceLevel * ( v.m_source == FoundationSource
                                ? ( 0.6f + 0.4f * m_foundation ) * m_foundationMatch * floorLevelOf( v )
-                           : v.m_source == FigureSource
+                           : v.m_source == FigureSource || v.m_source == NearSource
                                ? 1.25f * m_blk.m_figLevel * ( 0.3f + 0.7f * v.m_velocity ) * m_figMatch
                            : v.m_source != 0 ? 0.6f + 0.4f * v.m_velocity
                                              : 0.4f + 0.6f * v.m_velocity );
-        cv.m_hz = static_cast<float>( v.m_hz * doppler * std::exp2( static_cast<double>( mpeBend ) / 12.0 ) );
+        cv.m_hz = static_cast<float>(
+            v.m_hz * doppler *
+            std::exp2( ( static_cast<double>( mpeBend ) + 0.01 * static_cast<double>( v.m_nearBend ) ) / 12.0 ) );
         const float gl = guest ? m_castGain * m_guests[static_cast<size_t>( v.m_cast - 1 )].m_level : 1.0f;
         const float lm = !guest ? landMakeup
                          : motionUsesLandscape( static_cast<MotionKindE>( std::clamp( m_blk.m_motion, 0, NumMotions - 1 ) ) )
@@ -5904,7 +6104,7 @@ void Engine::renderBlock()
         // A figure's note is rounder than the chord's (Figure Pure): its spectrum falls faster by up to 0.8 of the
         // tilt -- a line needs its fundamental, not the pad's highs (a struck line in a bell preset raised the presence
         // by 5.6 dB before this).
-        if ( v.m_source == FigureSource ) cv.m_tilt += 0.8f * m_blk.m_figPure;
+        if ( v.m_source == FigureSource || v.m_source == NearSource ) cv.m_tilt += 0.8f * m_blk.m_figPure;
         cv.m_brightness = std::clamp( m_blk.m_brightness + 0.5f * expr( MpeTargetE::BRIGHTNESS ), 0.0f, 1.0f );
         cv.m_oddEven = m_blk.m_oddEven;
         cv.m_inharmonic = m_blk.m_inharmonicB;
@@ -5971,7 +6171,8 @@ void Engine::renderBlock()
         cv.m_airWidth = m_blk.m_airWidth;
         cv.m_airJitter = m_blk.m_airJitter;
         cv.m_width = m_blk.m_width * std::exp2( 1.5f * expr( MpeTargetE::WIDTH ) );
-        if ( v.m_source == FigureSource ) cv.m_width *= 1.0f - 0.9f * m_blk.m_figPure;   // a clear line
+        if ( v.m_source == FigureSource || v.m_source == NearSource )
+            cv.m_width *= 1.0f - 0.9f * m_blk.m_figPure;   // a clear line
         cv.m_widthSlope = m_blk.m_widthSlope;
         cv.m_drift = m_blk.m_drift;
         cv.m_driftRate = m_blk.m_driftRate;
@@ -6032,6 +6233,9 @@ void Engine::renderBlock()
                      std::clamp( m_blk.m_motionDepth * ( 1.0f + expr( MpeTargetE::MOTION ) ), 0.0f, 1.0f ) );
         // Form and Vary (plan M4, M6): what the note began with.
         cv.m_brightness = std::clamp( cv.m_brightness * v.m_formBright * v.m_varyBright, 0.0f, 1.0f );
+        if ( v.m_source == NearSource )   // a Sequence's bloom brightens it, the horizon darkens it (27.11.2026)
+            cv.m_brightness = std::clamp(
+                cv.m_brightness + 0.12f * std::log2( v.m_nearBloom ) - 0.15f * v.m_distance, 0.0f, 1.0f );
         cv.m_width *= v.m_varyWidth;
         if ( guest ) m_blk = homeBlk;
         v.m_restart = false;
@@ -6039,7 +6243,7 @@ void Engine::renderBlock()
         v.m_age += dt;
         ++sounding;
         ++by[v.m_source == FoundationSource ? 1
-             : v.m_source == FigureSource   ? 3
+             : v.m_source == FigureSource || v.m_source == NearSource ? 3
                                             : std::clamp( v.m_source, 0, 2 )];   // the foundation is the conductor's
     }
     m_sounding.store( sounding, std::memory_order_relaxed );
@@ -6060,6 +6264,7 @@ void Engine::renderBlock()
         m_phraseStart = true;   // a note into silence: the envelopes' phrase begins
     m_prevSounding = sounding;
     for ( int s = 0; s < 4; ++s ) m_soundingBy[s].store( by[s], std::memory_order_relaxed );
+    publishCastPicture();   // the Cast page's picture (27.11.2026)
     // The memory's ghosts: each a released voice sounding on from where it was let go, rising over
     // Bloom, fading by 60 dB over Memory Time, and as it fades widening, drifting, darkening and
     // receding (Blur, Sink). New phases of its own, so it never adds to the voice it came from.
@@ -6112,7 +6317,9 @@ void Engine::renderBlock()
         m_viewDistance[static_cast<size_t>( i )].store( v.m_distance, std::memory_order_relaxed );
         m_viewTime[static_cast<size_t>( i )].store( cv.m_time, std::memory_order_relaxed );
         m_viewSource[static_cast<size_t>( i )].store(
-            v.m_source == FoundationSource ? 1 : v.m_source == FigureSource ? 4 : v.m_source,
+            v.m_source == FoundationSource                                 ? 1
+            : v.m_source == FigureSource || v.m_source == NearSource ? 4
+                                                                     : v.m_source,
             std::memory_order_relaxed );   // a figure in its own colour (20.11.2026; it was drawn as the conductor's)
         m_viewNote[static_cast<size_t>( i )].store( on ? v.m_note : -1, std::memory_order_relaxed );
         m_viewPress[static_cast<size_t>( i )].store( v.m_press, std::memory_order_relaxed );

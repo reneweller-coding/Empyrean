@@ -324,7 +324,7 @@ void AdditivProcessor::castFor( int index )
         additiv::presetValues( pool[k], v, nullptr );
         ptr[k] = v;
     }
-    m_engine.setCastGuests( ptr, n );   // taken by the renderer at its next block (Engine::stepCast)
+    m_engine.setCastGuests( ptr, n, pool );   // taken by the renderer at its next block (Engine::stepCast)
 }
 
 // ---- the player's own presets

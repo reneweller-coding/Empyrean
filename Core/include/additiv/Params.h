@@ -450,8 +450,20 @@ enum class ParamIdE : int
     BRAIN2_ANSWER,   ///< 0 .. 1: the second conductor answers the first (plan M7; its m_answer)
     BRAIN_PACE,      ///< 0.5 .. 4: how often anything begins, both conductors (their m_pace; 1 as before)
     FLOOR_SPREAD,    ///< 0 .. 1: the foundation shares its power with its fifth and its octave (plan M15)
+    NEAR_KIND,       ///< the near events (27.11.2026, Noctuary's Near.h): 0 off, 1 Phrase, 2 Sequence (NearKindNames)
+    NEAR_RATE,       ///< s: the mean gap from one event's end to the next one's start
+    NEAR_LENGTH,     ///< s: an event's length, a sequence's whole run
+    NEAR_STEPS,      ///< 3 .. 16: a Sequence's ring
+    NEAR_STEP,       ///< s: a Sequence's step
+    NEAR_APPROACH,   ///< -0.45 .. 0.45: share of an event spent arriving from the horizon (negative: leaving)
+    NEAR_GLIDE,      ///< s: a Phrase's slide (0: two fifths of a note)
+    NEAR_MUTATION,   ///< 0 .. 1: a Sequence's chance per cycle that one step changes
+    NEAR_SCATTER,    ///< 0 .. 1: a Sequence's ghosts between the steps and accents sent far
     COUNT       ///< number of parameters
 };
+
+constexpr int            NumNearKinds = 3;              ///< entries of NearKindNames
+extern const char *const NearKindNames[NumNearKinds];   ///< "Off", "Phrase", "Sequence"
 
 constexpr int NumParams = static_cast<int>( ParamIdE::COUNT );   ///< rows of the table
 

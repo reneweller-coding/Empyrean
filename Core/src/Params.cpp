@@ -54,6 +54,7 @@ const char *const RissetWayNames[NumRissetWays] = { "Slowing", "Quickening" };
 const char *const ChorusKindNames[NumChorusKinds] = { "Meadow", "Treetops", "Pond", "Summer Night" };
 const char *const StarKindNames[NumStarKinds] = { "Sun", "Red Giant", "White Dwarf" };
 const char *const WreckShapeNames[NumWreckShapes] = { "Hull", "Tank", "Truss", "Plate" };
+const char *const NearKindNames[NumNearKinds] = { "Off", "Phrase", "Sequence" };   // 27.11.2026
 const char *const FarModeNames[NumFarModes] = { "Classic", "Scattering", "Colourless", "Rotating" };
 const char *const LfoShapeNames[NumLfoShapes] = { "Sine",   "Triangle", "Ramp Up", "Ramp Down",
                                                   "Square", "Random",   "Steps" };
@@ -559,6 +560,16 @@ const std::array<ParamDesc, NumParams> Table = { {
     F( ParamIdE::BRAIN2_ANSWER, "brain2_answer", "Answer", "Conductor", 0.f, 1.f, 0.5f, 1.f, "" ),   // plan M7
     F( ParamIdE::BRAIN_PACE, "brain_pace", "Pace", "Conductor", 0.5f, 4.f, 1.f, 0.5f, "x" ),        // 27.11.2026
     F( ParamIdE::FLOOR_SPREAD, "floor_spread", "Spread", "Floor", 0.f, 1.f, 0.6f, 1.f, "" ),        // plan M15
+    // The near events (27.11.2026, Noctuary's Near.h on voices of their own, with the figures' sound knobs)
+    C( ParamIdE::NEAR_KIND, "near_kind", "Near Events", "Near Events", NearKindNames, NumNearKinds, 0 ),
+    F( ParamIdE::NEAR_RATE, "near_rate", "Near Rate", "Near Events", 20.f, 600.f, 90.f, 0.5f, "s" ),
+    F( ParamIdE::NEAR_LENGTH, "near_length", "Near Length", "Near Events", 2.f, 120.f, 12.f, 0.5f, "s" ),
+    I( ParamIdE::NEAR_STEPS, "near_steps", "Near Steps", "Near Events", 3.f, 16.f, 7.f, "" ),
+    F( ParamIdE::NEAR_STEP, "near_step", "Near Step", "Near Events", 0.1f, 2.f, 0.4f, 0.5f, "s" ),
+    F( ParamIdE::NEAR_APPROACH, "near_approach", "Near Approach", "Near Events", -0.45f, 0.45f, 0.2f, 1.f, "" ),
+    F( ParamIdE::NEAR_GLIDE, "near_glide", "Near Glide", "Near Events", 0.f, 8.f, 0.f, 0.5f, "s" ),
+    F( ParamIdE::NEAR_MUTATION, "near_mutation", "Near Mutation", "Near Events", 0.f, 1.f, 0.12f, 1.f, "" ),
+    F( ParamIdE::NEAR_SCATTER, "near_scatter", "Near Scatter", "Near Events", 0.f, 1.f, 0.3f, 1.f, "" ),
 } };
 
 }   // namespace
