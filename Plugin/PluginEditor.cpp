@@ -532,7 +532,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
                        { "Cast", F::MOTION,
                          IdsT{ ParamIdE::CAST_ON, ParamIdE::CAST_PIECES, ParamIdE::CAST_SPLIT, ParamIdE::CAST_LEVEL,
                                ParamIdE::NOTE_VARY, ParamIdE::PIECE_FORM, ParamIdE::BRAIN2_ANSWER,
-                               ParamIdE::BRAIN_PACE },
+                               ParamIdE::BRAIN_PACE, ParamIdE::FLOOR_SPREAD },   // Spread: the Conductor page is full
                          IdsT{ ParamIdE::CAST_ON } },
                        { "Figures", F::MOTION,
                          IdsT{ ParamIdE::FIGURES, ParamIdE::FIGURE_EVERY, ParamIdE::FIGURE_NOTES, ParamIdE::FIGURE_PACE,

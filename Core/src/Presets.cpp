@@ -283,7 +283,12 @@ bool keptByPresets( ParamIdE id )
            id == ParamIdE::PRESET_GLIDE || id == ParamIdE::MAP_ACTIVE || id == ParamIdE::MAP_X ||
            id == ParamIdE::MAP_Y || id == ParamIdE::MAP_RADIUS || id == ParamIdE::MAP_GLIDE ||
            id == ParamIdE::ROUTE_SPEED || id == ParamIdE::MPE_ON ||
-           id == ParamIdE::MPE_BEND;   // the player's controller
+           id == ParamIdE::MPE_BEND ||   // the player's controller
+           // the listener's cast and conductors (27.11.2026): the bank does not name them, a journey's step keeps them
+           id == ParamIdE::CAST_ON || id == ParamIdE::CAST_PIECES || id == ParamIdE::CAST_SPLIT ||
+           id == ParamIdE::CAST_LEVEL || id == ParamIdE::NOTE_VARY || id == ParamIdE::PIECE_FORM ||
+           id == ParamIdE::BRAIN2_ANSWER || id == ParamIdE::BRAIN_PACE ||
+           id == ParamIdE::FLOOR_SPREAD;   // the floor of more than one tone is the listener's too
 }
 
 int numPresets()

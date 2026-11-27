@@ -6476,14 +6476,18 @@ int main( int argc, char **argv )
             std::unique_ptr<Engine> e = play( 2, forced );
             opened = e != nullptr;
             if ( opened )
-            {   // a new set: the first place's guest changes while its voices sound
+            {   // a new set: the first place's guest changes while its voices sound; the set's other two (in
+                // another order) stay where they sit and never wait
                 under = e->castVoices( 1 );
                 watched = e.get();
-                const float *again[Engine::CastGuests] = { ptr[1], ptr[2], ptr[0] };
+                std::vector<float> fresh( NumParams );
+                presetValues( index, fresh.data(), nullptr );
+                const float *again[Engine::CastGuests] = { ptr[2], fresh.data(), ptr[1] };
                 e->setCastGuests( again, n );
                 swapped = true;
                 (void)render( *e, 2.0 );
-                waited = e->castWaiting( 1 ) && e->castVoices( 1 ) > 0;
+                waited = e->castWaiting( 1 ) && e->castVoices( 1 ) > 0 && !e->castWaiting( 2 ) &&
+                         !e->castWaiting( 3 );
                 // both conductors stop: the old guest's notes let go and ring out (a long release), the place is seated
                 e->setParam( ParamIdE::BRAIN_ON, 0.0f );
                 e->setParam( ParamIdE::BRAIN2_ON, 0.0f );

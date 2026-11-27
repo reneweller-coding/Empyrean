@@ -85,6 +85,8 @@ const Info InfoTable[] = {
     { "floor_sub", "A voice an octave under the foundation, its level against it." },
     { "floor_fifth", "A voice a fifth above the foundation; the chord then begins an octave above it." },
     { "floor_breath", "The sub octave and the fifth swell and ebb, each in its own time (26 and 42 s)." },
+    { "floor_spread", "A floor of more than one tone: the foundation shares its power with its fifth and its octave "
+                      "(95 to 215 Hz), trading slowly; the fifth only where chord and tuning have one. 0: one tone." },
     { "star", "A star's oscillations: hundreds of modes, each kept ringing by the convection's noise; their level." },
     { "star_kind",
       "A sun (a nearly even comb), a red giant (clusters of narrow lines), a white dwarf (an undertone series)." },

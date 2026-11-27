@@ -558,6 +558,7 @@ const std::array<ParamDesc, NumParams> Table = { {
     F( ParamIdE::PIECE_FORM, "piece_form", "Form", "Conductor", 0.f, 1.f, 0.5f, 1.f, "" ),           // plan M4
     F( ParamIdE::BRAIN2_ANSWER, "brain2_answer", "Answer", "Conductor", 0.f, 1.f, 0.5f, 1.f, "" ),   // plan M7
     F( ParamIdE::BRAIN_PACE, "brain_pace", "Pace", "Conductor", 0.5f, 4.f, 1.f, 0.5f, "x" ),        // 27.11.2026
+    F( ParamIdE::FLOOR_SPREAD, "floor_spread", "Spread", "Floor", 0.f, 1.f, 0.6f, 1.f, "" ),        // plan M15
 } };
 
 }   // namespace

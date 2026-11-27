@@ -1327,6 +1327,8 @@ void AdditivProcessor::journeyTick()
                   static_cast<float>( additiv::journeyKey(
                       from, juce::roundToInt( value( static_cast<int>( ParamIdE::ROOT_NOTE ) ) ) ) ) );
     m_journeyKeyed = m_journeyKeyed || index >= 0 || own >= 0;
+    // The step as it now plays is its reference: not "modified" for the key it kept, and a revert keeps that key.
+    if ( index >= 0 || own >= 0 ) setReference();
 }
 
 juce::String AdditivProcessor::journeyStatus() const
@@ -1707,12 +1709,29 @@ void AdditivProcessor::setStateInformation( const void *data, int size )
     if ( !xml || !xml->hasTagName( "AdditivState" ) ) return;
     m_engine.resume();   // after a panic: a state loaded is to be heard
     // A parameter the state does not name goes to its default, never stays where it was: otherwise
-    // a state would sound different depending on what was loaded before it (the family's lesson).
+    // a state would sound different depending on what was loaded before it (the family's lesson). One added later
+    // whose default changes the sound goes to its neutral value instead, so a state saved before it plays as then.
+    struct Neutral
+    {
+        ParamIdE m_id;      ///< the parameter
+        float    m_value;   ///< its value in a state saved before it
+    };
+    static const Neutral neutral[] = {
+        { ParamIdE::CAST_ON, 0.0f },         // 27.11.2026: no guests
+        { ParamIdE::NOTE_VARY, 0.0f },       // every note as before
+        { ParamIdE::PIECE_FORM, 0.0f },      // no form
+        { ParamIdE::BRAIN2_ANSWER, 0.0f },   // no answer
+        { ParamIdE::BRAIN_PACE, 1.0f },      // the pace as before
+        { ParamIdE::FLOOR_SPREAD, 0.0f },    // the floor one tone, as it was
+    };
     for ( const ParamDesc &d : additiv::paramTable() )
     {
-        auto       *p = m_params[static_cast<size_t>( d.m_id )];
+        auto *p = m_params[static_cast<size_t>( d.m_id )];
+        float missing = d.m_def;
+        for ( const Neutral &n : neutral )
+            if ( n.m_id == d.m_id ) missing = n.m_value;
         const float v =
-            xml->hasAttribute( d.m_key ) ? static_cast<float>( xml->getDoubleAttribute( d.m_key ) ) : d.m_def;
+            xml->hasAttribute( d.m_key ) ? static_cast<float>( xml->getDoubleAttribute( d.m_key ) ) : missing;
         p->setValueNotifyingHost( p->convertTo0to1( std::clamp( v, d.m_min, d.m_max ) ) );
     }
     m_current.store( xml->getIntAttribute( "preset", -1 ), std::memory_order_relaxed );

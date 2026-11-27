@@ -2,6 +2,22 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **After the reviews of the cast** (27.11.2026, Noctuary's docs/PLAN_MOTION.md M16). The listener's knobs -- Cast,
+  Per Piece, Registers, Guest Level, Vary, Form, Answer, Pace, Spread -- are kept across presets: a preset change, a
+  journey's step and the map had set them back to their defaults, so Cast switched off came back on. A state saved
+  before today loads them neutral (Cast off, Vary, Form, Answer and Spread 0, Pace 1): an old project sounds as it was
+  saved. A new pool no longer makes every place wait: a guest that is seated already stays, wherever in the pool it
+  comes (the cast had been off for minutes after each journey step, until the old guests' releases had rung out), and
+  its level follows the new home. The render app has the cast too. The conductor's opening piece is one of the shorter
+  ones (three to seven minutes; the root first moved after about fifteen), and Answer only ever draws the second
+  conductor's decision in.
+- **A floor of more than one tone.** Spread (0.6, on the Figures page beside the cast): the foundation shares its power with
+  its fifth and its octave, both between 95 and 215 Hz, and the three trade slowly (the fifth up to 45 per cent at 1,
+  the octave up to 30 and more where a piece stands high). The fifth sounds only where the tuning has one and the
+  chord holds it or has no tone a semitone beside it, the octave only where no tone stands a semitone beside the bass.
+  The chord begins an octave above the foundation, as with the Fifth knob. Measured against 23 reference pieces a
+  single low tone owned too much of the sound (Lunar Hall: 38 % of the power, the same tone three frames in four;
+  theirs 14 % and four in ten). At 0 the floor is as it was.
 - **Panic.** A button beside Step (Shift+Esc, and in the search): everything is silent at once -- every voice, echo,
   loop, room and hall, a frozen one too -- and stays silent; a journey or a route stops. Play, a key played or a preset
   chosen wakes the instrument, and the conductor's chord arrives anew. MIDI's All Sound Off (controller 120) empties

@@ -123,6 +123,33 @@ bool applyStep( additiv::Engine &e, const std::string &name, double glide, const
 }
 
 /**
+ * @brief The cast's guests for a journey's step, chosen as the instrument chooses them (Engine::castPool, plan M8):
+ *        the journey's other steps first; a step from the player's own presets has none.
+ * @param[in,out] e        the engine
+ * @param[in]     journey  the journey
+ * @param[in]     name     the step's preset
+ * @param[in]     step     the step's index in the journey
+ */
+void castStep( additiv::Engine &e, const additiv::Journey &journey, const std::string &name, int step )
+{
+    std::vector<int> steps;
+    for ( const additiv::JourneyStep &st : journey.m_steps )
+        steps.push_back( additiv::findPreset( st.m_preset.c_str() ) );
+    int       pool[additiv::Engine::CastGuests] = {};
+    const int n = additiv::Engine::castPool( additiv::findPreset( name.c_str() ), steps, std::max( step, 0 ),
+                                             journey.m_cyclic, pool );
+    std::vector<float> values( static_cast<size_t>( additiv::Engine::CastGuests * additiv::NumParams ) );
+    const float       *ptr[additiv::Engine::CastGuests] = {};
+    for ( int k = 0; k < n; ++k )
+    {
+        float *v = values.data() + static_cast<size_t>( k ) * additiv::NumParams;
+        additiv::presetValues( pool[k], v, nullptr );
+        ptr[k] = v;
+    }
+    e.setCastGuests( ptr, n );   // taken by the renderer at its next block (Engine::stepCast)
+}
+
+/**
  * @brief The night arc's clock for a rendering: 23:00 today, local time, when asked; else now.
  * @param[in] night  as at night
  * @return Unix seconds (0: the engine takes the computer's clock)
@@ -230,7 +257,8 @@ public:
         m_player.start( journey, seed );
         additiv::JourneyStep st;
         double               glide = 0.0;
-        if ( m_player.advance( 0.0, st, glide ) ) applyStep( *m_engine, st.m_preset, 0.0, m_own );
+        if ( m_player.advance( 0.0, st, glide ) && applyStep( *m_engine, st.m_preset, 0.0, m_own ) )
+            castStep( *m_engine, journey, st.m_preset, m_player.step() );
         m_step = st.m_preset;
         additiv::EngineConfig c;
         c.m_sampleRate = SampleRate;
@@ -272,7 +300,9 @@ public:
         {   // a step begins, as the instrument does it on a journey (not the one after the end), in the key of the one
             // before it or a fifth from it (journeyKey, 27.11.2026)
             const int from = static_cast<int>( std::lround( m_engine->param( additiv::ParamIdE::ROOT_NOTE ) ) );
-            if ( applyStep( *m_engine, st.m_preset, std::max( glide, 0.5 ), m_own ) )
+            const bool applied = applyStep( *m_engine, st.m_preset, std::max( glide, 0.5 ), m_own );
+            if ( applied ) castStep( *m_engine, m_journey, st.m_preset, m_player.step() );
+            if ( applied )
                 m_engine->setParam( additiv::ParamIdE::ROOT_NOTE,
                                     static_cast<float>( additiv::journeyKey(
                                         from, static_cast<int>( std::lround(

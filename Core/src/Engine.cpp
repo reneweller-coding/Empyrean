@@ -230,7 +230,7 @@ bool movesTheNotes( int id, bool colours )
         ParamIdE::ROOT_NOTE,        ParamIdE::KEY_MAP,          ParamIdE::PURITY,          ParamIdE::REF_PITCH,
         ParamIdE::ATTACK,           ParamIdE::DECAY,            ParamIdE::SUSTAIN,         ParamIdE::RELEASE,
         ParamIdE::PREMONITION,      ParamIdE::PREMONITION_TIME, ParamIdE::PEDAL,           ParamIdE::FLOOR_SUB,
-        ParamIdE::FLOOR_FIFTH,      ParamIdE::DISPERSION };
+        ParamIdE::FLOOR_FIFTH,      ParamIdE::DISPERSION,       ParamIdE::FLOOR_SPREAD };
     for ( const ParamIdE p : Ids )
         if ( static_cast<int>( p ) == id ) return true;
     return false;
@@ -704,11 +704,15 @@ void Engine::auditVoices( double dt )
             }
             v.m_stealing = false;
             m_castNow = v.m_nextCast;
+            m_floorRoleNow = v.m_nextFloorRole;
             if ( v.m_next.m_type == 0 )
                 beginOn( i, v.m_next.m_note, v.m_next.m_velocity, v.m_nextDistance, v.m_nextSource, 0,
                          v.m_next.m_channel );
             else
+            {
                 v.m_note = -1;
+                m_floorRoleNow = 0;   // a cancelled steal: its role goes with it, not to the next note that starts
+            }
         }
         if ( v.m_note < 0 ) continue;
         if ( v.m_restart )
@@ -1487,11 +1491,14 @@ void Engine::readBrainParams()
     m_floorSub = std::clamp( g( ParamIdE::FLOOR_SUB ), 0.0f, 1.0f );
     m_floorFifth = std::clamp( g( ParamIdE::FLOOR_FIFTH ), 0.0f, 1.0f );
     m_floorBreath = std::clamp( g( ParamIdE::FLOOR_BREATH ), 0.0f, 1.0f );
+    m_floorSpread = std::clamp( g( ParamIdE::FLOOR_SPREAD ), 0.0f, 1.0f );   // 27.11.2026, plan M15
     if ( m_foundation > 0.0f && m_bp.m_on )
     {   // the chord from a fifth above it -- from an octave above when the fifth sounds beside it
         const int hi = std::max( m_bp.m_low, m_bp.m_high );
         const int f = foundationNote( floorRoot(), m_foundationLow );
-        m_bp.m_low = std::max( std::min( m_bp.m_low, hi ), std::min( f + ( m_floorFifth > 0.0f ? 12 : 7 ), hi - 12 ) );
+        // (with Spread the floor has a fifth and an octave of its own: the chord from the octave too)
+        m_bp.m_low = std::max( std::min( m_bp.m_low, hi ),
+                               std::min( f + ( m_floorFifth > 0.0f || m_floorSpread > 0.0f ? 12 : 7 ), hi - 12 ) );
         m_bp.m_high = hi;
     }
 }
@@ -1500,8 +1507,21 @@ void Engine::updateFoundation()
 {
     const int want = m_bp.m_on && m_foundation > 0.0f ? foundationNote( floorRoot(), m_foundationLow ) : -1;
     // Beside it (Phase 32): the sub octave (not under C0) and the fifth.
-    holdFloorVoice( m_floorSubNote, want >= 0 && m_floorSub > 0.0f && want >= 24 ? want - 12 : -1 );
-    holdFloorVoice( m_floorFifthNote, want >= 0 && m_floorFifth > 0.0f ? want + 7 : -1 );
+    holdFloorVoice( m_floorSubNote, want >= 0 && m_floorSub > 0.0f && want >= 24 ? want - 12 : -1, 2 );
+    // Spread (27.11.2026, plan M15): the fifth and the octave between 95 and 215 Hz, each held only while its share is
+    // wanted (stepSpread's hysteresis: a silent floor voice would take a voice from the conductors). While Spread is up
+    // the fifth stands where Spread puts it, whatever the Fifth knob does (a modulated knob changes its level, not its
+    // octave); without Spread the Fifth knob's voice stays where it was, a fifth above the foundation.
+    int fifth = -1;
+    if ( want >= 0 && m_floorSpread > 0.0f )
+    {
+        const int at = spreadNote( want, 7 );
+        fifth = at >= 0 && ( m_spreadFifthHold || m_floorFifth > 0.0f ) ? at : m_floorFifth > 0.0f ? want + 7 : -1;
+    }
+    else if ( want >= 0 )
+        fifth = m_floorFifth > 0.0f ? want + 7 : m_spreadFifthHold ? spreadNote( want, 7 ) : -1;
+    holdFloorVoice( m_floorFifthNote, fifth, 3 );
+    holdFloorVoice( m_floorOctaveNote, want >= 0 && m_spreadOctaveHold ? spreadNote( want, 12 ) : -1, 4 );
     if ( m_foundationNote >= 0 && want == m_foundationNote )
     {
         // Still sounding? Its voice may have been taken when every voice was busy.
@@ -1510,38 +1530,130 @@ void Engine::updateFoundation()
             if ( v.m_source == FoundationSource && v.m_note == m_foundationNote && !v.m_released ) held = true;
         if ( held ) return;
         for ( const Voice &v : m_voices )
-            if ( v.m_stealing && v.m_nextSource == FoundationSource && v.m_next.m_note == m_foundationNote )
+            if ( v.m_stealing && v.m_next.m_type == 0 && v.m_nextSource == FoundationSource &&
+                 v.m_next.m_note == m_foundationNote )
                 held = true;
         if ( held ) return;
         m_foundationNote = -1;
     }
     if ( want == m_foundationNote ) return;
-    if ( m_foundationNote >= 0 ) stopNote( m_foundationNote, FoundationSource );
+    if ( m_foundationNote >= 0 )
+    {
+        m_stopRole = 1;   // the foundation's own voice, not a floor voice that happens to hold its note
+        stopNote( m_foundationNote, FoundationSource );
+        m_stopRole = -1;
+    }
     if ( want >= 0 )
+    {
+        m_floorRoleNow = 1;
         startNote( want, m_foundation, m_blk.m_depth * 0.15f, FoundationSource,
                    0 );   // close, as the conductor's near notes: the floor is under you
+    }
     m_foundationNote = want;
 }
 
-void Engine::holdFloorVoice( int &note, int want )
+void Engine::holdFloorVoice( int &note, int want, int role )
 {
+    // A floor voice is known by its role (27.11.2026): on a root change one slot may want the note another still holds
+    // (the new fifth on the old octave's note), and by its note alone the one would stop or keep the other's voice.
     if ( note >= 0 && want == note )
-    {   // still sounding, or about to? (its voice may have been taken)
+    {   // still sounding, or about to? (its voice may have been taken; a cancelled steal is not about to)
         for ( const Voice &v : m_voices )
-            if ( ( v.m_source == FoundationSource && v.m_note == note && !v.m_released ) ||
-                 ( v.m_stealing && v.m_nextSource == FoundationSource && v.m_next.m_note == note ) )
+            if ( ( v.m_source == FoundationSource && v.m_floorRole == role && v.m_note == note && !v.m_released ) ||
+                 ( v.m_stealing && v.m_next.m_type == 0 && v.m_nextSource == FoundationSource &&
+                   v.m_nextFloorRole == role && v.m_next.m_note == note ) )
                 return;
         note = -1;
     }
     if ( want == note ) return;
-    if ( note >= 0 && note != m_foundationNote ) stopNote( note, FoundationSource );
-    if ( want >= 0 ) startNote( want, m_foundation, m_blk.m_depth * 0.15f, FoundationSource, 0 );
+    if ( note >= 0 )
+    {
+        m_stopRole = role;
+        stopNote( note, FoundationSource );
+        m_stopRole = -1;
+    }
+    if ( want >= 0 )
+    {
+        m_floorRoleNow = role;
+        startNote( want, m_foundation, m_blk.m_depth * 0.15f, FoundationSource, 0 );
+    }
     note = want;
+}
+
+int Engine::spreadNote( int want, int semis ) const
+{
+    const double base = frequencyOf( want );
+    if ( !( base > 0.0 ) ) return -1;
+    int note = want + semis;
+    while ( note + 12 <= 127 && frequencyOf( note ) < 95.0 ) note += 12;
+    const double hz = note <= 127 ? frequencyOf( note ) : 0.0;
+    if ( !( hz >= 95.0 ) || hz >= 215.0 ) return -1;
+    // the tuning has to have the tone: a fifth within 20 cents of 3:2, an octave within 10 of 2:1 (octaves folded out)
+    double cents = 1200.0 * std::log2( hz / base );
+    cents -= 1200.0 * std::floor( cents / 1200.0 );
+    if ( semis == 7 ) return std::fabs( cents - 701.955 ) <= 20.0 ? note : -1;
+    return std::min( cents, 1200.0 - cents ) <= 10.0 ? note : -1;
+}
+
+void Engine::stepSpread( float dt )
+{
+    if ( m_floorSpread <= 0.0f && m_spreadFifth <= 1.0e-5f && m_spreadOctave <= 1.0e-5f && !m_spreadFifthHold &&
+         !m_spreadOctaveHold )
+    {
+        m_spreadFifth = m_spreadOctave = 0.0f;   // nothing of it left: the foundation at one, to the bit
+        m_fifthOver = m_octaveOver = 0.0f;
+        return;
+    }
+    const double t = m_breathClock, turn = 6.283185307179586;
+    const float  w5 = 0.5f + 0.25f * static_cast<float>( std::sin( turn * t / 97.0 ) + std::sin( turn * t / 61.0 + 1.0 ) );
+    const float  w8 =
+        0.5f + 0.25f * static_cast<float>( std::sin( turn * t / 131.0 + 2.0 ) + std::sin( turn * t / 79.0 + 3.0 ) );
+    // the frame's tones, read from the foundation's own pitch class (Pedal may hold it off the conductor's root)
+    const uint32_t tones = m_brain.frameTones();
+    const int      centre = m_brain.frameCentre();
+    const int      base = centre >= 0 ? ( ( ( floorRoot() - centre ) % 12 ) + 12 ) % 12 : 0;
+    auto           holds = [&]( int k ) { return ( ( tones >> ( ( base + k ) % 12 ) ) & 1u ) != 0u; };
+    // whether the tones may sound (not whether their voices do: those are held by the hysteresis below)
+    const int      f = m_foundationNote;
+    const bool     fifthMay = f >= 0 && spreadNote( f, 7 ) >= 0 &&
+                          ( tones == 0u || holds( 7 ) || ( !holds( 6 ) && !holds( 8 ) ) );
+    const bool     octaveMay = f >= 0 && spreadNote( f, 12 ) >= 0 && ( tones == 0u || ( !holds( 1 ) && !holds( 11 ) ) );
+    const float    toFifth = fifthMay ? m_floorSpread * 0.45f * w5 : 0.0f;
+    const float    toOctave = octaveMay ? m_floorSpread * 0.30f * ( 0.3f + 0.7f * m_brain.pieceArc() ) * w8 : 0.0f;
+    const float    glide = 1.0f - std::exp( -dt / 3.0f );   // a chord that takes the fifth away takes it away gently
+    // A voice only while it is wanted (16 voices in all; a silent floor voice takes one from the conductors): held once
+    // its target has stood over 0.02 for half a second, let go when the target is under it and the share has gone.
+    m_fifthOver = toFifth > 0.02f ? m_fifthOver + dt : 0.0f;
+    m_octaveOver = toOctave > 0.02f ? m_octaveOver + dt : 0.0f;
+    if ( !m_spreadFifthHold && m_fifthOver >= 0.5f ) m_spreadFifthHold = true;
+    if ( m_spreadFifthHold && toFifth <= 0.02f && m_spreadFifth < 0.005f ) m_spreadFifthHold = false;
+    if ( !m_spreadOctaveHold && m_octaveOver >= 0.5f ) m_spreadOctaveHold = true;
+    if ( m_spreadOctaveHold && toOctave <= 0.02f && m_spreadOctave < 0.005f ) m_spreadOctaveHold = false;
+    m_spreadFifth += ( ( m_spreadFifthHold && m_floorFifthNote >= 0 ? toFifth : 0.0f ) - m_spreadFifth ) * glide;
+    m_spreadOctave += ( ( m_spreadOctaveHold && m_floorOctaveNote >= 0 ? toOctave : 0.0f ) - m_spreadOctave ) * glide;
+    if ( !m_spreadFifthHold ) m_spreadFifth = 0.0f;
+    if ( !m_spreadOctaveHold ) m_spreadOctave = 0.0f;
+    // What the fifth and the octave can take over now: their envelopes against the foundation's (an attack still
+    // building takes over only as much as it sounds).
+    float envF = 0.0f, env5 = 0.0f, env8 = 0.0f;
+    for ( const Voice &v : m_voices )
+        if ( v.m_note >= 0 && v.m_source == FoundationSource && !v.m_released )
+        {
+            if ( v.m_floorRole == 1 ) envF = std::max( envF, v.m_env.level() );
+            if ( v.m_floorRole == 3 ) env5 = std::max( env5, v.m_env.level() );
+            if ( v.m_floorRole == 4 ) env8 = std::max( env8, v.m_env.level() );
+        }
+    // as power: the envelopes are amplitudes, the shares are powers
+    const float r5 = envF > 1.0e-6f ? std::clamp( env5 / envF, 0.0f, 1.0f ) : 0.0f;
+    const float r8 = envF > 1.0e-6f ? std::clamp( env8 / envF, 0.0f, 1.0f ) : 0.0f;
+    m_spreadDeliver5 = r5 * r5;
+    m_spreadDeliver8 = r8 * r8;
 }
 
 void Engine::stepPedal( float dt )
 {
     m_breathClock += dt;   // Breath's clock: the sub octave in 26 s, the fifth in 42 s
+    stepSpread( dt );      // and Spread's
     if ( m_pedal <= 0.0f || !m_bp.m_on )
     {
         m_pedalPc = -1;
@@ -1875,6 +1987,9 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_source = source;
     v.m_cast = m_castNow;   // the cast (plan M1): the sound startNote() chose
     m_castNow = 0;
+    v.m_floorRole = m_floorRoleNow;   // a floor voice's role (27.11.2026), 0 for any other note
+    m_floorRoleNow = 0;
+    v.m_floorKeep = -1.0f;
     v.m_pinHz = 0.0;   // a new note is tuned as the tuning stands (setHoldPitch)
     v.m_channel = source == 0 ? channel : -1;
     v.m_bend =
@@ -2091,13 +2206,36 @@ void Engine::stepCast()
 {
     const int version = m_castVersion.load( std::memory_order_acquire );
     if ( version != m_castSeen && m_castLock.try_lock() )
-    {   // a new set: every place waits for its old guest's voices to go (an empty place takes its guest at once)
+    {   // A new set. A place keeps the guest it holds (or waits for) when the set brings it again, wherever in the
+        // set (its order is not the places' order): a preset chosen again, a neighbour on the map, a journey's next
+        // step and a state loaded hand over pools that share guests, and a waiting place sends every new note home
+        // until the old guest's long releases have rung out. Every other place waits for its old guest's voices to
+        // go (an empty place takes its guest at once).
+        bool       kept[CastGuests] = {}, taken[CastGuests] = {};
+        const auto holds = [this]( int k ) -> const float *
+        {   // the guest place k holds, or the one it waits for (nullptr: none)
+            const CastGuest &g = m_guests[static_cast<size_t>( k )];
+            return ( g.m_waiting ? g.m_waitSet : g.m_set ) ? g.m_raw : nullptr;
+        };
+        for ( int pass = 0; pass < 2; ++pass )   // the same place first, then any other
+            for ( int k = 0; k < CastGuests; ++k )
+            {
+                const float *have = holds( k );
+                for ( int j = 0; j < m_castPendingCount && have != nullptr && !kept[k]; ++j )
+                    if ( !taken[j] && ( pass > 0 || j == k ) &&
+                         std::equal( have, have + NumParams, m_castPending[j] ) )
+                        kept[k] = taken[j] = true;
+            }
+        int next = 0;   // the set's other guests into the places left, in the set's order
         for ( int k = 0; k < CastGuests; ++k )
         {
+            if ( kept[k] ) continue;
+            while ( next < m_castPendingCount && taken[next] ) ++next;
             CastGuest &g = m_guests[static_cast<size_t>( k )];
-            g.m_waitSet = k < m_castPendingCount;
-            if ( g.m_waitSet ) std::copy( m_castPending[k], m_castPending[k] + NumParams, g.m_raw );
+            g.m_waitSet = next < m_castPendingCount;
+            if ( g.m_waitSet ) std::copy( m_castPending[next], m_castPending[next] + NumParams, g.m_raw );
             g.m_waiting = g.m_set || g.m_waitSet;
+            ++next;
         }
         m_castLock.unlock();
         m_castSeen = version;
@@ -2121,8 +2259,8 @@ void Engine::stepCast()
             // 6 dB either way: guest alone inside home within 2 LU of home alone in the four presets of hoerprobe2711
             // (Heavy Drone -5.2 -> -0.2, Lunar Hall -3.6 -> -1.3, Vowel Choir -1.3 -> -1.9, Dark Nebula -0.9 -> +0.3
             // as worked out from the uncorrected renders).
-            const float diff = g.m_raw[static_cast<size_t>( ParamIdE::MASTER_GAIN )] - param( ParamIdE::MASTER_GAIN );
-            g.m_level = dbToGain( std::clamp( 0.25f * diff, -6.0f, 6.0f ) );
+            // (the level itself is set below, every block: a guest that is kept through a change of home has to
+            // follow the new home's gain)
             const float *raw = g.m_raw;
             fillBlock( g.m_blk,
                        [raw]( ParamIdE id )
@@ -2133,6 +2271,13 @@ void Engine::stepCast()
                        } );
         }
     }
+    // Every seated guest's level against home as home stands now (gliding with it through a preset's change): a
+    // guest kept from the set before had kept the gain it was seated with, against a home that is gone.
+    for ( CastGuest &g : m_guests )
+        if ( g.m_set )
+            g.m_level = dbToGain( std::clamp(
+                0.25f * ( g.m_raw[static_cast<size_t>( ParamIdE::MASTER_GAIN )] - cur( ParamIdE::MASTER_GAIN ) ), -6.0f,
+                6.0f ) );
 }
 
 bool Engine::castReady( int k ) const
@@ -2270,7 +2415,11 @@ void Engine::startNote( int note, float velocity, float distance, int source, in
             }
         }
     }
-    if ( best < 0 ) return;
+    if ( best < 0 )
+    {
+        m_floorRoleNow = 0;
+        return;
+    }
     Voice &v = m_voices[static_cast<size_t>( best )];
     v.m_stealing = true;
     v.m_stealBlocks = 1;
@@ -2279,6 +2428,8 @@ void Engine::startNote( int note, float velocity, float distance, int source, in
     v.m_nextDistance = distance;
     v.m_nextCast = cast;
     m_castNow = 0;
+    v.m_nextFloorRole = m_floorRoleNow;
+    m_floorRoleNow = 0;
 }
 
 void Engine::purge()
@@ -2298,7 +2449,10 @@ void Engine::purge()
         v.m_lastGain = 0.0f;
     }
     for ( Ghost &g : m_ghosts ) g.m_on = false;
-    m_foundationNote = m_floorSubNote = m_floorFifthNote = -1;
+    m_foundationNote = m_floorSubNote = m_floorFifthNote = m_floorOctaveNote = -1;
+    m_spreadFifth = m_spreadOctave = 0.0f;
+    m_spreadFifthHold = m_spreadOctaveHold = false;
+    m_fifthOver = m_octaveOver = 0.0f;
     for ( FigureHeld &h : m_figHeld ) h = FigureHeld{};   // the figures begin anew when the instrument wakes
     for ( FigureGone &g : m_figGone ) g = FigureGone{};
     for ( Figure &f : m_figs ) f.m_count = 0;
@@ -2821,12 +2975,13 @@ void Engine::stopNote( int note, int source, int channel )
         Voice     &v = m_voices[i];
         const bool ours = channel < 0 || v.m_channel < 0 || v.m_channel == channel;
         if ( v.m_stealing && v.m_next.m_type == 0 && v.m_next.m_note == note && v.m_nextSource == source &&
-             ( channel < 0 || v.m_next.m_channel == channel ) )
+             ( channel < 0 || v.m_next.m_channel == channel ) && ( m_stopRole < 0 || v.m_nextFloorRole == m_stopRole ) )
         {
             v.m_next.m_type = -1;
             return;
         }
-        if ( v.m_note == note && v.m_source == source && ours && !v.m_released && !v.m_stealing )
+        if ( v.m_note == note && v.m_source == source && ours && !v.m_released && !v.m_stealing &&
+             ( m_stopRole < 0 || v.m_floorRole == m_stopRole ) )
         {
             v.m_released = true;
             if ( M_NoteTrace )
@@ -5581,11 +5736,15 @@ void Engine::renderBlock()
             }
             v.m_stealing = false;
             m_castNow = v.m_nextCast;
+            m_floorRoleNow = v.m_nextFloorRole;
             if ( v.m_next.m_type == 0 )
                 beginOn( i, v.m_next.m_note, v.m_next.m_velocity, v.m_nextDistance, v.m_nextSource, 0,
                          v.m_next.m_channel );
             else
+            {
                 v.m_note = -1;
+                m_floorRoleNow = 0;   // a cancelled steal: its role goes with it, not to the next note that starts
+            }
         }
         if ( v.m_note < 0 )
         {
@@ -5723,7 +5882,7 @@ void Engine::renderBlock()
         // and its knob on top.
         float level =
             VoiceLevel * ( v.m_source == FoundationSource
-                               ? ( 0.6f + 0.4f * m_foundation ) * m_foundationMatch * floorVoiceLevel( v.m_note )
+                               ? ( 0.6f + 0.4f * m_foundation ) * m_foundationMatch * floorLevelOf( v )
                            : v.m_source == FigureSource
                                ? 1.25f * m_blk.m_figLevel * ( 0.3f + 0.7f * v.m_velocity ) * m_figMatch
                            : v.m_source != 0 ? 0.6f + 0.4f * v.m_velocity

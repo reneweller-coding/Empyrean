@@ -1032,6 +1032,9 @@ private:
         float m_swellHz = 0.03f;      ///< the swell's rate, Hz (a period of 20 .. 60 s)
         float m_swellPhase = 0.0f;    ///< and where it begins, radians
         int   m_nextCast = 0;      ///< the sound of the note waiting for it while it is stolen
+        int   m_floorRole = 0;      ///< a floor voice's role (FloorRoleE as a number): 1 foundation, 2 sub, 3 fifth, 4 octave
+        int   m_nextFloorRole = 0;  ///< the role of the note waiting for it while it is stolen
+        float m_floorKeep = -1.0f;  ///< a floor voice's level factor while it was held (kept once it is let go), -1 none
     };
 
     void workerLoop();    ///< the worker: renders while the ring is short of the latency
@@ -1368,6 +1371,37 @@ private:
     double m_breathClock = 0.0;     ///< s, the breath's clock
     int    m_floorSubNote = -1;     ///< the sub octave's note, -1 none
     int    m_floorFifthNote = -1;   ///< the fifth's note, -1 none
+    float  m_floorSpread = 0.0f;    ///< Spread: how far the foundation shares its power with fifth and octave (M15)
+    float  m_spreadFifth = 0.0f;    ///< the fifth's share of the foundation's power now (glided over three seconds)
+    float  m_spreadOctave = 0.0f;   ///< the octave's
+    int    m_floorOctaveNote = -1;  ///< the octave's note, -1 none
+    int    m_floorRoleNow = 0;      ///< the role startNote() hands beginOn() (0: not a floor voice)
+    int    m_stopRole = -1;         ///< stopNote() lets go only a floor voice of this role (-1: any voice)
+    bool   m_spreadFifthHold = false;    ///< Spread's fifth voice is held (hysteresis: silent voices take none)
+    bool   m_spreadOctaveHold = false;   ///< and its octave voice
+    float  m_fifthOver = 0.0f;           ///< s the fifth's target has stood over 0.02
+    float  m_octaveOver = 0.0f;          ///< s the octave's
+    float  m_spreadDeliver5 = 0.0f;   ///< the fifth voice's envelope against the foundation's (what it can take over)
+    float  m_spreadDeliver8 = 0.0f;   ///< the octave voice's
+    /**
+     * @brief Spread's step (27.11.2026, plan M15): the shares the fifth and the octave take of the foundation's power.
+     *
+     * Measured against 23 reference pieces our bass band held what theirs does, but as ONE tone that never changed. So
+     * the foundation shares its power with its fifth and its octave, both between 95 and 215 Hz (the user's rule:
+     * under 100 Hz the root alone, to 200 Hz the root and its fifth or octave), and the shares wander slowly -- two
+     * sines each of periods that never meet, no dice -- the octave more where the piece stands high. The fifth only
+     * where the tuning has one (within 20 cents of 3:2) and the frame holds it or has no tone a semitone beside it; the
+     * octave only where no tone of the frame stands a semitone beside the bass.
+     * @param[in] dt  seconds since the last step
+     */
+    void stepSpread( float dt );
+    /**
+     * @brief Where a tone beside the foundation goes: the note `semis` above it, octaves higher until it is over 95 Hz.
+     * @param[in] want   the foundation's note
+     * @param[in] semis  7 for the fifth, 12 for the octave
+     * @return the note, or -1 when it would stand at 215 Hz or higher (or the tuning has no such tone)
+     */
+    int spreadNote( int want, int semis ) const;
     /** @brief The root the foundation stands on: the conductor's, or the pitch class Pedal holds. @return a MIDI note or pitch class (only its class counts) */
     int floorRoot() const { return m_pedalPc >= 0 ? m_pedalPc : m_brain.root(); }
     /**
@@ -1380,8 +1414,9 @@ private:
      * @brief Starts, moves or stops one of the foundation's voices beside it (the sub octave, the fifth).
      * @param[in,out] note  the note it holds (-1 none), updated
      * @param[in]     want  the note it should hold (-1 none)
+     * @param[in]     role  its role: 2 the sub, 3 the fifth, 4 the octave (a voice is known by it, not by its note)
      */
-    void holdFloorVoice( int &note, int want );
+    void holdFloorVoice( int &note, int want, int role );
     /**
      * @brief Floor: the mix's power under 150 Hz against all of it, followed; the foundation raised while the rest
      *        covers it, let down as it comes through.
@@ -1393,19 +1428,42 @@ private:
     /**
      * @brief A foundation voice's level against the foundation's: 1 for the foundation, Sub Octave or Fifth for the
      *        voices beside it, each breathing in its own time (Breath).
-     * @param[in] note  the voice's note
+     * @param[in] role  the voice's role: 1 the foundation, 2 the sub, 3 the fifth, 4 the octave
      * @return the factor
      */
-    float floorVoiceLevel( int note ) const
+    float floorRoleLevel( int role ) const
     {
-        if ( note == m_floorSubNote && note != m_foundationNote )
+        if ( role == 2 )
             return m_floorSub * ( 1.0f - 0.5f * m_floorBreath +
                                   0.5f * m_floorBreath * static_cast<float>( std::sin( 0.2416609 * m_breathClock ) ) );
-        if ( note == m_floorFifthNote && note != m_foundationNote )
-            return m_floorFifth *
-                   ( 1.0f - 0.5f * m_floorBreath +
-                     0.5f * m_floorBreath * static_cast<float>( std::sin( 0.1493547 * m_breathClock + 1.0 ) ) );
-        return 1.0f;
+        if ( role == 3 )
+        {
+            const float own = m_floorFifth *
+                              ( 1.0f - 0.5f * m_floorBreath +
+                                0.5f * m_floorBreath * static_cast<float>( std::sin( 0.1493547 * m_breathClock + 1.0 ) ) );
+            // Spread's share on top of the Fifth knob's own level (powers add); without Spread the knob alone, to the bit
+            return m_spreadFifth > 0.0f ? std::sqrt( own * own + m_spreadFifth ) : own;
+        }
+        if ( role == 4 ) return std::sqrt( std::max( 0.0f, m_spreadOctave ) );
+        // the foundation itself: what Spread leaves it -- only what the fifth and the octave can already take over
+        // (their envelopes against its own), so their attack is no dip (1 without Spread, to the bit)
+        const float given = m_spreadFifth * m_spreadDeliver5 + m_spreadOctave * m_spreadDeliver8;
+        return given > 0.0f ? std::sqrt( std::max( 0.0f, 1.0f - given ) ) : 1.0f;
+    }
+    /**
+     * @brief A floor voice's level factor: by its role while it is held, and once it is let go the factor it had then
+     *        (a released sub, fifth or octave would otherwise fall to the foundation's and flare in its tail).
+     * @param[in,out] v  the voice (its kept factor is updated while it is held)
+     * @return the factor
+     */
+    float floorLevelOf( Voice &v ) const
+    {
+        if ( !v.m_released )
+        {
+            v.m_floorKeep = floorRoleLevel( v.m_floorRole );
+            return v.m_floorKeep;
+        }
+        return v.m_floorKeep >= 0.0f ? v.m_floorKeep : floorRoleLevel( v.m_floorRole );
     }
     Modulators m_mods;   ///< the modulation sources
     /** @brief One setup of m_sound's own LFOs and envelopes, running (Morph.h: each row reads the modulators of the sound it came from). */

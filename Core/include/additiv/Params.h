@@ -449,6 +449,7 @@ enum class ParamIdE : int
     PIECE_FORM,    ///< 0 .. 1: a piece sets out, rises and recedes (plan M4; the conductors' m_form)
     BRAIN2_ANSWER,   ///< 0 .. 1: the second conductor answers the first (plan M7; its m_answer)
     BRAIN_PACE,      ///< 0.5 .. 4: how often anything begins, both conductors (their m_pace; 1 as before)
+    FLOOR_SPREAD,    ///< 0 .. 1: the foundation shares its power with its fifth and its octave (plan M15)
     COUNT       ///< number of parameters
 };
 
