@@ -42,6 +42,31 @@ endif()
 
 find_package(CUDAToolkit 13.4 REQUIRED)
 
+# Noctuary's near layer (29.11.2026): its scheduler, its voice, the Near Source's models, the filters and the bank,
+# copied byte for byte into Core/near (Tools/family/sync_near.py; namespace ambient), built with Noctuary's flags.
+# Core/near/NearShim.cpp stands in for the three things of Noctuary's Params.cpp the voice links against.
+add_library(AmbientNear STATIC
+    Core/near/src/Voice.cpp
+    Core/near/src/Sources.cpp
+    Core/near/src/SourcesNear.cpp
+    Core/near/src/Filter.cpp
+    Core/near/src/ZPlane.cpp
+    Core/near/src/Modulation.cpp
+    Core/near/src/Tuning.cpp
+    Core/near/src/CycleTable.cpp
+    Core/near/src/Cosmos.cpp
+    Core/near/src/Clock.cpp
+    Core/near/NearShim.cpp)
+target_include_directories(AmbientNear PUBLIC Core/near)
+target_compile_definitions(AmbientNear PRIVATE _CRT_SECURE_NO_WARNINGS)
+target_compile_options(AmbientNear PRIVATE /W4 /permissive- /utf-8)
+if(ADDITIV_AVX2)   # Noctuary's AMBIENT_AVX2: the phasor banks' eight lanes. The define is public, so the core's two
+    # readers of these headers (Params.cpp, NearLayer.cpp, built with AVX2 too) see the same inline code.
+    target_compile_options(AmbientNear PRIVATE /arch:AVX2)
+    target_compile_definitions(AmbientNear PUBLIC AMBIENT_AVX=1)
+endif()
+set_target_properties(AmbientNear PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # The engine: the GPU cloud (kernels, shapes, landscapes, motions), the instrument (Engine), and Noctuary's tuning,
 # conductor and effects. Pictures through the Windows Imaging Component; FLAC through dr_flac, vendored from
 # Noctuary's ThirdParty/dr_libs (public domain or MIT-0).
@@ -80,6 +105,7 @@ add_library(AdditivCore STATIC
     Core/src/Find.cpp
     Core/src/Focus.cpp
     Core/src/Sun.cpp
+    Core/src/NearLayer.cpp
     Core/src/Engine.cpp)
 target_include_directories(AdditivCore PUBLIC Core/include PRIVATE ThirdParty/dr_libs)
 target_compile_definitions(AdditivCore PRIVATE $<$<COMPILE_LANGUAGE:CXX>:_WIN32_WINNT=0x0A00 UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS>)
@@ -87,7 +113,7 @@ target_compile_options(AdditivCore PRIVATE
     $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo --Werror cross-execution-space-call -Xcompiler=/wd4211>
     $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<BOOL:${ADDITIV_AVX2}>>:/arch:AVX2>
     $<$<COMPILE_LANGUAGE:CXX>:/W4 /permissive->)
-target_link_libraries(AdditivCore PUBLIC CUDA::cudart_static windowscodecs ole32 avrt)
+target_link_libraries(AdditivCore PUBLIC AmbientNear CUDA::cudart_static windowscodecs ole32 avrt)
 set_target_properties(AdditivCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(ADDITIV_BUILD_TOOLS)
@@ -156,6 +182,11 @@ if(ADDITIV_BUILD_TOOLS)
         # copied from Noctuary, its home of record. The copy in Core must be what Tools/family/sync_brain.py writes.
         add_test(NAME brain_in_sync COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/Tools/family/sync_brain.py"
                  --check "${CMAKE_SOURCE_DIR}/Core/include/additiv/ClusterBrain.h" --product additiv)
+        # Noctuary's near layer (29.11.2026): Core/near must be Noctuary's files byte for byte (Tools/family/sync_near.py),
+        # checked where Noctuary's repository stands beside this one (the family's working folder).
+        if(EXISTS "${CMAKE_SOURCE_DIR}/../AmbientSynth/Core/src/Voice.cpp")
+            add_test(NAME near_in_sync COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/Tools/family/sync_near.py" --check)
+        endif()
         # The journeys' glides (plan D2, 20.11.2026): no two neighbours of one scale on roots a tritone apart, and few
         # neighbour pairs measured as broken (Tools/presets/journey_bad_pairs.tsv). No card, no program.
         add_test(NAME journeys COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/Tools/presets/journey_transitions.py"

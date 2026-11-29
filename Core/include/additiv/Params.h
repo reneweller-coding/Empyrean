@@ -439,8 +439,72 @@ enum class ParamIdE : int
     BRAIN2_ANSWER,   ///< 0 .. 1: the second conductor answers the first (plan M7; its m_answer)
     BRAIN_PACE,      ///< 0.5 .. 4: how often anything begins, both conductors (their m_pace; 1 as before)
     FLOOR_SPREAD,    ///< 0 .. 1: the foundation shares its power with its fifth and its octave (plan M15)
+    // 29.11.2026: Noctuary's near layer (Core/near, NearLayer.h) -- the Near Source and the Near Events, Noctuary's keys
+    FORE_TYPE,           ///< the near source's model (ambient::SourceTypeNames)
+    FORE_OCTAVE,         ///< -2 .. 2: its octave against the event's note
+    FORE_RATIO,          ///< its ratio to the note (ambient::SlotRatioNames)
+    FORE_POSITION,       ///< 0 .. 1: where in its clip or along its model it plays
+    FORE_POS_DRIFT,      ///< 0 .. 1: how far that place wanders
+    FORE_DENSITY,        ///< /s: the grains' or the drops' density
+    FORE_FOLLOW,         ///< whether a clip is pitched to the note (ambient::FollowNames)
+    FORE_BRIGHT,         ///< 0 .. 1: the model's brightness
+    FORE_FORCE,          ///< 0 .. 1: a bow's force, a breath's pressure
+    FORE_SPEED,          ///< 0 .. 1: a bow's speed, a model's own pace
+    FORE_NOISE,          ///< the Noise model's colour (ambient::NoiseKindNames)
+    FORE_NOISE_Q,        ///< 0 .. 1: the Noise model's band
+    FORE_FM_RATIO,       ///< the FM model's ratio
+    FORE_FM_INDEX,       ///< the FM model's index
+    FORE_PARTIALS,       ///< 1 .. 32: the Additive model's partials
+    FORE_TILT,           ///< the Additive model's tilt
+    FORE_INHARM,         ///< 0 .. 1: the Additive model's stretch
+    FORE_DRIFT,          ///< ct: the model's pitch drift
+    FORE_TABLE,          ///< the Harmonic model's table (ambient::TableNames)
+    FORE_ATTACK,         ///< s: the near voice's attack
+    FORE_DECAY,          ///< s: its decay
+    FORE_SUSTAIN,        ///< 0 .. 1: its sustain
+    FORE_RELEASE,        ///< s: its release
+    FORE_CUTOFF,         ///< Hz: its filter's cutoff
+    FORE_RESONANCE,      ///< 0 .. 1: its filter's resonance
+    FORE_FILTER_MODEL,   ///< its filter (ambient::FilterModelNames)
+    FORE_FILTER_ENV,     ///< 0 .. 1: how far its envelope opens the filter
+    FORE_STRIKE,         ///< 0 .. 1: the strike at its onset (0: none)
+    FORE_STRIKE_TYPE,    ///< String, Wood, Metal (NearStrikeTypeNames)
+    FORE_STRIKE_DECAY,   ///< s: how long the strike rings
+    FORE_STRIKE_DAMP,    ///< 0 .. 1: how fast the strike's highs die
+    FORE_LEVEL,          ///< 0 .. 1: the near events' level (0: off)
+    FORE_KIND,           ///< Note, Phrase, Sequence (NearKindNames)
+    FORE_RATE,           ///< s: the mean time from one event's end to the next one's start
+    FORE_CHANCE,         ///< 0 .. 1: the coin at each due moment
+    FORE_CLUSTER,        ///< 0 .. 1: that coin weighted by the conductor's excitation
+    FORE_LENGTH,         ///< s: an event's length; a sequence's whole run
+    FORE_PITCH,          ///< which note an event takes (NearPitchNames)
+    FORE_SPREAD,         ///< 0 .. 1: how far from the centre an event may sit
+    FORE_APPROACH,       ///< -1 .. 1: the share of an event spent arriving from the horizon (negative: leaving)
+    FORE_PROXIMITY,      ///< 0 .. 1: the near field's low lift on the event's voice
+    FORE_HOLD,           ///< switch: the conductors begin nothing while a Note or a Phrase speaks
+    FORE_GLIDE,          ///< s: a Phrase's slide (0: two fifths of the length)
+    FORE_STEPS,          ///< 3 .. 16: a Sequence's ring
+    FORE_STEP,           ///< s: a Sequence's step, when not synced
+    FORE_STEP_SYNC,      ///< a Sequence's step on the clock (ambient::SyncDivNames; Free)
+    FORE_MUTATION,       ///< 0 .. 1: a Sequence's chance per cycle that one step changes
+    FORE_SCATTER,        ///< 0 .. 1: a Sequence's ghosts between the steps, accents sent far
+    FORE_BLOOM,          ///< 0 .. 1: a Sequence's filter opening over the run and closing again
+    FORE_DISTANCE,       ///< 0 .. 1: where an event sits, 0 at the ear (what Approach arrives at)
+    FORE_DRY,            ///< 0 .. 1: the share of an event's voice past every reverb and delay
+    FORE_AUTO,           ///< switch: a factory preset brings its own foreground (its group's artist table)
+    FORE_DELAY2,         ///< 0 .. 1: an event's send into the second delay (added)
+    FORE_COSMOS,         ///< 0 .. 1: Noctuary's send into its Cosmos; here into the far plane's hall (added)
+    FORE_GAIN,           ///< dB: the foreground's own gain
+    FORE_NIGHT,          ///< switch: the night guard -- a fade-in and a level per near preset (NearNight.inc)
     COUNT       ///< number of parameters
 };
+
+constexpr int            NumNearKinds = 3;                    ///< entries of NearKindNames
+extern const char *const NearKindNames[NumNearKinds];         ///< "Note", "Phrase", "Sequence" (Noctuary's)
+constexpr int            NumNearPitches = 5;                  ///< entries of NearPitchNames
+extern const char *const NearPitchNames[NumNearPitches];      ///< "Consonant", "Highest", "Lowest", "Root", "Cluster"
+constexpr int            NumNearStrikes = 3;                  ///< entries of NearStrikeTypeNames
+extern const char *const NearStrikeTypeNames[NumNearStrikes];   ///< "String", "Wood", "Metal" (Noctuary's StrikeTypeNames)
 
 
 constexpr int NumParams = static_cast<int>( ParamIdE::COUNT );   ///< rows of the table

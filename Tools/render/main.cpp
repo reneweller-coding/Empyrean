@@ -286,6 +286,7 @@ int applyPreset( Engine &e, const std::string &what )
         index = std::atoi( what.c_str() );
     if ( index < 0 || index >= numPresets() ) return -1;
     e.loadPreset( index );
+    e.applyNearAuto( index );   // its foreground, where the instrument draws it (29.11.2026)
     return index;
 }
 
@@ -333,6 +334,8 @@ int main( int argc, char **argv )
     std::string              thenOnly;                  // --then-only: the parts of the second preset glided into
     int                      holdPitch = 1;             // --hold-pitch: Engine::setHoldPitch (the instrument's 1)
     bool                     brain = true, fill = false, noteLog = false;
+    std::string              nearName;          // --near-preset: a near preset of the bank, after the preset's Auto
+    bool                     nearLog = false;   // --near-log: a line per near event, as Noctuary's ambient_render
     std::string              jamLead, jamFollow;        // plan E3: the family jam offline (JamSim.h)
     int                      jamHear = 0;
     frame::JamNetwork        jamNet;
@@ -362,6 +365,10 @@ int main( int argc, char **argv )
             cast = argv[++i];
         else if ( a == "--cast-force" && has )
             castForce = std::atoi( argv[++i] );
+        else if ( a == "--near-preset" && has )
+            nearName = argv[++i];
+        else if ( a == "--near-log" )
+            nearLog = true;
         else if ( a == "--note-log" )   // every note begun and let go, as N,<s>,<note>,<source>,<on>,<Hz> on stdout
             noteLog = true;
         else if ( a == "--log" && has )
@@ -458,6 +465,11 @@ int main( int argc, char **argv )
             return 1;
         }
         std::printf( "preset %d: %s (%s)\n", index, preset( index ).m_name, PresetGroupNames[preset( index ).m_group] );
+        float     factor = 1.0f;
+        const int nearPick = nearAutoPick( index, factor );   // what loadPreset's Auto drew (29.11.2026)
+        if ( nearPick > 0 && e.param( ParamIdE::FORE_AUTO ) >= 0.5f )
+            std::printf( "near: %s (%s), every %.0f s\n", nearPresetName( nearPick ),
+                         nearGroupPack( preset( index ).m_group ), e.param( ParamIdE::FORE_RATE ) );
     }
     Journey       journey;
     JourneyPlayer player;
@@ -474,6 +486,7 @@ int main( int argc, char **argv )
         if ( player.advance( 0.0, st, glide ) && findPreset( st.m_preset.c_str() ) >= 0 )
         {   // the first at once
             e.loadPreset( findPreset( st.m_preset.c_str() ) );
+            e.applyNearAuto( findPreset( st.m_preset.c_str() ) );
             e.setParam( ParamIdE::BRAIN_ON, 1.0f );   // a journey keeps the conductor playing (as the instrument does)
         }
         std::printf( "journey %s: %zu steps, a pass about %s\n", journey.m_name.c_str(), journey.m_steps.size(),
@@ -501,11 +514,26 @@ int main( int argc, char **argv )
         }
         // Starting on the first waypoint's preset, the map on.
         const Waypoint &w = route.point( 0 );
-        if ( w.m_preset >= 0 ) e.loadPreset( w.m_preset );
+        if ( w.m_preset >= 0 )
+        {
+            e.loadPreset( w.m_preset );
+            e.applyNearAuto( w.m_preset );
+        }
         e.setParam( ParamIdE::BRAIN_ON, 1.0f );   // a route keeps the conductor playing (as the instrument does)
         route.start( w.m_x, w.m_y, w.m_radius, true );
         e.setParam( ParamIdE::MAP_ACTIVE, 1.0f );
         std::printf( "route %s: %d waypoints\n", routeName.c_str(), route.count() );
+    }
+    if ( !nearName.empty() )
+    {   // a near preset by name, over whatever Auto drew (29.11.2026)
+        const int k = findNearPreset( nearName.c_str() );
+        if ( k < 0 )
+        {
+            std::fprintf( stderr, "empy_render: no near preset %s\n", nearName.c_str() );
+            return 1;
+        }
+        e.applyNearPreset( k );
+        std::printf( "near preset %d: %s\n", k, nearPresetName( k ) );
     }
     for ( const std::string &s : sets )
     {
@@ -612,6 +640,7 @@ int main( int argc, char **argv )
     }
     std::vector<float> L( n ), R( n );
     double             sq = 0.0, peak = 0.0, gpu = 0.0;
+    int                nearSeen = 0;   // --near-log: the events printed
     int                blocks = 0;
     bool               released = chord.empty();
     const auto         t0 = std::chrono::steady_clock::now();
@@ -695,7 +724,10 @@ int main( int argc, char **argv )
         if ( !thenDone && done >= static_cast<std::int64_t>( thenAt * c.m_sampleRate ) )
         {   // --then: a journey's step, alone
             if ( thenOnly.empty() )
+            {
                 e.loadPreset( thenIndex, std::max( thenGlide, 0.5 ) );
+                e.applyNearAuto( thenIndex );
+            }
             else
             {   // --then-only: as loadPreset, the parameters not named kept at the first preset's
                 float       values[NumParams];
@@ -723,6 +755,7 @@ int main( int argc, char **argv )
                 {   // the step in the key of the one before it or a fifth from it (journeyKey), as the instrument
                     const int from = static_cast<int>( std::lround( e.param( ParamIdE::ROOT_NOTE ) ) );
                     e.loadPreset( index, std::max( glide, 0.5 ) );
+                    e.applyNearAuto( index );
                     e.setParam( ParamIdE::ROOT_NOTE,
                                 static_cast<float>( journeyKey(
                                     from, static_cast<int>( std::lround( e.param( ParamIdE::ROOT_NOTE ) ) ) ) ) );
@@ -747,6 +780,11 @@ int main( int argc, char **argv )
         }
         gpu += e.lastGpuMs();
         ++blocks;
+        if ( nearLog )
+            for ( ; nearSeen < e.nearEvents(); ++nearSeen )   // at the block it began in (Noctuary's line, in short)
+                std::printf( "near event %d at %.1f s: every %.0f s, type %d, length %.1f s\n", nearSeen + 1,
+                             static_cast<double>( done + n ) / c.m_sampleRate, e.param( ParamIdE::FORE_RATE ),
+                             static_cast<int>( e.param( ParamIdE::FORE_TYPE ) ), e.param( ParamIdE::FORE_LENGTH ) );
         const std::int64_t now = done + n;
         const std::int64_t every = std::max<std::int64_t>( n, static_cast<std::int64_t>( c.m_sampleRate * logEvery ) );
         if ( now % every < n )
@@ -794,6 +832,7 @@ int main( int argc, char **argv )
         std::fprintf( stderr, "empy_render: cannot write %s\n", partPath( part ).string().c_str() );
         return 1;
     }
+    if ( e.nearEvents() > 0 ) std::printf( "near events %d, notes %d\n", e.nearEvents(), e.nearNotes() );
     std::printf( "%.0f s in %.1f s (%.0fx real time), late notes %llu -> %s%s\n", seconds, took,
                  seconds / std::max( took, 1e-9 ), static_cast<unsigned long long>( e.lateEvents() ),
                  out.string().c_str(), parts ? " (in parts of an hour)" : "" );

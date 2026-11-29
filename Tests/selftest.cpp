@@ -6286,6 +6286,86 @@ int main( int argc, char **argv )
                     homeMeanwhile ? "yes" : "NO", seated ? "yes" : "NO", seatedAfter ) );
     }
 
+    // 130. Noctuary's near layer (29.11.2026, Core/near, NearLayer.h). The bank reads as Noctuary's: 512 near presets,
+    //      Airy Flute a Flute Note at 0.55 held by the conductor, Cistern's night guard -5.5 dB. Auto draws the same
+    //      for a preset every time, a foreground for most of the bank, every group from a table, and no recording
+    //      while the recordings are not here. A layer at level 0 changes no bit of a render; Airy Flute every 12 s
+    //      plays its events (the first comes after 20 to 40 s: two in the minute) and they are heard: the difference to the render
+    //      without them, the conductor not held, stands over the background during them.
+    if ( wanted( 130, "Noctuary's near layer: bank, Auto, silent at 0, heard at Airy Flute (29.11.2026)" ) )
+    {
+        const int flute = findNearPreset( "Airy Flute" ), cistern = findNearPreset( "Cistern" );
+        std::vector<float> nv( NumParams );
+        for ( int k = 0; k < NumParams; ++k ) nv[static_cast<size_t>( k )] = paramDesc( static_cast<ParamIdE>( k ) ).m_def;
+        const bool parsed = flute > 0 && nearPresetValues( flute, nv.data() );
+        const float level = nv[static_cast<size_t>( ParamIdE::FORE_LEVEL )];
+        const int   type = static_cast<int>( nv[static_cast<size_t>( ParamIdE::FORE_TYPE )] ),
+                    kind = static_cast<int>( nv[static_cast<size_t>( ParamIdE::FORE_KIND )] );
+        const bool  bank = numNearPresets() == 512 && parsed && std::fabs( level - 0.55f ) < 1.0e-6f &&
+                          std::strcmp( paramDesc( ParamIdE::FORE_TYPE ).m_choices[type], "Flute" ) == 0 && kind == 0 &&
+                          nv[static_cast<size_t>( ParamIdE::FORE_HOLD )] >= 0.5f && cistern > 0 &&
+                          std::fabs( nearGuardOf( cistern ).m_gainDb + 5.5f ) < 1.0e-4f;
+        // Auto over the bank
+        int  brings = 0, clips = 0, groupsOff = 0;
+        bool same = true;
+        for ( int i = 0; i < numPresets(); ++i )
+        {
+            float     f1 = 0.0f, f2 = 0.0f;
+            const int a = nearAutoPick( i, f1 ), b = nearAutoPick( i, f2 );
+            same = same && a == b && f1 == f2;
+            if ( a > 0 ) ++brings;
+            if ( a > 0 && nearPresetClip( a ) != nullptr ) ++clips;
+        }
+        for ( int g = 0; g < NumPresetGroups; ++g )
+        {
+            float f = 0.0f;
+            if ( nearGroupPack( g ) == nullptr || nearAutoPick( presetAt( g, 0 ), f ) < 0 ) ++groupsOff;
+        }
+        const double share = static_cast<double>( brings ) / numPresets();
+        // the renders: the same seed, the conductor not held
+        auto play = [&]( float lv, bool nearOn, int &events, int &notes ) -> std::vector<float>
+        {
+            auto e = std::make_unique<Engine>();
+            e->loadPreset( 0 );
+            if ( nearOn )
+            {
+                e->applyNearPreset( flute );
+                e->setParam( ParamIdE::FORE_RATE, 12.0f );
+                e->setParam( ParamIdE::FORE_HOLD, 0.0f );
+                e->setParam( ParamIdE::FORE_LEVEL, lv );
+            }
+            std::vector<float> out;
+            if ( openOffline( *e, true, 1303 ) ) out = render( *e, 60.0 );
+            events = e->nearEvents();
+            notes = e->nearNotes();
+            return out;
+        };
+        int                      ev0 = 0, nt0 = 0, evz = 0, ntz = 0, ev = 0, nt = 0;
+        const std::vector<float> plain = play( 0.0f, false, ev0, nt0 );
+        const std::vector<float> zero = play( 0.0f, true, evz, ntz );
+        const std::vector<float> heard = play( 0.55f, true, ev, nt );
+        const bool silent = !plain.empty() && plain.size() == zero.size() &&
+                            std::memcmp( plain.data(), zero.data(), sizeof( float ) * plain.size() ) == 0 && evz == 0;
+        double diff = 0.0, bg = 0.0;
+        for ( size_t i = 0; i < std::min( plain.size(), heard.size() ); ++i )
+        {
+            const double d = static_cast<double>( heard[i] ) - plain[i];
+            diff += d * d;
+            bg += static_cast<double>( plain[i] ) * plain[i];
+        }
+        const double over = 10.0 * std::log10( std::max( diff, 1.0e-30 ) / std::max( bg, 1.0e-30 ) );
+        // the events fill about a third of the minute, so over the whole minute they stand some 5 dB under their peak
+        check( bank && same && share > 0.8 && clips == 0 && groupsOff == 0 && silent && ev >= 2 && nt >= ev &&
+                   over > -12.0 && over < 6.0,
+               "near layer: Noctuary's bank and Auto; silent at level 0, Airy Flute heard over the minute",
+               fmt( "bank %s (Airy Flute level %.2f, %s, kind %d; Cistern %.2f dB); Auto the same %s, %.0f %% bring one, "
+                    "%d recordings, %d groups without a table; level 0 %s (%d events); Airy Flute %d events, %d notes, "
+                    "the layer %+.1f dB against the background over the minute",
+                    bank ? "ok" : "WRONG", level, paramDesc( ParamIdE::FORE_TYPE ).m_choices[std::clamp( type, 0, 24 )],
+                    kind, cistern > 0 ? nearGuardOf( cistern ).m_gainDb : 0.0f, same ? "yes" : "NO", 100.0 * share,
+                    clips, groupsOff, silent ? "bit for bit" : "DIFFERS", evz, ev, nt, over ) );
+    }
+
     finishTest();
     if ( g_sel.m_list ) return 0;
     for ( size_t r = 0; r < g_sel.m_only.size(); ++r )

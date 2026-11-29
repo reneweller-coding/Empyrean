@@ -42,6 +42,8 @@ TABS = {
     "Tuning": ["Tuning"],
     "Conductor": ["Conductor", "Floor", "MPE", "Quantum Walk"],
     "Chords": ["Chords"],
+    "Near": ["Near Events", "Auto", "Place", "Sequence"],
+    "Near Source": ["Near Source", "Model", "Envelope & Filter", "Strike"],
     "Space": ["Space", "Master", "Binaural"],
     "Effects": ["Echo", "Room", "Spectral Echo", "Melt", "Bloom"],
     # Loop (Robert Rich's long loops, 20.10.2026) is on the Rooms page beside the time mirror since 19.11.2026: on the

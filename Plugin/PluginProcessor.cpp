@@ -300,8 +300,44 @@ void AdditivProcessor::applyPreset( int index, double glide )
             .requestFill();   // the arriving preset's chord within seconds (Noctuary's way); a glide keeps the chord
     m_current.store( index, std::memory_order_relaxed );
     m_currentUser.clear();
+    applyNearAuto( index );   // its foreground, from its group's artist table (29.11.2026)
     setReference();
     castFor( index );
+}
+
+void AdditivProcessor::applyNearPreset( int index )
+{
+    if ( index < 0 || index >= additiv::numNearPresets() ) return;
+    std::vector<float> v = knobValues();
+    if ( !additiv::nearPresetValues( index, v.data() ) ) return;
+    for ( int k = 0; k < additiv::NumParams; ++k )
+        if ( additiv::isNearParam( k ) && k != static_cast<int>( ParamIdE::FORE_AUTO ) &&
+             k != static_cast<int>( ParamIdE::FORE_NIGHT ) )
+            setValue( k, v[static_cast<size_t>( k )] );
+    m_engine.setNearGuard( additiv::nearGuardOf( index ) );
+    setValue( static_cast<int>( ParamIdE::FORE_AUTO ), 0.0f );   // chosen by hand: Auto keeps it
+    m_nearPreset.store( index, std::memory_order_relaxed );
+    m_nearAuto.store( false, std::memory_order_relaxed );
+}
+
+void AdditivProcessor::applyNearAuto( int index )
+{
+    if ( value( static_cast<int>( ParamIdE::FORE_AUTO ) ) < 0.5f ) return;
+    float     factor = 1.0f;
+    const int pick = additiv::nearAutoPick( index, factor );
+    if ( pick < 0 ) return;   // a group without a table: the foreground stays as it is
+    std::vector<float> v = knobValues();
+    additiv::nearPresetValues( pick, v.data() );
+    if ( pick > 0 )   // its own Every scaled by the draw, read from the values just written (Noctuary's applyNearAuto)
+        v[static_cast<size_t>( ParamIdE::FORE_RATE )] =
+            juce::jlimit( 10.0f, 900.0f, v[static_cast<size_t>( ParamIdE::FORE_RATE )] * factor );
+    for ( int k = 0; k < additiv::NumParams; ++k )
+        if ( additiv::isNearParam( k ) && k != static_cast<int>( ParamIdE::FORE_AUTO ) &&
+             k != static_cast<int>( ParamIdE::FORE_NIGHT ) )
+            setValue( k, v[static_cast<size_t>( k )] );
+    m_engine.setNearGuard( additiv::nearGuardOf( pick ) );
+    m_nearPreset.store( pick, std::memory_order_relaxed );
+    m_nearAuto.store( true, std::memory_order_relaxed );
 }
 
 void AdditivProcessor::castFor( int index )

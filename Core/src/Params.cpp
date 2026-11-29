@@ -15,6 +15,9 @@
 #include "additiv/Landscape.h"
 #include "additiv/Scene.h"
 #include "additiv/Shapes.h"
+#include "ambient/Clock.h"     // the near layer's choices (Core/near, Noctuary's): SyncDivNames,
+#include "ambient/Filter.h"    // FilterModelNames,
+#include "ambient/Sources.h"   // SourceTypeNames, SlotRatioNames, FollowNames, NoiseKindNames, TableNames
 
 #include <algorithm>
 #include <cmath>
@@ -54,6 +57,9 @@ const char *const RissetWayNames[NumRissetWays] = { "Slowing", "Quickening" };
 const char *const ChorusKindNames[NumChorusKinds] = { "Meadow", "Treetops", "Pond", "Summer Night" };
 const char *const StarKindNames[NumStarKinds] = { "Sun", "Red Giant", "White Dwarf" };
 const char *const WreckShapeNames[NumWreckShapes] = { "Hull", "Tank", "Truss", "Plate" };
+const char *const NearKindNames[NumNearKinds] = { "Note", "Phrase", "Sequence" };   // 29.11.2026, Noctuary's
+const char *const NearPitchNames[NumNearPitches] = { "Consonant", "Highest", "Lowest", "Root", "Cluster" };
+const char *const NearStrikeTypeNames[NumNearStrikes] = { "String", "Wood", "Metal" };
 const char *const FarModeNames[NumFarModes] = { "Classic", "Scattering", "Colourless", "Rotating" };
 const char *const LfoShapeNames[NumLfoShapes] = { "Sine",   "Triangle", "Ramp Up", "Ramp Down",
                                                   "Square", "Random",   "Steps" };
@@ -548,7 +554,69 @@ const std::array<ParamDesc, NumParams> Table = { {
     F( ParamIdE::BRAIN2_ANSWER, "brain2_answer", "Answer", "Conductor", 0.f, 1.f, 0.5f, 1.f, "" ),   // plan M7
     F( ParamIdE::BRAIN_PACE, "brain_pace", "Pace", "Conductor", 0.5f, 4.f, 1.f, 0.5f, "x" ),        // 27.11.2026
     F( ParamIdE::FLOOR_SPREAD, "floor_spread", "Spread", "Floor", 0.f, 1.f, 0.6f, 1.f, "" ),        // plan M15
-    // The near events (27.11.2026, Noctuary's Near.h on voices of their own, with the figures' sound knobs)
+    // The near layer (29.11.2026): Noctuary's, key for key, so its near presets read here as they read there
+    // (Core/near/src/NearPresets.inc). The source: a slot's fields where the near models read them, its own envelope,
+    // filter and strike.
+    C( ParamIdE::FORE_TYPE, "fore_type", "Type", "Near Source", ambient::SourceTypeNames, ambient::NumSourceTypes, 10 ),
+    I( ParamIdE::FORE_OCTAVE, "fore_octave", "Octave", "Near Source", -2.f, 2.f, 0.f ),
+    C( ParamIdE::FORE_RATIO, "fore_ratio", "Ratio", "Near Source", ambient::SlotRatioNames, ambient::NumSlotRatios, 0 ),
+    F( ParamIdE::FORE_POSITION, "fore_pos", "Position", "Near Source", 0.f, 1.f, 0.3f, 1.f, "" ),
+    F( ParamIdE::FORE_POS_DRIFT, "fore_pos_drift", "Pos Drift", "Near Source", 0.f, 1.f, 0.3f, 1.f, "" ),
+    F( ParamIdE::FORE_DENSITY, "fore_density", "Density", "Near Source", 0.05f, 200.f, 4.f, 0.4f, "/s" ),
+    C( ParamIdE::FORE_FOLLOW, "fore_follow", "Pitch", "Near Source", ambient::FollowNames, 2, 1 ),
+    F( ParamIdE::FORE_BRIGHT, "fore_bright", "Bright", "Near Source", 0.f, 1.f, 0.6f, 1.f, "" ),
+    F( ParamIdE::FORE_FORCE, "fore_force", "Force", "Near Source", 0.f, 1.f, 0.5f, 1.f, "" ),
+    F( ParamIdE::FORE_SPEED, "fore_speed", "Speed", "Near Source", 0.f, 1.f, 0.4f, 1.f, "" ),
+    C( ParamIdE::FORE_NOISE, "fore_noise", "Noise", "Near Source", ambient::NoiseKindNames, ambient::NumNoiseKinds, 1 ),
+    F( ParamIdE::FORE_NOISE_Q, "fore_noise_q", "Noise Q", "Near Source", 0.f, 1.f, 0.4f, 1.f, "" ),
+    F( ParamIdE::FORE_FM_RATIO, "fore_fm_ratio", "FM Ratio", "Near Source", 0.25f, 8.f, 2.f, 0.5f, "" ),
+    F( ParamIdE::FORE_FM_INDEX, "fore_fm_index", "FM Index", "Near Source", 0.f, 8.f, 1.f, 0.6f, "" ),
+    I( ParamIdE::FORE_PARTIALS, "fore_partials", "Partials", "Near Source", 1.f, 32.f, 12.f ),
+    F( ParamIdE::FORE_TILT, "fore_tilt", "Tilt", "Near Source", 0.3f, 3.f, 1.2f, 1.f, "" ),
+    F( ParamIdE::FORE_INHARM, "fore_inharmonic", "Inharmonic", "Near Source", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::FORE_DRIFT, "fore_drift", "Drift", "Near Source", 0.f, 30.f, 0.f, 0.6f, "ct" ),
+    C( ParamIdE::FORE_TABLE, "fore_table", "Table", "Near Source", ambient::TableNames, ambient::NumTables, 0 ),
+    F( ParamIdE::FORE_ATTACK, "fore_attack", "Attack", "Near Source", 0.001f, 10.f, 0.3f, 0.4f, "s" ),
+    F( ParamIdE::FORE_DECAY, "fore_decay", "Decay", "Near Source", 0.01f, 30.f, 1.f, 0.4f, "s" ),
+    F( ParamIdE::FORE_SUSTAIN, "fore_sustain", "Sustain", "Near Source", 0.f, 1.f, 1.f, 1.f, "" ),
+    F( ParamIdE::FORE_RELEASE, "fore_release", "Release", "Near Source", 0.03f, 30.f, 2.f, 0.4f, "s" ),
+    F( ParamIdE::FORE_CUTOFF, "fore_cutoff", "Cutoff", "Near Source", 40.f, 18000.f, 6000.f, 0.3f, "Hz" ),
+    F( ParamIdE::FORE_RESONANCE, "fore_resonance", "Resonance", "Near Source", 0.f, 1.f, 0.15f, 1.f, "" ),
+    C( ParamIdE::FORE_FILTER_MODEL, "fore_filter", "Filter", "Near Source", ambient::FilterModelNames,
+       ambient::NumFilterModels, 1 ),
+    F( ParamIdE::FORE_FILTER_ENV, "fore_filter_env", "Filter Env", "Near Source", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::FORE_STRIKE, "fore_strike", "Strike", "Near Source", 0.f, 1.f, 0.f, 1.f, "" ),
+    C( ParamIdE::FORE_STRIKE_TYPE, "fore_strike_type", "Strike Type", "Near Source", NearStrikeTypeNames,
+       NumNearStrikes, 0 ),
+    F( ParamIdE::FORE_STRIKE_DECAY, "fore_strike_decay", "Strike Decay", "Near Source", 0.02f, 3.f, 0.4f, 0.5f, "s" ),
+    F( ParamIdE::FORE_STRIKE_DAMP, "fore_strike_damp", "Strike Damp", "Near Source", 0.f, 1.f, 0.5f, 1.f, "" ),
+    // The events: their clock, their pitch, their place, and the sequence.
+    F( ParamIdE::FORE_LEVEL, "fore_level", "Level", "Near Events", 0.f, 1.f, 0.f, 1.f, "" ),
+    C( ParamIdE::FORE_KIND, "fore_kind", "Kind", "Near Events", NearKindNames, NumNearKinds, 0 ),
+    F( ParamIdE::FORE_RATE, "fore_rate", "Every", "Near Events", 10.f, 900.f, 120.f, 0.4f, "s" ),
+    F( ParamIdE::FORE_CHANCE, "fore_chance", "Chance", "Near Events", 0.f, 1.f, 1.f, 1.f, "" ),
+    F( ParamIdE::FORE_CLUSTER, "fore_cluster", "Cluster", "Near Events", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::FORE_LENGTH, "fore_length", "Length", "Near Events", 0.5f, 600.f, 6.f, 0.35f, "s" ),
+    C( ParamIdE::FORE_PITCH, "fore_pitch", "Pitch", "Near Events", NearPitchNames, NumNearPitches, 0 ),
+    F( ParamIdE::FORE_SPREAD, "fore_spread", "Spread", "Near Events", 0.f, 1.f, 0.5f, 1.f, "" ),
+    F( ParamIdE::FORE_APPROACH, "fore_approach", "Approach", "Near Events", -1.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::FORE_PROXIMITY, "fore_proximity", "Proximity", "Near Events", 0.f, 1.f, 0.6f, 1.f, "" ),
+    B( ParamIdE::FORE_HOLD, "fore_hold", "Hold Brain", "Near Events", true ),
+    F( ParamIdE::FORE_GLIDE, "fore_glide", "Glide", "Near Events", 0.f, 30.f, 0.f, 0.5f, "s" ),
+    I( ParamIdE::FORE_STEPS, "fore_steps", "Steps", "Near Events", 3.f, 16.f, 7.f ),
+    F( ParamIdE::FORE_STEP, "fore_step", "Step", "Near Events", 0.1f, 4.f, 0.4f, 0.5f, "s" ),
+    C( ParamIdE::FORE_STEP_SYNC, "fore_step_sync", "Step Sync", "Near Events", ambient::SyncDivNames,
+       ambient::NumSyncDivs, 0 ),
+    F( ParamIdE::FORE_MUTATION, "fore_mutation", "Mutation", "Near Events", 0.f, 1.f, 0.12f, 1.f, "" ),
+    F( ParamIdE::FORE_SCATTER, "fore_scatter", "Scatter", "Near Events", 0.f, 1.f, 0.3f, 1.f, "" ),
+    F( ParamIdE::FORE_BLOOM, "fore_bloom", "Bloom", "Near Events", 0.f, 1.f, 0.5f, 1.f, "" ),
+    F( ParamIdE::FORE_DISTANCE, "fore_distance", "Distance", "Near Events", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::FORE_DRY, "fore_dry", "Dry", "Near Events", 0.f, 1.f, 0.f, 1.f, "" ),
+    B( ParamIdE::FORE_AUTO, "fore_auto", "Auto", "Near Events", true ),
+    F( ParamIdE::FORE_DELAY2, "fore_delay2", "To Delay 2", "Near Events", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::FORE_COSMOS, "fore_cosmos", "To Hall", "Near Events", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::FORE_GAIN, "fore_gain", "Gain", "Near Events", -24.f, 36.f, 0.f, 1.f, "dB" ),
+    B( ParamIdE::FORE_NIGHT, "fore_night", "Night", "Near Events", true ),
 } };
 
 }   // namespace

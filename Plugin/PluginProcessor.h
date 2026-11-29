@@ -177,6 +177,26 @@ public:
      */
     void applyPreset( int index, double glide );
     /**
+     * @name The near layer (29.11.2026): Noctuary's near presets and its Auto
+     * @{ */
+    /**
+     * @brief A near preset chosen by hand: its Near Source and Near Events, its night guard; Auto goes off and keeps
+     *        it (Noctuary's way). Message thread.
+     * @param[in] index  0 .. additiv::numNearPresets()-1
+     */
+    void applyNearPreset( int index );
+    /**
+     * @brief The foreground a factory preset brings while Auto is on (additiv::nearAutoPick), its Every scaled.
+     *        applyPreset() calls it; so does switching Auto on (for the preset that plays). Message thread.
+     * @param[in] index  the factory preset
+     */
+    void applyNearAuto( int index );
+    /** @return the near preset loaded last (by hand or by Auto), -1 none yet; 0 is Near Off */
+    int nearPreset() const { return m_nearPreset.load( std::memory_order_relaxed ); }
+    /** @return whether that one was Auto's draw */
+    bool nearFromAuto() const { return m_nearAuto.load( std::memory_order_relaxed ); }
+    /** @} */
+    /**
      * @brief The player -- or the host, or a hand on the headset -- chooses a preset: that preset is
      *        what is heard. Whatever was choosing the sound lets go (a journey, a route, the A/B morph,
      *        the map, whose cursor goes to the preset's point so the map shows where the sound is),
@@ -778,6 +798,8 @@ private:
     int            m_jamPostedScale = -1;   ///< leading: the scale posted last
 
     std::atomic<int>                    m_current{ -1 };   ///< the preset last applied, -1 none
+    std::atomic<int>                    m_nearPreset{ -1 };   ///< the near preset loaded last (nearPreset())
+    std::atomic<bool>                   m_nearAuto{ false };  ///< whether Auto drew it
     juce::String                        m_slotNames[2];    ///< what the morph's slots hold, in words
     std::vector<float>                  m_slotValues[2];   ///< the slots' parameters (for the state), empty when unset
     std::string                         m_slotMods[2];     ///< the slots' matrices (for the state)

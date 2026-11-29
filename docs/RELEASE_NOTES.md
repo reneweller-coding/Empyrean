@@ -2,6 +2,18 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **Noctuary's near layer** (29.11.2026; Rene: "wir nehmen dieselben Near-Toene wie in Noctuary" and "Wie bei
+  Noctuary"). In the figures' place: Noctuary's scheduler, its voice and its Near Source -- Flute, Bow, Bowl, Chime,
+  Ice, Drops, Murmur, Tube, Krell, Beacon, Morse, Dial, Whistler, Additive, FM and the rest -- its filters and its
+  strike, copied byte for byte from Noctuary's repository into Core/near (Tools/family/sync_near.py; ctest
+  near_in_sync) and rendered on the processor beside the card: twelve voices of one slot each. Its 56 knobs with
+  Noctuary's keys, its 512 near presets, its night guard, and Auto: each of the 256 groups borrows the artist table of
+  the Noctuary pack closest to it (Tools/presets/make_near_groups.py), and 96 % of the bank brings a foreground. A new
+  page, Near: the bank in a box, what Auto drew, the knobs. Level as Noctuary has it: an event stands about 4 dB over
+  the background (measured by difference, the same seed with and without it). The near presets that play a
+  recording (89 of 512) wait for the second step; until then Auto draws none of them. empy_render: --near-preset,
+  --near-log; Auto where a preset is chosen (the plugin, the render tool), not in Engine::loadPreset, so the tests and
+  the measuring tools play the bank as before. Selftest 130.
 - **The chord moves again** (29.11.2026; Rene: "hart dominierende, kaum bewegliche Mitten"). Under the harmonic frame
   an exchange often found no note at all and the chord stood for minutes (Crimson Giant: 4 new notes of the first
   conductor in three minutes). The family conductor now relaxes where it found nothing -- the rests waived, the frame a

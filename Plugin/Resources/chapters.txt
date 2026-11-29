@@ -214,6 +214,18 @@ Chords sets how firmly the conductors keep to a harmonic frame: at 0 every note 
 
 (The figures -- short motifs on loops of their own length -- and the near events voiced with their sound were here until 29.11.2026; both are gone.)
 
+== Near | Near | ==
+
+The near layer is Noctuary's: its foreground -- a flute blown once, water in a bowl, a bowed string, a rubbed rim, struck bronze, a beacon, a shortwave dial -- played close to the ear on a clock of its own and in the conductors' harmony. Nothing of it is Empyrean's own sound: when an event comes and which note it takes is decided by Noctuary's scheduler from what the conductors play, and it sounds on Noctuary's voice with its Near Source, its filter and its strike, beside the cloud on the processor. While a Note or a Phrase speaks the conductors begin nothing new (Hold Brain); under a Sequence the first keeps its root and takes twice as long.
+
+The box holds Noctuary's 512 near presets. Choosing one switches Auto off and keeps it. With Auto on, every factory preset brings its own foreground: each group of the bank borrows the table of the Noctuary pack closest to it -- the lullabies the sleep concert's, the whistlers the far relay's, the gongs the frozen gong's -- and the preset's name draws from it, the same every time. Nine in ten presets or more bring one; the line beside the box says what was drawn and from which table, and how many events have played. The near presets that play a recording are shown but cannot be chosen yet: the recordings come in a later step, and until then Auto draws none of them.
+
+Night keeps the foreground fit for sleeping: an event of a near preset measured to jump out of the quiet fades in over its first seconds and comes a little quieter, decided once as it begins. Level 0 switches the layer off, and it then changes nothing at all.
+
+== Near Source | Near Source | ==
+
+What a near event sounds on: Noctuary's Near Source -- its type (a model: the blown pipe, the bowed string, the rubbed bowl, the drops into a vessel, struck bronze, the fluorescent tube, the Krell's circuits, the beacon, the number station, the shortwave dial, the whistler), the type's own knobs (what Position, Force, Speed and Bright mean depends on it), its envelope and filter, and a strike at every note. A near preset sets all of it; the knobs here change the one that plays.
+
 == Space | Space | ==
 Every note stands on a plane between the ear (0) and the far background (1): the conductor puts some notes near and most deep (Depth), played notes stand at Keys Depth. A far note is quieter, darker and heard only through the far reverb. Breath lets every voice's plane wander; Doppler raises a voice that comes closer. Presence lifts the 2-5 kHz band on the near plane; Pad Low Cut leaves the bottom free.
 

@@ -412,8 +412,10 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     for ( std::vector<float> *b :
           { &m_nearL,  &m_nearR,  &m_farL,  &m_farR,  &m_dryL,    &m_dryR,   &m_wetL,     &m_wetR,
             &m_modalL, &m_modalR, &m_specL, &m_specR, &m_meltL,   &m_meltR,  &m_phantomL, &m_phantomR,
-            &m_bloomL, &m_bloomR, &m_roomL, &m_roomR, &m_farLowL, &m_farLowR } )
+            &m_bloomL, &m_bloomR, &m_roomL, &m_roomR, &m_farLowL, &m_farLowR, &m_nearDryL, &m_nearDryR,
+            &m_nearSendL, &m_nearSendR, &m_nearHallL, &m_nearHallR } )
         b->assign( static_cast<size_t>( G ), 0.0f );
+    m_nearLayer.prepare( m_cfg.m_sampleRate, static_cast<std::uint64_t>( m_cfg.m_seed ) );   // Noctuary's near voices
     m_farLp[0].reset();
     m_farLp[1].reset();
     m_farLowOn = false;
@@ -616,6 +618,8 @@ void Engine::beginPiece( double controlRate )
     refreshLandscape();
     m_brain.reset( m_rng.fork(), 48 + m_rootPc );
     m_brain2.reset( m_side.fork(), 36 + m_rootPc );   // its own stream: switching it on never moves the first
+    m_nearLayer.reset( static_cast<std::uint64_t>( m_cfg.m_seed ) );   // the near events: their own dice, the seed's
+    m_nearEventsView.store( 0, std::memory_order_relaxed );
     m_tickCount.store( 0, std::memory_order_relaxed );
     m_stepWas = param( ParamIdE::AUTO_STEP ) >= 0.5f;
     // The cast (plan M1 .. M3): its own dice; the guests set stay.
@@ -960,6 +964,66 @@ void Engine::loadPreset( int index, double glideSeconds )
     for ( int i = 0; i < NumParams; ++i )
         if ( !keptByPresets( static_cast<ParamIdE>( i ) ) ) setParam( static_cast<ParamIdE>( i ), values[i] );
     setModText( mod );
+}
+
+bool Engine::applyNearPreset( int index )
+{
+    float values[NumParams];
+    for ( int i = 0; i < NumParams; ++i ) values[i] = param( static_cast<ParamIdE>( i ) );
+    if ( !nearPresetValues( index, values ) ) return false;
+    for ( int i = 0; i < NumParams; ++i )
+        if ( isNearParam( i ) ) setParam( static_cast<ParamIdE>( i ), values[i] );
+    setNearGuard( nearGuardOf( index ) );
+    return true;
+}
+
+int Engine::applyNearAuto( int presetIndex )
+{
+    if ( param( ParamIdE::FORE_AUTO ) < 0.5f ) return -1;
+    float     factor = 1.0f;
+    const int pick = nearAutoPick( presetIndex, factor );
+    if ( pick < 0 ) return -1;
+    applyNearPreset( pick );
+    if ( pick > 0 )   // its own Every, scaled by the draw (Noctuary's applyNearAuto)
+        setParam( ParamIdE::FORE_RATE, std::clamp( param( ParamIdE::FORE_RATE ) * factor, 10.0f, 900.0f ) );
+    return pick;
+}
+
+void Engine::stepNear( double dt )
+{
+    NearLayerInputs in;
+    in.m_root = m_brain.root();
+    {   // both conductors' notes are the chord (Noctuary's stepNear, 19.11.2026): the second's where the first lacks them
+        int       chord[ClusterBrain::Slots], more[ClusterBrain::Slots];
+        float     vels[ClusterBrain::Slots];
+        int       n = m_brain.soundingNotes( chord, vels );
+        const int n2 = m_blk.m_brain2 ? m_brain2.soundingNotes( more, vels ) : 0;
+        for ( int k = 0; k < n2 && n < ClusterBrain::Slots; ++k )
+            if ( std::find( chord, chord + n, more[k] ) == chord + n ) chord[n++] = more[k];
+        in.m_count = std::min( n, 12 );
+        for ( int k = 0; k < in.m_count; ++k ) in.m_cluster[k] = chord[k];
+    }
+    in.m_excitation = m_brain.excitation();
+    in.m_silence = m_brain.inSilence();
+    in.m_rootAge = m_brain.rootAgeSeconds();
+    in.m_sinceOnset = m_brain.sinceOnset();
+    in.m_frameCentre = m_brain.frameCentre();
+    in.m_frameChord = m_brain.frameChord();
+    for ( const Voice &v : m_voices )
+        if ( v.m_note >= 0 && v.m_released && ( v.m_source == 1 || v.m_source == 2 ) )
+        {
+            in.m_releasing = true;
+            break;
+        }
+    m_nearLayer.step( dt, in, *this );
+    m_nearEventsView.store( m_nearLayer.events(), std::memory_order_relaxed );
+    // What the foreground asks of the background (Noctuary's stepNear): no new onset while a Note or a Phrase speaks,
+    // the root held under a sequence (and, in stepConductors, the first conductor at half its pace).
+    const bool onsets = m_nearLayer.holding(), seq = m_nearLayer.sequenceRunning();
+    m_brain.holdOnsets( onsets );
+    m_brain2.holdOnsets( onsets );
+    m_brain.holdRoot( seq );
+    m_brain2.holdRoot( seq );
 }
 
 void Engine::updateSound()
@@ -1416,6 +1480,7 @@ void Engine::readParams()
     fillBlock( m_blk, [this]( ParamIdE id ) { return cur( id ); } );
 
     readBrainParams();
+    m_nearLayer.read( m_cur.data(), frequencyOf( m_brain.root() ) );   // the near layer's (29.11.2026)
 }
 
 void Engine::readBrainParams()
@@ -2513,6 +2578,7 @@ void Engine::purge()
         g.m_hasNext = false;
         g.m_fade = 1.0f;
     }
+    m_nearLayer.reset( static_cast<std::uint64_t>( m_cfg.m_seed ) );   // the near voices, and its next event far off
     m_foundationNote = m_floorSubNote = m_floorFifthNote = m_floorOctaveNote = -1;
     m_spreadFifth = m_spreadOctave = 0.0f;
     m_spreadFifthHold = m_spreadOctaveHold = false;
@@ -5130,7 +5196,16 @@ void Engine::stepConductors( double dt )
         }
     }
     m_brain.hearAlso( m_jamHeard, m_jamHeardCount );
-    m_brain.update( dt, m_bp, -1, freqOf,
+    // Under a near sequence the first conductor takes twice as long between its events (Noctuary's bpSlow).
+    const BrainParams *bpNow = &m_bp;
+    BrainParams        bpSlow;
+    if ( m_nearLayer.sequenceRunning() )
+    {
+        bpSlow = m_bp;
+        bpSlow.m_rateSeconds *= 2.0f;
+        bpNow = &bpSlow;
+    }
+    m_brain.update( dt, *bpNow, -1, freqOf,
                     [this]( const BrainEvent &e )
                     {
                         if ( e.m_type == BrainEvent::TypeE::NOTE_ON )
@@ -5305,6 +5380,7 @@ void Engine::renderBlock()
 
     // 2. The conductors. Step fires on the rising edge of its switch, or from autoplayStep().
     stepConductors( dt );
+    stepNear( dt );   // 2b. the near layer (29.11.2026): Noctuary's scheduler on what they play
 
     // 3. The voices: envelope, place, frequency, colour, filter, air, motion.
     // While the sound glides, the tuning follows slowly: a new scale is reached by the partials
@@ -6420,6 +6496,21 @@ void Engine::renderBlock()
     renderWreck( m_nearL.data(), m_nearR.data(), G );     // the wreck (Phase 34), into the near plane as the voices
     renderMagneto( m_nearL.data(), m_nearR.data(), G );   // the magnetosphere and the throats (Phase 35), likewise
     renderThroat( m_nearL.data(), m_nearR.data(), G );
+    // The near layer (29.11.2026): Noctuary's voices, on the CPU, into the planes as the card's voices are; their Dry
+    // share waits for the end of the effects, their sends for the second echo and the far hall.
+    for ( std::vector<float> *b : { &m_nearDryL, &m_nearDryR, &m_nearSendL, &m_nearSendR, &m_nearHallL, &m_nearHallR } )
+        std::fill( b->begin(), b->end(), 0.0f );
+    const bool nearSounds =
+        m_nearLayer.render( G, m_nearL.data(), m_nearR.data(), m_farL.data(), m_farR.data(), m_nearDryL.data(),
+                            m_nearDryR.data(), m_nearSendL.data(), m_nearSendR.data(), m_nearHallL.data(),
+                            m_nearHallR.data() );
+    if ( nearSounds )
+        for ( int s = 0; s < G; ++s )
+        {   // the hall's send: into the far plane, ahead of the hall
+            const size_t k = static_cast<size_t>( s );
+            m_farL[k] += m_nearHallL[k];
+            m_farR[k] += m_nearHallR[k];
+        }
     // A level from the last block's to this one's, across the block (no zipper when it is modulated).
     auto ramp = [G]( float from, float to, int s )
     { return from + ( to - from ) * static_cast<float>( s + 1 ) / static_cast<float>( G ); };
@@ -6449,7 +6540,18 @@ void Engine::renderBlock()
     m_delay2.set( cur( ParamIdE::DELAY2_TIME_L ), cur( ParamIdE::DELAY2_TIME_R ), cur( ParamIdE::DELAY2_FEEDBACK ),
                   cur( ParamIdE::DELAY_CROSS ), cur( ParamIdE::DELAY2_DAMP ), cur( ParamIdE::DELAY_ABSORB ) );
     m_delay2.setDuck( cur( ParamIdE::DELAY_DUCK ) );
-    m_delay2.process( m_nearL.data(), m_nearR.data(), m_wetL.data(), m_wetR.data(), G );
+    if ( nearSounds )
+    {   // the near layer's send (29.11.2026): added to what the second echo hears, the near plane left as it is
+        for ( int s = 0; s < G; ++s )
+        {
+            const size_t k = static_cast<size_t>( s );
+            m_nearSendL[k] += m_nearL[k];
+            m_nearSendR[k] += m_nearR[k];
+        }
+        m_delay2.process( m_nearSendL.data(), m_nearSendR.data(), m_wetL.data(), m_wetR.data(), G );
+    }
+    else
+        m_delay2.process( m_nearL.data(), m_nearR.data(), m_wetL.data(), m_wetR.data(), G );
     {
         const float m2 = cur( ParamIdE::DELAY2_MIX ), t2 = cur( ParamIdE::DELAY2_TO_FAR );
         for ( int s = 0; s < G; ++s )
@@ -6573,6 +6675,12 @@ void Engine::renderBlock()
             m_nearR[k] += m_farR[k] + m_modalR[k] * m + m_bloomR[k] + m_roomR[k] + m_farLowR[k];
         }
         m_prevModalLevel = ml;
+        if ( nearSounds )   // the near layer's Dry share, past every effect (only then: a silent layer changes no bit)
+            for ( int s = 0; s < G; ++s )
+            {
+                m_nearL[static_cast<size_t>( s )] += m_nearDryL[static_cast<size_t>( s )];
+                m_nearR[static_cast<size_t>( s )] += m_nearDryR[static_cast<size_t>( s )];
+            }
     }
     renderMerger( m_nearL.data(), m_nearR.data(), G );   // a merger (Phase 33), into the mix as the rooms are
     renderSofar( m_nearL.data(), m_nearR.data(), G );    // the deep channel (Phase 34): all of it heard again

@@ -37,6 +37,7 @@
 #include "additiv/Landscape.h"
 #include "additiv/Modulation.h"
 #include "additiv/Morph.h"
+#include "additiv/NearLayer.h"
 #include "additiv/Params.h"
 #include "additiv/Tuning.h"
 
@@ -135,8 +136,8 @@ struct CastPicture
     float m_gain[MaxNotes] = {};              ///< its envelope, 0 .. 1
 };
 
-/** @brief The instrument (see the file comment). */
-class Engine
+/** @brief The instrument (see the file comment). The near layer's host: its tuning and its ear (NearHost). */
+class Engine : private NearHost
 {
 public:
     Engine();
@@ -534,6 +535,37 @@ public:
      * @param[in] glideSeconds  0: at once
      */
     void loadPreset( int index, double glideSeconds = 0.0 );
+    /** @} */
+    /**
+     * @name The near layer (29.11.2026, NearLayer.h): Noctuary's near events, its voices and its bank
+     * @{ */
+    /**
+     * @brief Loads a preset of the near bank (Noctuary's 512): the Near Source and the Near Events (Auto and Night
+     *        stay), and its night guard. A host with parameters of its own writes nearPresetValues() itself and calls
+     *        setNearGuard().
+     * @param[in] index  0 .. numNearPresets()-1
+     * @return false out of range
+     */
+    bool applyNearPreset( int index );
+    /**
+     * @brief The foreground a factory preset brings while Auto is on (nearAutoPick): its near preset applied, its Every
+     *        scaled by the draw's factor. Called where a preset is chosen -- the plugin, empy_render -- as Noctuary does;
+     *        not by loadPreset(), so the tests and the measuring tools play the presets as they did.
+     * @param[in] presetIndex  the factory preset
+     * @return the near preset applied, 0 for none (Near Off), -1 with Auto off or a group without a table
+     */
+    int applyNearAuto( int presetIndex );
+    /**
+     * @brief The near layer's night guard for the near preset now loaded. Any thread.
+     * @param[in] g  its row (nearGuardOf)
+     */
+    void setNearGuard( const NearGuardRowE &g ) { m_nearLayer.setGuard( g ); }
+    /** @return the near events begun since the piece began. Any thread. */
+    int nearEvents() const { return m_nearEventsView.load( std::memory_order_relaxed ); }
+    /** @return the near notes begun since the piece began. Any thread. */
+    int nearNotes() const { return m_nearLayer.notesBegun(); }
+    /** @return the near voices sounding now. Any thread. */
+    int nearSounding() const { return m_nearLayer.sounding(); }
     /** @} */
     /**
      * @brief The mod wheel (CC 1). Any thread.
@@ -1101,6 +1133,25 @@ private:
      */
     void stepConductors( double dt );
     /**
+     * @brief Section 2b of renderBlock(): the near layer's scheduler stepped with what the conductors play, and what
+     *        it asks of them -- no new onset while a Note or a Phrase speaks, the root held under a sequence.
+     * @param[in] dt  the block's length, s
+     */
+    void stepNear( double dt );
+    /**
+     * @brief A key's pitch for the near layer: the instrument's tuning (frequencyOf).
+     * @param[in] note  MIDI note
+     * @return Hz
+     */
+    double nearFrequencyOf( int note ) const override { return frequencyOf( note ); }
+    /**
+     * @brief Two pitches' consonance for the near layer, as the first conductor hears it.
+     * @param[in] fa  Hz
+     * @param[in] fb  Hz
+     * @return its consonance
+     */
+    double nearConsonance( double fa, double fb ) const override { return m_bp.consonanceOf( fa, fb ); }
+    /**
      * @brief The audit's section 3: of every voice only its life -- a stolen voice's fade and the note waiting on it,
      *        the premonition, the envelope, the dispersion's tail -- so that "free", "fading" and "stolen" are what a
      *        render would find.
@@ -1459,6 +1510,15 @@ private:
     std::vector<float> m_farLowR;            ///< and right
     Svf                m_farLp[2];           ///< the low pass that takes it out (left, right)
     bool               m_farLowOn = false;   ///< Far Low Cut is over 20 Hz
+    // The near layer (29.11.2026): Noctuary's scheduler and voices, and what they add past the planes.
+    NearLayer          m_nearLayer;                ///< Noctuary's near layer (NearLayer.h)
+    std::atomic<int>   m_nearEventsView{ 0 };      ///< nearEvents(), for the panel
+    std::vector<float> m_nearDryL;                 ///< its Dry share, left: added after every effect
+    std::vector<float> m_nearDryR;                 ///< and right
+    std::vector<float> m_nearSendL;                ///< its send into the second echo, left (added to that echo's input)
+    std::vector<float> m_nearSendR;                ///< and right
+    std::vector<float> m_nearHallL;                ///< its send into the far hall (Noctuary's Cosmos send), left
+    std::vector<float> m_nearHallR;                ///< and right
     std::vector<float> m_dryL;         ///< the near plane before the echoes, left: the early reflections' input
     std::vector<float> m_dryR;         ///< and right
     std::vector<float> m_wetL;         ///< an echo's output, left

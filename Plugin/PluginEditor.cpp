@@ -14,6 +14,7 @@
 #include "SourcesView.h"
 #include "SpaceView.h"
 #include "CastView.h"
+#include "NearView.h"
 #include "TuningView.h"
 
 #include "additiv/Find.h"
@@ -536,6 +537,30 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
     // The harmonic frame (25.11.2026) on a page of its own: the Conductor page has no row to spare at 1280 x 860.
     // (It shared one with the figures and the synthetic near events until both went, 29.11.2026.)
     page( "Chords", { { "Chords", F::MOTION, IdsT{ ParamIdE::BRAIN_FRAME } } } );
+    {   // Noctuary's near layer (29.11.2026): its bank in a box, what Auto drew, its knobs
+        auto *np = new NearPage( m_proc, m_actions, &m_live );
+        m_describe.push_back( [np] { return np->describe(); } );
+        m_tabs.addTab( "Near", additivui::skin().m_panel,
+                       new ScrollPage( np, [np]( int w ) { return np->heightFor( w ); } ), true );
+    }
+    // ... and its source on a page of its own, as Noctuary has it (both on one scrolled by 342 px at 1280 x 860)
+    page( "Near Source",
+          { { "Near Source", F::SOURCE,
+              IdsT{ ParamIdE::FORE_TYPE, ParamIdE::FORE_OCTAVE, ParamIdE::FORE_RATIO, ParamIdE::FORE_BRIGHT,
+                    ParamIdE::FORE_FORCE, ParamIdE::FORE_SPEED, ParamIdE::FORE_POSITION, ParamIdE::FORE_POS_DRIFT,
+                    ParamIdE::FORE_DENSITY } },
+            { "Model", F::SOURCE,
+              IdsT{ ParamIdE::FORE_NOISE, ParamIdE::FORE_NOISE_Q, ParamIdE::FORE_FM_RATIO, ParamIdE::FORE_FM_INDEX,
+                    ParamIdE::FORE_PARTIALS, ParamIdE::FORE_TILT, ParamIdE::FORE_INHARM, ParamIdE::FORE_DRIFT,
+                    ParamIdE::FORE_TABLE, ParamIdE::FORE_FOLLOW } },
+            { "Envelope & Filter", F::FILTER,
+              IdsT{ ParamIdE::FORE_ATTACK, ParamIdE::FORE_DECAY, ParamIdE::FORE_SUSTAIN, ParamIdE::FORE_RELEASE,
+                    ParamIdE::FORE_CUTOFF, ParamIdE::FORE_RESONANCE, ParamIdE::FORE_FILTER_MODEL,
+                    ParamIdE::FORE_FILTER_ENV } },
+            { "Strike", F::ENVELOPE,
+              IdsT{ ParamIdE::FORE_STRIKE, ParamIdE::FORE_STRIKE_TYPE, ParamIdE::FORE_STRIKE_DECAY,
+                    ParamIdE::FORE_STRIKE_DAMP },
+              IdsT{ ParamIdE::FORE_STRIKE } } } );
     {
         auto *s = new SpacePage( m_proc, m_actions, &m_live );
         m_describe.push_back( [s] { return s->describe(); } );
@@ -628,7 +653,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
             { "", { at( "Focus" ) } },
             { "Sound",
               { at( "Cloud & Filter" ), at( "Motion" ), at( "Harmonics" ), at( "Dreams" ), at( "Weather" ),
-                at( "Night" ), at( "Cosmos" ) } },
+                at( "Night" ), at( "Cosmos" ), at( "Near" ), at( "Near Source" ) } },
             { "Harmony", { at( "Tuning" ), at( "Conductor" ), at( "Cast" ), at( "Chords" ) } },
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
             { "Modulation", { at( "Modulation" ) } },
