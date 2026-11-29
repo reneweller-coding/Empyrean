@@ -2,6 +2,11 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **The harmony moves again** (29.11.2026, night): over 200 Hz the conductors may sound the mode's tones beside the
+  chord in force (the chord's own still first; Noctuary's M31). Measured against Robert Rich's recordings Lunar Hall's
+  harmony had moved 0.6 times a minute (5.6 before the frame of 25.11.2026), now 3.4 .. 4.3; Looping Carousel 1.4 ->
+  6.3. And a pitch let go rests thirty seconds again at any pace: at Rich's pace the rest had shrunk to eight, and up
+  to 86 % of the conductors' notes were struck on a pitch just let go; now none.
 - **Hold Brain at most twenty seconds** (29.11.2026, evening): a near event held the conductors for as long as it
   lasted -- Noctuary's Wind on Mars four minutes; now twenty seconds at the most, and a recording at its own pitch (a
   voice on the radio, wind) holds them not at all.

@@ -210,7 +210,7 @@ The quantum walk moves the conductor's root on the Tonnetz -- the pitch classes 
 
 == Chords | Chords | ==
 
-Chords sets how firmly the conductors keep to a harmonic frame: at 0 every note is chosen on its own, as before the frame was there; at 1 the bass stands on the frame's root, under 100 Hz the root alone and up to 200 Hz the root and its fifth, and what sounds above belongs to the chord in force, which moves with the piece. Between the two the frame leans the conductors' choices without forcing them. The picture shows who plays: the last notes the conductors began.
+Chords sets how firmly the conductors keep to a harmonic frame: at 0 every note is chosen on its own, as before the frame was there; at 1 the bass stands on the frame's root, under 100 Hz the root alone and up to 200 Hz the root and its fifth, and above it the chord in force, which moves with the piece, is asked for first while the mode's other tones come and go beside it. Between the two the frame leans the conductors' choices without forcing them. The picture shows who plays: the last notes the conductors began.
 
 (The figures -- short motifs on loops of their own length -- and the near events voiced with their sound were here until 29.11.2026; both are gone.)
 

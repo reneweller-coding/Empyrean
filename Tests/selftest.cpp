@@ -3070,7 +3070,9 @@ int main( int argc, char **argv )
             share[k] = all > 0 ? static_cast<double>( inBand ) / all : 0.0;
         }
         check(
-            seen[0] > 100 && seen[1] > 100 && share[1] > 0.6 && share[1] > share[0] + 0.2,
+            // half (29.11.2026; 0.6 before): a pitch rests thirty seconds again after its release, and at a decision
+            // every two seconds one octave of seven pitches cannot take more -- the light still pulls twenty points
+            seen[0] > 100 && seen[1] > 100 && share[1] > 0.5 && share[1] > share[0] + 0.2,
             "conductor: Follow Light puts the notes where the landscape is bright",
             fmt(
                 "fundamentals in the bright band (200 .. 400 Hz): %.0f %% without, %.0f %% following the light (%d / %d voices seen)",

@@ -242,7 +242,8 @@ const Info InfoTable[] = {
               "15 dB, nothing raised. 0: as they are." },
     { "brain_frame",
       "One chord at a time over a pedal: the root alone under 100 Hz, root and fifth to 200, the colours "
-      "above; the chord moves by a tone or two. 0: every note on its own, as before." },
+      "above, and the mode's other tones coming and going beside the chord; the chord moves by a tone or two. "
+      "0: every note on its own, as before." },
     { "auto_lead", "How far, in semitones, a voice may move when it is exchanged." },
     { "auto_tension", "Lets in notes that lean against the chord." },
     { "auto_root_move", "How readily the harmony travels to a new root." },
