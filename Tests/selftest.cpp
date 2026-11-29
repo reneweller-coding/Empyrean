@@ -6291,7 +6291,8 @@ int main( int argc, char **argv )
     //      for a preset every time, a foreground for most of the bank, every group from a table, and no recording
     //      while the recordings are not here. A layer at level 0 changes no bit of a render; Airy Flute every 12 s
     //      plays its events (the first comes after 20 to 40 s: two in the minute) and they are heard: the difference to the render
-    //      without them, the conductor not held, stands over the background during them.
+    //      without them, the conductor not held, stands over the background during them. And where Noctuary's library
+    //      is installed, Quiet, Please loads a pool of its recordings and plays them (part two).
     if ( wanted( 130, "Noctuary's near layer: bank, Auto, silent at 0, heard at Airy Flute (29.11.2026)" ) )
     {
         const int flute = findNearPreset( "Airy Flute" ), cistern = findNearPreset( "Cistern" );
@@ -6314,7 +6315,7 @@ int main( int argc, char **argv )
             const int a = nearAutoPick( i, f1 ), b = nearAutoPick( i, f2 );
             same = same && a == b && f1 == f2;
             if ( a > 0 ) ++brings;
-            if ( a > 0 && nearPresetClip( a ) != nullptr ) ++clips;
+            if ( a > 0 && !nearPresetPlayable( a ) ) ++clips;   // a recording that is not installed here
         }
         for ( int g = 0; g < NumPresetGroups; ++g )
         {
@@ -6354,16 +6355,43 @@ int main( int argc, char **argv )
             bg += static_cast<double>( plain[i] ) * plain[i];
         }
         const double over = 10.0 * std::log10( std::max( diff, 1.0e-30 ) / std::max( bg, 1.0e-30 ) );
+        // Part two: a Clip preset plays Noctuary's recordings where its library is installed -- Quiet, Please, a pool
+        // of the radio play's phrases, every 12 s; without the library the check is skipped.
+        const bool library = nearClipsReady();
+        int        pool = 0, clipEvents = 0;
+        double     clipEnergy = 0.0;
+        if ( library )
+        {
+            auto e = std::make_unique<Engine>();
+            e->loadPreset( 0 );
+            e->applyNearPreset( findNearPreset( "Quiet, Please" ) );
+            e->setParam( ParamIdE::FORE_RATE, 12.0f );
+            e->setParam( ParamIdE::FORE_HOLD, 0.0f );
+            pool = e->nearClips();
+            std::vector<float> out;
+            if ( openOffline( *e, true, 1303 ) ) out = render( *e, 60.0 );
+            clipEvents = e->nearEvents();
+            for ( size_t i = 0; i < std::min( plain.size(), out.size() ); ++i )
+            {
+                const double d = static_cast<double>( out[i] ) - plain[i];
+                clipEnergy += d * d;
+            }
+        }
+        const double clipOver =
+            10.0 * std::log10( std::max( clipEnergy, 1.0e-30 ) / std::max( bg, 1.0e-30 ) );
+        const bool clipsOk = !library || ( pool > 1 && clipEvents >= 2 && clipOver > -20.0 );
         // the events fill about a third of the minute, so over the whole minute they stand some 5 dB under their peak
         check( bank && same && share > 0.8 && clips == 0 && groupsOff == 0 && silent && ev >= 2 && nt >= ev &&
-                   over > -12.0 && over < 6.0,
+                   over > -12.0 && over < 6.0 && clipsOk,
                "near layer: Noctuary's bank and Auto; silent at level 0, Airy Flute heard over the minute",
                fmt( "bank %s (Airy Flute level %.2f, %s, kind %d; Cistern %.2f dB); Auto the same %s, %.0f %% bring one, "
                     "%d recordings, %d groups without a table; level 0 %s (%d events); Airy Flute %d events, %d notes, "
-                    "the layer %+.1f dB against the background over the minute",
+                    "the layer %+.1f dB against the background over the minute; recordings %s (Quiet, Please: %d in "
+                    "the pool, %d events, %+.1f dB)",
                     bank ? "ok" : "WRONG", level, paramDesc( ParamIdE::FORE_TYPE ).m_choices[std::clamp( type, 0, 24 )],
                     kind, cistern > 0 ? nearGuardOf( cistern ).m_gainDb : 0.0f, same ? "yes" : "NO", 100.0 * share,
-                    clips, groupsOff, silent ? "bit for bit" : "DIFFERS", evz, ev, nt, over ) );
+                    clips, groupsOff, silent ? "bit for bit" : "DIFFERS", evz, ev, nt, over,
+                    library ? "installed" : "not installed (skipped)", pool, clipEvents, clipOver ) );
     }
 
     finishTest();

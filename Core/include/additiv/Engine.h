@@ -560,6 +560,15 @@ public:
      * @param[in] g  its row (nearGuardOf)
      */
     void setNearGuard( const NearGuardRowE &g ) { m_nearLayer.setGuard( g ); }
+    /**
+     * @brief The recordings a near preset plays (a Clip preset's library folder or file), or none. Message thread: reads
+     *        files. applyNearPreset() calls it; a host with parameters of its own calls it beside setNearGuard().
+     * @param[in] index  the near preset
+     * @return the recordings loaded
+     */
+    int loadNearClips( int index ) { return m_nearLayer.loadClips( nearPresetClip( index ) ); }
+    /** @return the recordings the near layer holds now. Any thread. */
+    int nearClips() const { return m_nearLayer.clips(); }
     /** @return the near events begun since the piece began. Any thread. */
     int nearEvents() const { return m_nearEventsView.load( std::memory_order_relaxed ); }
     /** @return the near notes begun since the piece began. Any thread. */

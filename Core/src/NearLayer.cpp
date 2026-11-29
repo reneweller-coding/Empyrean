@@ -14,11 +14,18 @@
 #include "additiv/Presets.h"
 #include "ambient/Near.h"
 #include "ambient/Voice.h"
+#include "dr_flac.h"   // the recordings (ThirdParty/dr_libs; the implementation is Landscape.cpp's)
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 namespace additiv
@@ -237,9 +244,87 @@ NearGuardRowE nearGuardOf( int index )
     return g;
 }
 
+namespace
+{
+/**
+ * @brief A path as UTF-8 text.
+ * @param[in] p  the path
+ * @return its text
+ */
+std::string utf8Of( const std::filesystem::path &p )
+{
+    const std::u8string u = p.u8string();
+    return std::string( u.begin(), u.end() );
+}
+
+/**
+ * @brief A path from UTF-8 text.
+ * @param[in] s  the text
+ * @return the path
+ */
+std::filesystem::path pathOf( const std::string &s )
+{
+    return std::filesystem::path( std::u8string( s.begin(), s.end() ) );
+}
+
+/**
+ * @brief Where Noctuary's library may be (its rootsOfTheLibrary without the packs Empyrean does not load):
+ *        AMBIENT_LIBRARY, Documents/Noctuary, ProgramData/Noctuary, LocalAppData/Noctuary.
+ * @return the roots, in that order
+ */
+std::vector<std::filesystem::path> libraryRoots()
+{
+    std::vector<std::filesystem::path> roots;
+    if ( const char *env = std::getenv( "AMBIENT_LIBRARY" ) ) roots.emplace_back( env );
+    if ( const char *home = std::getenv( "USERPROFILE" ) )
+        roots.push_back( std::filesystem::path( home ) / "Documents" / "Noctuary" );
+    if ( const char *shared = std::getenv( "ProgramData" ) )
+        roots.push_back( std::filesystem::path( shared ) / "Noctuary" );
+    if ( const char *local = std::getenv( "LOCALAPPDATA" ) )
+        roots.push_back( std::filesystem::path( local ) / "Noctuary" );
+    return roots;
+}
+}   // namespace
+
 bool nearClipsReady()
 {
-    return false;   // the near layer's recordings: the second step (29.11.2026)
+    static const bool ready = []
+    {
+        std::error_code ec;
+        for ( const auto &r : libraryRoots() )
+            if ( std::filesystem::is_directory( r / "Archive", ec ) ) return true;
+        return false;
+    }();
+    return ready;
+}
+
+std::string resolveNearClip( const char *relative )
+{
+    if ( relative == nullptr || *relative == 0 ) return {};
+    const std::string rel( relative );
+    const bool        folder = rel.back() == '/' || rel.back() == '\\';
+    std::error_code   ec;
+    for ( const auto &root : libraryRoots() )
+    {
+        const std::filesystem::path p = root / pathOf( rel );
+        if ( folder ? std::filesystem::is_directory( p, ec ) : std::filesystem::is_regular_file( p, ec ) )
+            return utf8Of( p );
+    }
+    return {};
+}
+
+bool nearPresetPlayable( int index )
+{
+    const char *clip = nearPresetClip( index );
+    if ( clip == nullptr ) return index >= 0 && index < NumNear;
+    static std::mutex                  lock;   // the answers, once per clip (the draw asks on every preset)
+    static std::map<std::string, bool> known;
+    const std::lock_guard<std::mutex>  g( lock );
+    const auto                         it = known.find( clip );
+    if ( it != known.end() ) return it->second;
+    const bool found = !resolveNearClip( clip ).empty();
+    known.emplace( clip, found );
+    return found;
 }
 
 const char *nearGroupPack( int group )
@@ -261,14 +346,12 @@ int nearAutoPick( int presetIndex, float &rateFactor )
     // Noctuary's nearAutoPick, question for question: whether this one brings a foreground, which, how often.
     if ( hashUnit( sp.m_name, 1u ) >= static_cast<double>( pk->m_share ) ) return 0;
     const std::vector<int> &bankIndex = autoBankIndex();
-    // An entry weighs its table weight -- nothing where the bank lacks the preset, or where it plays a recording and
-    // the recordings are not here (the clips come in a second step; until then a Clip entry would be a silent event).
+    // An entry weighs its table weight -- nothing where the bank lacks the preset, or where it plays a recording that
+    // is not installed here (a Clip entry would be a silent event).
     auto weight = [&bankIndex]( int entry )
     {
         const int b = bankIndex[static_cast<size_t>( entry )];
-        return b < 0 || ( nearPresetClip( b ) != nullptr && !nearClipsReady() )
-                   ? 0.0f
-                   : nearbank::NearAutoEntries[entry].m_weight;
+        return b < 0 || !nearPresetPlayable( b ) ? 0.0f : nearbank::NearAutoEntries[entry].m_weight;
     };
     double total = 0.0;
     int    last = -1;
@@ -301,20 +384,40 @@ int nearAutoPick( int presetIndex, float &rateFactor )
 /** @brief Noctuary's objects: the scheduler, its parameters, the near voice's parameters and the voices. */
 struct NearLayer::Impl
 {
-    ambient::NearEvents                m_near;                  ///< the scheduler
-    ambient::NearParams                m_np;                    ///< its parameters this block
-    ambient::VoiceParams               m_base;                  ///< Noctuary's Init voice
-    ambient::VoiceParams               m_vp;                    ///< what a near voice renders with
-    std::array<ambient::Voice, Voices> m_voices;                ///< the voices
-    std::uint64_t                      m_order = 0;             ///< allocation order
-    double                             m_sr = 48000.0;          ///< Hz
-    float                              m_nearGain = 1.0f;       ///< fore_gain as a factor
-    bool                               m_nightOn = true;        ///< fore_night
-    int                                m_guardEvent = -1;       ///< the event the guard below was decided for
-    bool                               m_guardEvOn = false;     ///< that event's guard: on
-    float                              m_guardEvFade = 0.0f;    ///< its fade-in, s
-    float                              m_guardEvLevel = 1.0f;   ///< its level
-    int                                m_notes = 0;             ///< notes begun
+    ambient::NearEvents                m_near;                    ///< the scheduler
+    ambient::NearParams                m_np;                      ///< its parameters this block
+    ambient::VoiceParams               m_base;                    ///< Noctuary's Init voice
+    ambient::VoiceParams               m_vp;                      ///< what a near voice renders with
+    std::array<ambient::Voice, Voices> m_voices;                  ///< the voices
+    std::uint64_t                      m_order = 0;               ///< allocation order
+    double                             m_sr = 48000.0;            ///< Hz
+    float                              m_nearGain = 1.0f;         ///< fore_gain as a factor
+    bool                               m_nightOn = true;          ///< fore_night
+    int                                m_guardEvent = -1;         ///< the event the guard below was decided for
+    bool                               m_guardEvOn = false;       ///< that event's guard: on
+    float                              m_guardEvFade = 0.0f;      ///< its fade-in, s
+    float                              m_guardEvLevel = 1.0f;     ///< its level
+    int                                m_notes = 0;               ///< notes begun
+    std::vector<ambient::Texture>      m_pools[2];                ///< the recordings: the one played, the one loaded
+    std::atomic<int>                   m_active{ -1 };            ///< which pool plays, -1 none
+    std::atomic<int>                   m_reading{ -1 };           ///< the pool the audio thread holds this block
+    int                                m_pick = 0;                ///< the recording the event plays (audio thread)
+    std::uint32_t                      m_pickRng = 0x9E3779B9u;   ///< its own xorshift, never zero
+
+    /**
+     * @brief The pool the audio thread may read this block: taken as a hazard, so the message thread never writes it.
+     * @return the pool, nullptr for none
+     */
+    const std::vector<ambient::Texture> *hold()
+    {
+        int a = -1;
+        do
+        {
+            a = m_active.load( std::memory_order_acquire );
+            m_reading.store( a, std::memory_order_seq_cst );
+        } while ( a != m_active.load( std::memory_order_acquire ) );
+        return a >= 0 && !m_pools[a].empty() ? &m_pools[a] : nullptr;
+    }
 
     /**
      * @brief Noctuary's allocate for the near owner: the voice on that note, a free one, the quietest releasing one,
@@ -358,6 +461,8 @@ void NearLayer::reset( std::uint64_t seed )
     m.m_order = 0;
     m.m_guardEvent = -1;
     m.m_notes = 0;
+    m.m_pick = 0;
+    m.m_pickRng = static_cast<std::uint32_t>( seed * 2654435761ull ) | 1u;
     m_soundingView.store( 0, std::memory_order_relaxed );
     m_notesView.store( 0, std::memory_order_relaxed );
 }
@@ -456,6 +561,10 @@ void NearLayer::read( const float *cur, double rootHz )
     vp.m_partialSpread = 0.0f;
     vp.m_lowCut = 0.0f;
     vp.m_rootHz = rootHz > 0.0 ? rootHz : 130.81;
+    // the event's recording, from the pool the audio thread holds this block (Noctuary's m_texture[Slots - 1])
+    if ( const std::vector<ambient::Texture> *pool = m.hold() )
+        vp.m_texture[Slots - 1] =
+            &( *pool )[static_cast<size_t>( std::clamp( m.m_pick, 0, static_cast<int>( pool->size() ) - 1 ) )];
 }
 
 void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host )
@@ -496,6 +605,23 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
                 m.m_guardEvOn = m.m_nightOn && ( fade > 0.0f || db < 0.0f );
                 m.m_guardEvFade = std::max( 0.0f, fade );
                 m.m_guardEvLevel = ambient::dbToGain( std::min( 0.0f, db ) );
+            }
+            // The event's recording: one of the pool, never the one just played where there is a choice.
+            if ( const std::vector<ambient::Texture> *pool = m.hold() )
+            {
+                const int n = static_cast<int>( pool->size() );
+                if ( n > 1 )
+                {
+                    m.m_pickRng ^= m.m_pickRng << 13;
+                    m.m_pickRng ^= m.m_pickRng >> 17;
+                    m.m_pickRng ^= m.m_pickRng << 5;
+                    const int last = std::clamp( m.m_pick, 0, n - 1 );
+                    int       pick = static_cast<int>( m.m_pickRng % static_cast<std::uint32_t>( n - 1 ) );
+                    if ( pick >= last ) ++pick;
+                    m.m_pick = pick;
+                }
+                m.m_vp.m_texture[ambient::Slots - 1] =
+                    &( *pool )[static_cast<size_t>( std::clamp( m.m_pick, 0, n - 1 ) )];
             }
             ambient::Voice *v = m.allocate( e.m_note );
             v->m_order = ++m.m_order;
@@ -574,6 +700,179 @@ bool NearLayer::render( int n, float *nearL, float *nearR, float *farL, float *f
         }
     }
     return any;
+}
+
+namespace
+{
+/**
+ * @brief A recording read and decoded (FLAC, as Noctuary's library is).
+ * @param[in]  path  the file
+ * @param[out] l     left (or the one channel)
+ * @param[out] r     right, empty for a mono file
+ * @param[out] rate  its rate, Hz
+ * @return false when it cannot be read
+ */
+bool readFlac( const std::filesystem::path &path, std::vector<float> &l, std::vector<float> &r, double &rate )
+{
+    std::ifstream f( path, std::ios::binary );
+    if ( !f ) return false;
+    const std::vector<char> bytes( ( std::istreambuf_iterator<char>( f ) ), std::istreambuf_iterator<char>() );
+    if ( bytes.size() < 4 || std::memcmp( bytes.data(), "fLaC", 4 ) != 0 ) return false;
+    unsigned int  channels = 0, sampleRate = 0;
+    drflac_uint64 frames = 0;
+    float        *pcm = drflac_open_memory_and_read_pcm_frames_f32( bytes.data(), bytes.size(), &channels, &sampleRate,
+                                                                    &frames, nullptr );
+    if ( pcm == nullptr || channels == 0 || frames == 0 )
+    {
+        if ( pcm != nullptr ) drflac_free( pcm, nullptr );
+        return false;
+    }
+    l.assign( static_cast<size_t>( frames ), 0.0f );
+    r.clear();
+    if ( channels >= 2 ) r.assign( static_cast<size_t>( frames ), 0.0f );
+    for ( size_t i = 0; i < l.size(); ++i )
+    {
+        l[i] = pcm[i * channels];
+        if ( channels >= 2 ) r[i] = pcm[i * channels + 1];
+    }
+    drflac_free( pcm, nullptr );
+    rate = sampleRate;
+    return true;
+}
+
+/**
+ * @brief A channel's direct current taken out (Noctuary's removeOffset).
+ * @param[in,out] p       the samples
+ * @param[in]     count   how many frames
+ * @param[in]     stride  the step between them
+ */
+void removeOffset( float *p, size_t count, size_t stride )
+{
+    if ( p == nullptr || count == 0 ) return;
+    double sum = 0.0;
+    for ( size_t i = 0; i < count; ++i ) sum += p[i * stride];
+    const float mean = static_cast<float>( sum / static_cast<double>( count ) );
+    if ( std::fabs( mean ) < 1.0e-6f ) return;
+    for ( size_t i = 0; i < count; ++i ) p[i * stride] -= mean;
+}
+
+/**
+ * @brief Noctuary's Engine::makeTexture: a clip of at most maxSeconds, folded to mono beside its stereo pair, its
+ *        offset out, measured.
+ * @param[in] l           left
+ * @param[in] r           right, empty for mono
+ * @param[in] rate        Hz
+ * @param[in] baseHz      its pitch where its name says it, else 0 (a pool passes C4)
+ * @param[in] seamless    whether its end runs into its start
+ * @param[in] maxSeconds  how much of it is kept
+ * @return the texture (empty for nothing)
+ */
+ambient::Texture makeTexture( const std::vector<float> &l, const std::vector<float> &r, double rate, double baseHz,
+                              bool seamless, double maxSeconds )
+{
+    ambient::Texture t;
+    if ( l.empty() ) return t;
+    const double sr = rate > 0.0 ? rate : 48000.0;
+    const size_t len = std::min( l.size(), static_cast<size_t>( std::max( 1.0, maxSeconds ) * sr ) );
+    const bool   stereo = r.size() == l.size();
+    t.m_mono.assign( len, 0.0f );
+    for ( size_t i = 0; i < len; ++i ) t.m_mono[i] = stereo ? 0.5f * ( l[i] + r[i] ) : l[i];
+    if ( stereo )
+    {
+        t.m_lr.assign( 2 * len, 0.0f );
+        for ( size_t i = 0; i < len; ++i )
+        {
+            t.m_lr[2 * i] = l[i];
+            t.m_lr[2 * i + 1] = r[i];
+        }
+    }
+    removeOffset( t.m_mono.data(), t.m_mono.size(), 1 );
+    if ( !t.m_lr.empty() )
+    {
+        removeOffset( t.m_lr.data(), t.m_lr.size() / 2, 2 );
+        removeOffset( t.m_lr.data() + 1, t.m_lr.size() / 2, 2 );
+    }
+    t.m_sampleRate = sr;
+    t.m_baseHz = baseHz > 0.0 ? baseHz : 261.6256;
+    t.m_pitched = baseHz > 0.0;
+    t.m_seamless = seamless;
+    t.measure();
+    return t;
+}
+
+constexpr int NearPoolMax = 48;   ///< recordings a pool holds at most (Noctuary's processor)
+}   // namespace
+
+int NearLayer::loadClips( const char *relative )
+{
+    Impl                         &m = *m_impl;
+    std::vector<ambient::Texture> pool;
+    const std::string             got = resolveNearClip( relative );
+    if ( !got.empty() )
+    {
+        const std::filesystem::path p = pathOf( got );
+        std::error_code             ec;
+        if ( std::filesystem::is_directory( p, ec ) )
+        {   // a folder: up to NearPoolMax of its recordings, sorted, every k-th of more; each its first 20 s
+            std::vector<std::filesystem::path> all;
+            for ( const auto &f : std::filesystem::directory_iterator( p, ec ) )
+            {
+                std::string ext = f.path().extension().string();
+                std::transform( ext.begin(), ext.end(), ext.begin(),
+                                []( unsigned char c ) { return std::tolower( c ); } );
+                if ( f.is_regular_file( ec ) && ext == ".flac" ) all.push_back( f.path() );
+            }
+            std::sort( all.begin(), all.end() );
+            std::vector<std::filesystem::path> files;
+            if ( static_cast<int>( all.size() ) <= NearPoolMax )
+                files = all;
+            else
+                for ( int i = 0; i < NearPoolMax; ++i )
+                    files.push_back( all[static_cast<size_t>(
+                        std::lround( i * ( static_cast<double>( all.size() ) - 1.0 ) / ( NearPoolMax - 1.0 ) ) )] );
+            for ( const auto &f : files )
+            {
+                std::vector<float> l, r;
+                double             rate = 0.0;
+                if ( !readFlac( f, l, r, rate ) ) continue;
+                const std::string name = utf8Of( f.filename() );
+                const double      base = ambient::baseHzFromName( name.c_str() );
+                ambient::Texture  t = makeTexture( l, r, rate, base > 0.0 ? base : 261.6256,
+                                                   ambient::loopFromName( name.c_str() ), 20.0 );
+                if ( !t.empty() ) pool.push_back( std::move( t ) );
+            }
+        }
+        else
+        {   // one file: its first two minutes
+            std::vector<float> l, r;
+            double             rate = 0.0;
+            if ( readFlac( p, l, r, rate ) )
+            {
+                const std::string name = utf8Of( p.filename() );
+                ambient::Texture  t = makeTexture( l, r, rate, ambient::baseHzFromName( name.c_str() ),
+                                                   ambient::loopFromName( name.c_str() ), 120.0 );
+                if ( !t.empty() ) pool.push_back( std::move( t ) );
+            }
+        }
+    }
+    // Into the pool that does not play, once the audio thread has let go of it (a block at most; when it is not
+    // running, a fifth of a second and no longer -- nothing then reads either pool).
+    const int active = m.m_active.load( std::memory_order_acquire );
+    if ( pool.empty() )
+    {
+        m.m_active.store( -1, std::memory_order_release );
+        m_clipsView.store( 0, std::memory_order_relaxed );
+        return 0;
+    }
+    const int  target = active < 0 ? 0 : 1 - active;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds( 200 );
+    while ( m.m_reading.load( std::memory_order_seq_cst ) == target && std::chrono::steady_clock::now() < until )
+        std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+    const int n = static_cast<int>( pool.size() );
+    m.m_pools[target] = std::move( pool );
+    m.m_active.store( target, std::memory_order_release );
+    m_clipsView.store( n, std::memory_order_relaxed );
+    return n;
 }
 
 void NearLayer::setGuard( const NearGuardRowE &g )

@@ -2,6 +2,14 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **The near layer's recordings** (29.11.2026, part two): the 89 near presets that play Noctuary's recordings play
+  them from its library where it is installed (AMBIENT_LIBRARY, Documents/Noctuary, ProgramData/Noctuary): a folder a
+  pool of up to 48, each its first twenty seconds, a file its first two minutes; an event plays one, never the one
+  before; the pool is swapped under the audio thread, never written there. Auto draws them only where they are found.
+- **Every note arrives** (29.11.2026): the arrival repairs, off since 20.11.2026 when a Chords exchange came every
+  minute, are on as in Noctuary -- at Rich's pace 45 % of the music audit's notes had gone before their attack was
+  over; now 0.03 %. And the family conductor's top-up is never slower than its own clock (the cold start had come at
+  four seconds a note where the conductor decides every two), and keeps the Onset Guard (Noctuary's M29).
 - **The background stands still under the foreground, and a let-go pitch rests** (29.11.2026, Noctuary's M28): while a
   near Note or Phrase speaks the conductors neither begin nor let go a note, and an exchange that relaxes keeps the
   rest of the pitch just let go (it had come straight back).

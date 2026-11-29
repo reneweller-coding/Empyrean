@@ -974,6 +974,7 @@ bool Engine::applyNearPreset( int index )
     for ( int i = 0; i < NumParams; ++i )
         if ( isNearParam( i ) ) setParam( static_cast<ParamIdE>( i ), values[i] );
     setNearGuard( nearGuardOf( index ) );
+    loadNearClips( index );   // its recordings, or none (29.11.2026, part two)
     return true;
 }
 
@@ -1504,7 +1505,10 @@ void Engine::readBrainParams()
     m_bp.m_timbre = g( ParamIdE::BRAIN_TIMBRE );
     // The harmonic frame (25.11.2026); the second conductor copies it below. And the voices' attack, so that the frame
     // lets no voice go before it has arrived (26.11.2026: 90 notes of the music audit's 200 hours went before their
-    // attack, 22 without the frame); the arrival repairs stay off (m_arrive 0), as decided on 20.11.2026.
+    // attack, 22 without the frame). The arrival repairs, off since 20.11.2026 when a Chords exchange came every minute,
+    // are on since 29.11.2026, as Noctuary has them: at Rich's pace (an exchange every two seconds) 45 % of the music
+    // audit's notes went before their attack was over -- a voice now leaves once it has arrived (attack and 4 s).
+    m_bp.m_arrive = BrainParams::ArriveAll;
     m_bp.m_frame = g( ParamIdE::BRAIN_FRAME );
     // Vary (plan M6) lengthens a note's attack by up to 1.5 times at 1: the frame waits for the longest.
     m_bp.m_attack = g( ParamIdE::ATTACK ) * std::pow( 1.5f, std::clamp( g( ParamIdE::NOTE_VARY ), 0.0f, 1.0f ) );

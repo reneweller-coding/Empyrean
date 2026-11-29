@@ -10,7 +10,10 @@
  * few voices of one slot each, a fraction of a core, and the models are feedback loops that run sample by sample.
  *
  * The bank is Noctuary's too: its 512 near presets, the artists' foreground tables (Auto: a share of each pack's
- * presets brings a near preset of its artist's list) and the night guard measured per near preset. Empyrean's factory
+ * presets brings a near preset of its artist's list) and the night guard measured per near preset. A Clip preset plays
+ * Noctuary's recordings -- the radio plays, the interviews, the missions -- from its library where it is installed
+ * (Documents/Noctuary, ProgramData/Noctuary, AMBIENT_LIBRARY): a folder becomes a pool of up to 48 of them, an event
+ * plays one, never the one before (loadClips). Empyrean's factory
  * groups are mapped onto Noctuary's packs (NearGroups.inc, Tools/presets/make_near_groups.py), so a group of lullabies
  * draws from the sleep concert's list and a group of radio voids from the shortwave's.
  *
@@ -22,6 +25,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <string>
 
 namespace additiv
 {
@@ -133,6 +137,16 @@ public:
      * @param[in] g  the row; NearGuardRowE{} for none
      */
     void setGuard( const NearGuardRowE &g );
+    /**
+     * @brief The recordings a Clip near preset plays, as Noctuary's processor loads them (message thread; reads files):
+     *        a library folder -- up to 48 of its recordings, every k-th of a larger one, each its first twenty seconds
+     *        -- or one file, its first two minutes. The pool the audio thread plays is swapped, never written under it.
+     * @param[in] relative  the preset's clip as the bank names it ("Archive/Radio/Quiet-Please/"); nullptr or "" clears
+     * @return the recordings now in the pool (0: none, the Clip models are then silent)
+     */
+    int loadClips( const char *relative );
+    /** @return the recordings in the pool now (any thread) */
+    int clips() const { return m_clipsView.load( std::memory_order_relaxed ); }
 
     /** @return whether an event sounds */
     bool active() const;
@@ -156,6 +170,7 @@ private:
     std::atomic<float>    m_guardDb{ 0.0f };     ///< and its gain in dB
     std::atomic<int>      m_soundingView{ 0 };   ///< sounding(), for the panel
     std::atomic<int>      m_notesView{ 0 };      ///< notesBegun(), for the panel and the tests
+    std::atomic<int>      m_clipsView{ 0 };      ///< clips(), for the panel and the tests
 };
 
 /** @name The near bank (Noctuary's NearPresets.inc, NearAuto.inc, NearNight.inc)
@@ -202,8 +217,20 @@ NearGuardRowE nearGuardOf( int index );
  * @return the near preset's index; 0 (Near Off) for a preset that brings none; -1 for a group without a table
  */
 int nearAutoPick( int presetIndex, float &rateFactor );
-/** @return whether the near layer can play its Clip presets (Noctuary's recordings found and loaded) */
+/** @return whether Noctuary's library of recordings is installed where the near layer looks (its Archive folder) */
 bool nearClipsReady();
+/**
+ * @brief Where a Clip preset's recordings are: the first library root that has them.
+ * @param[in] relative  as the bank names it (a folder ends in '/')
+ * @return the full path, "" when no root has it
+ */
+std::string resolveNearClip( const char *relative );
+/**
+ * @brief Whether a near preset can play here: a synthetic one always, a Clip one where its recordings are found.
+ * @param[in] index  0 .. numNearPresets()-1
+ * @return true when it can
+ */
+bool nearPresetPlayable( int index );
 /**
  * @brief The artist's table (Noctuary's pack name) a factory group draws its foregrounds from.
  * @param[in] group  0 .. NumPresetGroups-1

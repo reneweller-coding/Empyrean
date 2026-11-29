@@ -32,7 +32,7 @@ NearPage::NearPage( AdditivProcessor &proc, const frame::ControlActions &actions
 {
     for ( int i = 0; i < additiv::numNearPresets(); ++i )
     {   // a Clip preset plays a recording: shown, not yet playable (the recordings come in a later step)
-        const bool clip = additiv::nearPresetClip( i ) != nullptr && !additiv::nearClipsReady();
+        const bool clip = !additiv::nearPresetPlayable( i );   // its recording is not installed here
         m_box.addItem( juce::String( additiv::nearPresetName( i ) ) + ( clip ? "  (recording)" : "" ), i + 1 );
         if ( clip ) m_box.setItemEnabled( i + 1, false );
     }
@@ -86,7 +86,9 @@ juce::String NearPage::statusLine() const
         s << "By hand: " << additiv::nearPresetName( k );
     else
         s << ( on ? "Near events on" : "Near events off" );
-    const int events = m_proc.engine().nearEvents(), sounding = m_proc.engine().nearSounding();
+    const int events = m_proc.engine().nearEvents(), sounding = m_proc.engine().nearSounding(),
+              clips = m_proc.engine().nearClips();
+    if ( clips > 0 ) s << ", " << clips << ( clips == 1 ? " recording" : " recordings" );
     s << "   |   " << events << ( events == 1 ? " event" : " events" ) << " so far";
     if ( sounding > 0 ) s << ", " << sounding << " voice" << ( sounding == 1 ? "" : "s" ) << " sounding";
     return s;

@@ -315,6 +315,7 @@ void AdditivProcessor::applyNearPreset( int index )
              k != static_cast<int>( ParamIdE::FORE_NIGHT ) )
             setValue( k, v[static_cast<size_t>( k )] );
     m_engine.setNearGuard( additiv::nearGuardOf( index ) );
+    m_engine.loadNearClips( index );   // its recordings, or none (part two)
     setValue( static_cast<int>( ParamIdE::FORE_AUTO ), 0.0f );   // chosen by hand: Auto keeps it
     m_nearPreset.store( index, std::memory_order_relaxed );
     m_nearAuto.store( false, std::memory_order_relaxed );
@@ -336,6 +337,7 @@ void AdditivProcessor::applyNearAuto( int index )
              k != static_cast<int>( ParamIdE::FORE_NIGHT ) )
             setValue( k, v[static_cast<size_t>( k )] );
     m_engine.setNearGuard( additiv::nearGuardOf( pick ) );
+    m_engine.loadNearClips( pick );
     m_nearPreset.store( pick, std::memory_order_relaxed );
     m_nearAuto.store( true, std::memory_order_relaxed );
 }
@@ -1654,6 +1656,9 @@ void AdditivProcessor::getStateInformation( juce::MemoryBlock &dest )
     xml.createNewChildElement( "Mod" )->setAttribute( "rows", juce::String( m_engine.modText() ) );
     xml.setAttribute( "preset", m_current.load( std::memory_order_relaxed ) );
     if ( m_currentUser.isNotEmpty() ) xml.setAttribute( "userPreset", m_currentUser );
+    // the near preset loaded (29.11.2026): its knobs are parameters, but its night guard and its recordings are not
+    xml.setAttribute( "nearPreset", m_nearPreset.load( std::memory_order_relaxed ) );
+    xml.setAttribute( "nearAuto", m_nearAuto.load( std::memory_order_relaxed ) );
     if ( m_userLandFile != juce::File() ) xml.setAttribute( "landscapeFile", m_userLandFile.getFullPathName() );
     if ( m_route.count() > 0 )
     {   // the route being played or written (not whether it runs)
@@ -1770,6 +1775,13 @@ void AdditivProcessor::setStateInformation( const void *data, int size )
     }
     m_current.store( xml->getIntAttribute( "preset", -1 ), std::memory_order_relaxed );
     m_currentUser = xml->getStringAttribute( "userPreset" );
+    {   // the near preset that was loaded: its night guard and its recordings again (its knobs came with the parameters)
+        const int nearIndex = xml->getIntAttribute( "nearPreset", -1 );
+        m_nearPreset.store( nearIndex, std::memory_order_relaxed );
+        m_nearAuto.store( xml->getBoolAttribute( "nearAuto", false ), std::memory_order_relaxed );
+        m_engine.setNearGuard( additiv::nearGuardOf( nearIndex ) );
+        m_engine.loadNearClips( nearIndex );
+    }
     castFor( m_currentUser.isEmpty() ? m_current.load( std::memory_order_relaxed ) : -1 );   // the cast (plan M8)
     {   // the player's own landscape, read again from its file (a moved file: Aurora plays instead)
         const juce::File f( xml->getStringAttribute( "landscapeFile" ) );
