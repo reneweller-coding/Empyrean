@@ -42,7 +42,7 @@ std::vector<EnvShape> factoryShapes()
     bank[WOBBLE] = makeShape( { { 0, 0 }, { 2, 1 }, { 6, -1 }, { 8, 0 } }, 0, 3 );
     bank[RISE_IN] = makeShape( { { 0, -1 }, { 12, 0, -0.4f } }, -1, -1 );
     bank[FALL_IN] = makeShape( { { 0, 1 }, { 12, 0, -0.4f } }, -1, -1 );
-    bank[SAW_UP] = makeShape( { { 0, 0 }, { 4, 1 }, { 4.02f, 0 } }, 0, 2 );
+    bank[SAW_UP] = makeShape( { { 0, 0 }, { 3.72f, 1 }, { 4, 0 } }, 0, 2 );   // back over 7 %, not 0.5 (29.11.2026)
     return bank;
 }
 

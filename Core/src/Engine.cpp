@@ -393,6 +393,19 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     m_balance.prepare( m_cfg.m_sampleRate );
     m_tame.prepare( m_cfg.m_sampleRate );
     m_balance.setRanges( BalanceLo, BalanceHi );
+    // The sub as the references measure it, from 22.1 Hz (29.11.2026, as Noctuary and the generators): their third
+    // octaves begin there, and what lies under it is no sub anyone hears.
+    m_balance.setLowEdge( 22.1f );
+    {   // the Subsonic at 25 Hz: two stages at Q 0.541 and 1.307 (29.11.2026)
+        static constexpr float Q[2] = { 0.5411961f, 1.3065630f };
+        for ( int s = 0; s < 2; ++s )
+        {
+            m_subHpL[s].setQ( 25.0f, Q[s], static_cast<float>( m_cfg.m_sampleRate ) );
+            m_subHpR[s].copyCoefficients( m_subHpL[s] );
+            m_subHpL[s].reset();
+            m_subHpR[s].reset();
+        }
+    }
     m_limiter.prepare( m_cfg.m_sampleRate, 1.5f );   // its latency is part of latencySamples()
     m_limiter.set( -1.0f, 120.0f );
     m_limiter.reset();
@@ -1496,7 +1509,8 @@ void Engine::readBrainParams()
     // begins lower); the chord is drawn from a fifth above it (an octave of room at the least), so
     // nothing crowds or doubles it there.
     m_foundation = std::clamp( g( ParamIdE::BRAIN_FOUNDATION ), 0.0f, 1.0f );
-    m_foundationLow = std::min( { m_bp.m_low, m_bp.m_high, 36 } );
+    // never under A0 (29.11.2026): a conductor's register reaching lower put the Foundation where no speaker plays
+    m_foundationLow = std::max( 21, std::min( { m_bp.m_low, m_bp.m_high, 36 } ) );
     // The floor (Phase 32): what stands beside the foundation, and how it holds.
     m_floorShare = 0.25f * std::clamp( g( ParamIdE::FLOOR ), 0.0f, 1.0f );
     m_pedal = std::clamp( g( ParamIdE::PEDAL ), 0.0f, 1.0f );
@@ -7182,6 +7196,16 @@ void Engine::renderBlock()
     // The highs tamed (25.11.2026, Tame.h): what the Balance's four slow decibels leave over Rich's calm presence and air.
     m_tame.process( m_nearL.data(), m_nearR.data(), G, cur( ParamIdE::TAME ) );
     followFloor( m_nearL.data(), m_nearR.data(), G );   // Floor (Phase 32): how much of the mix is the floor
+    // Subsonic (29.11.2026): 24 dB/oct under 25 Hz, where a mastering engineer cuts -- nothing to hear down there,
+    // but headroom taken, the limiter driven and speaker cones moved for nothing.
+    for ( int s = 0; s < G; ++s )
+    {
+        float lp, bp, hp;
+        m_subHpL[0].tick( m_nearL[static_cast<size_t>( s )], lp, bp, hp );
+        m_subHpL[1].tick( hp, lp, bp, m_nearL[static_cast<size_t>( s )] );
+        m_subHpR[0].tick( m_nearR[static_cast<size_t>( s )], lp, bp, hp );
+        m_subHpR[1].tick( hp, lp, bp, m_nearR[static_cast<size_t>( s )] );
+    }
     for ( int s = 0; s < G; ++s )
     {   // the master, the soft clip that rounds the sample peaks, then the true-peak limiter for what lies between them
         const size_t k = static_cast<size_t>( s );

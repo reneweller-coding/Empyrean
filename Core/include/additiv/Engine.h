@@ -1680,6 +1680,9 @@ private:
     BalanceMatch       m_balance;               ///< the tonal balance (balance, Balance.h)
     TameHighs          m_tame;   ///< the highs over Robert Rich's calm recordings taken down (tame, Tame.h)
     TruePeakLimiter    m_limiter;               ///< the output's true-peak limiter, -1 dBTP (after the soft clip)
+    // The Subsonic (29.11.2026, Noctuary's): a fourth-order Butterworth high-pass at 25 Hz, two second-order stages
+    Svf                m_subHpL[2];             ///< its two stages, left
+    Svf                m_subHpR[2];             ///< its two stages, right
     std::vector<float> m_nearL;                 ///< one GPU block's near plane, left (then the whole mix)
     std::vector<float> m_nearR;                 ///< its near plane, right (then the whole mix)
     std::vector<float> m_farL;                  ///< its far plane, left (then the far reverb)

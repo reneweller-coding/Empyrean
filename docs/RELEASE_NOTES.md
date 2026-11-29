@@ -2,6 +2,10 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **A subsonic filter, and the sub as it is heard** (29.11.2026, after Noctuary): a fourth-order Butterworth at 25 Hz
+  before the ceiling (there had been nothing but the DC blocker; under 16 Hz Vowel Choir now -61 dB of the whole,
+  -37 in a render of 27.11.); the tonal balance and the floor measure the sub from 22.1 Hz, as their references do;
+  the Foundation never under A0; the phrase shape Saw Up falls back over 7 % of its cycle instead of 0.5 % (a step).
 - **Four voices, not two** (28.11.2026; Rene: "deutlich duenner ... teils nur zwei Noten gleichzeitig"): the family
   conductor tops up. Density had been a ceiling only -- what sounded settled at Hold over Event Rate, 2.8 voices in the
   median -- and after a journey's step the chord grew back one note per event. Under min(Density, 4) sounding voices
