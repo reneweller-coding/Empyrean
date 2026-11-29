@@ -118,7 +118,7 @@ void TuningView::paint( juce::Graphics &g )
         const float  y =
             ruler - 8.0f - lane * static_cast<float>( juce::jlimit( 0.0, 6.0, octave + 2.0 ) ) - lane * 0.5f;
         const float        x = xOf( within ), r = 3.0f + 4.0f * v.m_gain;
-        const juce::Colour col = CloudView::sourceColour( v.m_source );   // the picture's colours, a figure's too
+        const juce::Colour col = CloudView::sourceColour( v.m_source );   // the picture's colours
         if ( std::fabs( v.m_tune ) > 0.3f )
         {
             g.setColour( col.withAlpha( 0.5f ) );

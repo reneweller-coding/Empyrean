@@ -1,23 +1,22 @@
 /**
  * @file brain_audit.cpp
- * @brief additiv_brain_audit: what the conductors, the foundation and the figures play, without the card -- an hour
+ * @brief additiv_brain_audit: what the conductors and the foundation play, without the card -- an hour
  *        of a preset's notes in a fraction of a second (plan 20.11.2026, A2; Noctuary's ambient_brain_audit).
  *
  *     additiv_brain_audit [--preset NAME|N]... [--presets FILE] [--hours H (0.5)] [--seconds S] [--set key=value]...
  *                         [--seed N] [--dt S] [--param-every K] [--pairs FILE] [--tuning] [--hold-pitch N]
  *                         [--jam-lead FILE | --jam-follow FILE [--jam-hear 0|1] [--jam-seed N] [--jam-loss P]]
  *
- * Prints, per preset, a line `# preset <number> <name>`, a line `A,<attack>,<figure attack>,<figure release>` (seconds,
+ * Prints, per preset, a line `# preset <number> <name>`, a line `A,<attack>,0,0` (seconds; the figures' two fields,
  * as the preset sets them: what Tools/presets/music_audit.py measures "too short" and "still ringing" against), then
  * one line per note
  *
  *     E,<seconds>,<source>,<on 1|0>,<note>,<velocity>,<Hz>,<figure>,<step>
  *
- * with the source as Engine::M_NoteTrace numbers it (1 and 2 the conductors, 4 the foundation, 5 a figure), the pitch
- * as the tuning plays it, and for a figure's onset which figure (0 .. 3) and which of its notes in the round (-1
- * otherwise), and one line per change of the conductor's root, `R,<seconds>,<root>`; last, `F,<moved>,<left out>`: the
- * figure notes moved off a pitch a figure still sounded, and those left out where nothing near was free
- * (Engine::figureMoved).
+ * with the source as Engine::M_NoteTrace numbers it (1 and 2 the conductors, 4 the foundation), the pitch as the
+ * tuning plays it, and `-1,-1` where the figures' number and step stood (the figures went on 29.11.2026; the fields
+ * stay so the tools' parsers read every audit alike), and one line per change of the conductor's root,
+ * `R,<seconds>,<root>`; last, `F,0,0` (the figures' notes moved and left out, kept likewise).
  *
  * No audio is rendered and the GPU is never opened: Engine::auditConductor steps the engine's own conductor code with
  * the parameters as a render reads them, seeded as a render seeds them. With the default `--dt` (one GPU block,
@@ -303,7 +302,7 @@ int main( int argc, char **argv )
     auto noteLine = []( const Engine::AuditNote &n )
     {
         std::printf( "E,%.4f,%d,%d,%d,%.3f,%.3f,%d,%d\n", n.m_seconds, n.m_source, n.m_on ? 1 : 0, n.m_note,
-                     static_cast<double>( n.m_velocity ), n.m_hz, n.m_figure, n.m_step );
+                     static_cast<double>( n.m_velocity ), n.m_hz, -1, -1 );   // the figures' fields: gone
     };
     auto rootLine = []( double t, int root ) { std::printf( "R,%.4f,%d\n", t, root ); };
     if ( holdPitch > 0 )
@@ -369,9 +368,7 @@ int main( int argc, char **argv )
             printTuning( *e, 0.0, hz );
             continue;
         }
-        std::printf( "A,%.4f,%.4f,%.4f\n", static_cast<double>( e->param( ParamIdE::ATTACK ) ),
-                     static_cast<double>( e->param( ParamIdE::FIGURE_ATTACK ) ),
-                     static_cast<double>( e->param( ParamIdE::FIGURE_RELEASE ) ) );
+        std::printf( "A,%.4f,0,0\n", static_cast<double>( e->param( ParamIdE::ATTACK ) ) );   // no figures
         // The offline jam (plan E3): as a leader, its posts; as a follower, what the network brings it.
         std::unique_ptr<frame::JamSim> sim;
         if ( !jamPosts.empty() ) sim = std::make_unique<frame::JamSim>( jamPosts, seconds, net, jamHear != 0 );
@@ -413,9 +410,7 @@ int main( int argc, char **argv )
                                rootLine( t, r );
                            },
                            nullptr, listen );
-        int       left = 0;
-        const int moved = e->figureMoved( left );
-        std::printf( "F,%d,%d\n", moved, left );
+        std::printf( "F,0,0\n" );   // the figures' line, kept for the parsers
         if ( sim ) std::printf( "%s\n", sim->summary().c_str() );
     }
     if ( jamOut != nullptr ) std::fclose( jamOut );

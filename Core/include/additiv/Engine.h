@@ -37,7 +37,6 @@
 #include "additiv/Landscape.h"
 #include "additiv/Modulation.h"
 #include "additiv/Morph.h"
-#include "additiv/Near.h"
 #include "additiv/Params.h"
 #include "additiv/Tuning.h"
 
@@ -94,7 +93,7 @@ struct VoiceView
     float m_distance = 0.0f;   ///< where it stands, 0 at the ear .. 1 far
     float m_time = 0.0f;       ///< seconds since it began (the motions' clock)
     int   m_source = 0;        ///< 0 played, 1 the conductor (and its foundation), 2 the second conductor, 3 a ghost
-                               ///< of the memory, 4 a figure (20.11.2026; before, the conductor's)
+                               ///< of the memory
     int   m_note = -1;         ///< the key it sounds (MIDI), -1 for a ghost or when silent
     float m_press = 0.0f;      ///< MPE: its pressure, 0 .. 1
     float m_slide = 0.5f;      ///< MPE: its slide, 0 .. 1 (0.5 at rest)
@@ -104,14 +103,13 @@ struct VoiceView
 
 constexpr int MaxViewVoices = 32;   ///< voices a picture can be given
 
-/** @brief A note a conductor or a figure began or let go, for the panel's ticker (Engine::recentNotes). */
+/** @brief A note a conductor began or let go, for the panel's ticker (Engine::recentNotes). */
 struct TickerNote
 {
     double m_seconds = 0.0;   ///< when, on the instrument's clock (seconds since prepare, as `--note-log` gives it)
-    int    m_source = 0;      ///< 1 the conductor, 2 the second conductor, 5 a figure (as Engine::M_NoteTrace)
+    int    m_source = 0;      ///< 1 the conductor, 2 the second conductor (as Engine::M_NoteTrace)
     bool   m_on = false;      ///< it began (false: it was let go)
     int    m_note = -1;       ///< MIDI
-    int    m_figure = -1;     ///< a figure's onset: which figure, 0 .. 3; -1 otherwise
 };
 
 /**
@@ -177,7 +175,7 @@ public:
     /**
      * @brief Diagnostics for the tools (empy_render --note-log): when set, every note a voice begins or lets go -- the
      *        time on the timeline in seconds, the MIDI note, its source (0 played, 1 and 2 the conductors, 4 the
-     *        foundation, 5 a figure), whether it begins, and its pitch in hertz. Never set in the instrument.
+     *        foundation), whether it begins, and its pitch in hertz. Never set in the instrument.
      */
     static inline void ( *M_NoteTrace )( double seconds, int note, int source, bool on, double hz ) = nullptr;
     /**
@@ -195,12 +193,11 @@ public:
      * A glide between two presets changes the scale, its root and the key mapping at its middle, and every note that
      * sounds keeps its key and slides to that key's pitch in the new tuning (D2: in 59 % of the journeys' transitions a
      * sounding note moves by a quarter tone or more, up to a whole tone). With mode 1 a note that sounds at that moment
-     * -- the conductors', the foundation's and the figures' -- keeps the pitch it had, in hertz, until it ends; only
+     * -- the conductors' and the foundation's -- keeps the pitch it had, in hertz, until it ends; only
      * notes struck afterwards are tuned anew. A key the player holds (source 0) is retuned as before: a player on a
      * keyboard expects the key to follow the tuning. The conductors judge their choices by the pitch a note really
      * has: the key-to-pitch function they are given answers a key their own kept voice holds with the kept pitch
-     * (heldHz), so listenTo, rubsOwn, resting and againstOther see the true hertz; so do the figures' checks against
-     * the chord and against each other. Only while a glide runs (a journey's step, a preset taken with a glide, the A/B
+     * (heldHz), so listenTo, rubsOwn, resting and againstOther see the true hertz. Only while a glide runs (a journey's step, a preset taken with a glide, the A/B
      * morph switched); a tuning turned on the panel, or the map's cursor, retunes as before.
      * @param[in] mode  0 off (the instrument as it was before 20.11.2026), 1 sounding notes keep their pitch (default)
      * @pre before prepare() or auditConductor(), or between blocks
@@ -209,26 +206,23 @@ public:
     /** @brief What setHoldPitch() set. @return 0 off, 1 sounding notes keep their pitch */
     int holdPitch() const { return m_holdPitch; }
 
-    /** @brief One note the conductors, the foundation or the figures begin or let go (auditConductor() reports it). */
+    /** @brief One note the conductors or the foundation begin or let go (auditConductor() reports it). */
     struct AuditNote
     {
         double m_seconds = 0.0;     ///< when, on the audit's clock
-        int    m_source = 0;        ///< 1 and 2 the conductors, 4 the foundation, 5 a figure (as M_NoteTrace)
+        int    m_source = 0;        ///< 1 and 2 the conductors, 4 the foundation (as M_NoteTrace)
         bool   m_on = false;        ///< it begins (false: it is let go)
         int    m_note = -1;         ///< MIDI
         float  m_velocity = 0.0f;   ///< its strength (0 when let go)
         double m_hz = 0.0;          ///< its pitch as the tuning plays it
-        int    m_figure = -1;       ///< a figure's onset: which figure, 0 .. 3; -1 otherwise
-        int    m_step = -1;         ///< a figure's onset: which of its notes in the round; -1 otherwise
     };
     /**
-     * @brief The conductors, the foundation and the figures on their own clock, with nothing rendered and the card
+     * @brief The conductors and the foundation on their own clock, with nothing rendered and the card
      *        never touched: an hour of notes in a fraction of a second (plan 20.11.2026, A2; Noctuary's
      *        auditConductor).
      *
      * Seeds and starts the piece as prepare() does (the same beginPiece()), then steps what renderBlock() steps for
-     * the notes -- the parameters, the scale, stepConductors() (both conductors, the pedal, the foundation, the
-     * figures) and, of the voices, only their lives (auditVoices(): a stolen voice's fade, the premonition, the
+     * the notes -- the parameters, the scale, stepConductors() (both conductors, the pedal, the foundation) and, of the voices, only their lives (auditVoices(): a stolen voice's fade, the premonition, the
      * envelope, the dispersion's tail). With `dt` one GPU block (config's gpuBlock / sampleRate) and nothing played
      * it should give the notes `empy_render --note-log` gives, note for note, but for what needs the card: Follow
      * Light over a living field (Life Mode) reads no field here, the memory captures no ghosts (they play no notes),
@@ -759,16 +753,10 @@ public:
     {
         return source >= 0 && source < 3 ? m_soundingBy[source].load( std::memory_order_relaxed ) : 0;
     }
-    /** @brief Voices the figures sound after the last block (20.11.2026; the conductor's before). @return count */
-    int soundingFigures() const { return m_soundingBy[3].load( std::memory_order_relaxed ); }
-    /** @brief Notes the near events have begun or slid to since prepare (27.11.2026). Any thread. @return the count */
-    int nearNotes() const { return m_nearNotes.load( std::memory_order_relaxed ); }
-    /** @brief The near events since prepare (27.11.2026). Any thread. @return the count */
-    int nearEvents() const { return m_nearEventsView.load( std::memory_order_relaxed ); }
     /** @brief The cast as the panel's Cast page draws it, after the last block (27.11.2026). Any thread. @return it */
     CastPicture castPicture() const;
     /**
-     * @brief The last notes the conductors and the figures began and let go, newest first: the panel's ticker
+     * @brief The last notes the conductors began and let go, newest first: the panel's ticker
      *        (20.11.2026). Any thread; the render thread writes them into a ring of atomics, never locking or
      *        allocating.
      * @param[out] out   receives them
@@ -778,44 +766,6 @@ public:
     int recentNotes( TickerNote *out, int most ) const;
     static constexpr int TickerSize = 32;   ///< notes the ticker's ring keeps
 
-    /** @brief Notes the figures have played since prepare (11.11.2026). Any thread. @return the count */
-    int figureNotes() const { return m_figPlayed.load( std::memory_order_relaxed ); }
-    /**
-     * @brief One of the figures' last sixteen notes.
-     * @param[in] back  0 the last, 1 the one before it ...
-     * @return MIDI, -1 when there was none
-     */
-    int figureNote( int back ) const
-    {
-        const int n = m_figPlayed.load( std::memory_order_relaxed );
-        return back >= 0 && back < 16 && back < n
-                   ? m_figLog[static_cast<size_t>( ( n - 1 - back ) & 15 )].load( std::memory_order_relaxed )
-                   : -1;
-    }
-    /**
-     * @brief Of the figures' notes since prepare, those that rubbed (a semitone, a major seventh or a tritone, as the
-     *        tuning sounds them) against a note either conductor sounded when they began. Any thread.
-     * @return the count
-     */
-    int figureClashes() const { return m_figClash.load( std::memory_order_relaxed ); }
-    /**
-     * @brief Of the figures' notes since prepare, those that sounded the pitch the same figure's note before them in the
-     *        round had sounded (within 25 cents, as the tuning plays them): a note struck again. Any thread.
-     * @return the count
-     */
-    int figureRepeats() const { return m_figRepeat.load( std::memory_order_relaxed ); }
-    /**
-     * @brief Of the figures' notes since prepare, those that would have begun on a pitch a figure still sounded (held,
-     *        or let go less than half its release before) and were moved to the nearest free note that fits the chord,
-     *        or left out where none did (20.11.2026). Any thread.
-     * @param[out] left  receives the ones left out
-     * @return the ones moved
-     */
-    int figureMoved( int &left ) const
-    {
-        left = m_figLeft.load( std::memory_order_relaxed );
-        return m_figMoved.load( std::memory_order_relaxed );
-    }
     /**
      * @brief How many pairs of notes the two conductors sound now rub across them: a semitone, a major seventh or a
      *        tritone apart as the tuning sounds them, within two octaves (19.11.2026). For the selftest, offline: it
@@ -1066,16 +1016,6 @@ private:
         int   m_floorRole = 0;      ///< a floor voice's role (FloorRoleE as a number): 1 foundation, 2 sub, 3 fifth, 4 octave
         int   m_nextFloorRole = 0;  ///< the role of the note waiting for it while it is stolen
         float m_floorKeep = -1.0f;  ///< a floor voice's level factor while it was held (kept once it is let go), -1 none
-        // the near events (27.11.2026): a note's slide, its way between the planes, its shape
-        float m_nearBend = 0.0f;          ///< cents off its note now (a Phrase's slide, its meri)
-        float m_nearBendTo = 0.0f;        ///< where the slide goes
-        float m_nearBendRate = 0.0f;      ///< cents a second
-        float m_placeTo = 0.0f;           ///< where its plane goes (Approach)
-        float m_placeRate = 0.0f;         ///< planes a second; 0 standing
-        float m_nearRelease = 1.0f;       ///< its release, times Figure Release (a Sequence's gate)
-        float m_nearBloom = 1.0f;         ///< its brightness's factor (a Sequence's bloom)
-        float m_nextNearRelease = 1.0f;   ///< the release of the note waiting for it while it is stolen
-        float m_nextNearBloom = 1.0f;     ///< and its bloom
     };
 
     void workerLoop();    ///< the worker: renders while the ring is short of the latency
@@ -1149,14 +1089,14 @@ private:
     void refreshScale();
     /**
      * @brief Begins the piece: the voices emptied, every die seeded from the seed, the parameters read, the scale and
-     *        the landscape chosen, the conductors and the figures started. prepare() and auditConductor() share it, so
+     *        the landscape chosen, the conductors started. prepare() and auditConductor() share it, so
      *        the audit starts where a render starts.
      * @param[in] controlRate  how often the voices' envelopes are stepped, Hz (once per GPU block, or per audit step)
      */
     void beginPiece( double controlRate );
     /**
      * @brief Section 2 of renderBlock(): a step asked for, a fill asked for, Follow Light, both conductors, the family
-     *        jam's root, the pedal, the foundation, the figures, and what the panel shows of them.
+     *        jam's root, the pedal, the foundation, and what the panel shows of them.
      * @param[in] dt  the block's length, s
      */
     void stepConductors( double dt );
@@ -1167,12 +1107,25 @@ private:
      * @param[in] dt  the step, s
      */
     void auditVoices( double dt );
+    /**
+     * @brief How far apart two notes are as the tuning sounds them, folded into one octave.
+     * @param[in] a  MIDI
+     * @param[in] b  MIDI
+     * @return cents, 0 .. 600
+     */
+    double centsApart( int a, int b ) const;
+    /**
+     * @brief Whether two notes rub as the tuning sounds them: a semitone, a major seventh or a tritone apart, in cents
+     *        of their frequencies (frequencyOf), in any octave.
+     * @param[in] a  MIDI
+     * @param[in] b  MIDI
+     * @return true when they rub
+     */
+    bool rubs( int a, int b ) const;
 
     bool                                     m_audit = false;      ///< auditConductor() runs: the card is not there
     std::function<void( const AuditNote & )> m_auditSink;          ///< where the audit's notes go
     double                                   m_auditTime = 0.0;    ///< the audit's clock, s
-    int m_auditFigure = -1;   ///< the figure whose note begins now, -1 none (the audit's lines, the panel's ticker)
-    int m_auditStep = -1;     ///< which of its notes
     double m_paramDt = 0.0;   ///< the audit's time between two readings of the parameters, s; 0 outside the audit
     /** @brief How far the modulators and a glide advance per readParams(): a GPU block, or the audit's. @return s */
     double paramStep() const { return m_paramDt > 0.0 ? m_paramDt : m_cfg.m_gpuBlock / m_cfg.m_sampleRate; }
@@ -1218,196 +1171,6 @@ private:
     int              m_userLandSeen = 0;       ///< the version on the GPU
     float            m_landRms = 1.0f;         ///< its RMS, for the level of voices that read it
     bool             m_stepWas = false;        ///< the Step switch's last value (it fires on the rising edge)
-    /**
-     * @name Figures (11.11.2026)
-     * What a conductor that exchanges one voice every half minute leaves out: something that happens. After Eno's
-     * Music for Airports -- a few short motifs, each on a loop of its own length, the lengths in no simple ratio, so
-     * that every figure is known again when it comes round and the constellation of them never repeats. A figure is
-     * one to six notes drawn to the conductor's chord as it stands: it begins and ends on a chord tone, moves by
-     * step oftener than by leap, and takes no note a semitone, a tritone or a major seventh from a chord tone. When
-     * the harmony has moved under it, a note that no longer fits goes to its nearest neighbour that does, and stays
-     * there; and now and then (Figure Change) a note is drawn anew when the figure has come round. The notes are
-     * voices like the others, with an envelope of their own (Figure Attack and Release), a narrower cloud and a
-     * rounder spectrum (Figure Pure) and their own place (Figure Depth): a clear line in front of the chord. No
-     * figure note begins on a pitch a figure still sounds -- held, or let go less than half its release before
-     * (20.11.2026): it is composed elsewhere where the round itself would do it, and moved at play time to the
-     * nearest free note that fits the chord, or left out, where another figure would. They never take a sounding
-     * voice (a note that finds none free or fading is left out), and their dice are their own, so the conductor
-     * plays the same piece with them or without.
-     * @{ */
-    static constexpr int FigureSource = 5;   ///< a voice's source for a figure's note (shown as the conductor's)
-    static constexpr int MaxFigures = 4;     ///< figures at most
-    static constexpr int FigureNotes = 6;    ///< notes a figure has at most
-    static constexpr int FigureAvoid = FigureNotes + 2;   ///< pitches a figure's note may be told to avoid
-    /** @brief One figure: its notes, where in its loop each begins (in paces), and where the loop stands. */
-    struct Figure
-    {
-        int                            m_count = 0;     ///< its notes; 0: not composed yet
-        int                            m_most = 0;      ///< the Notes knob it was composed for
-        int                            m_centre = 60;   ///< the centre it was composed round, MIDI
-        std::array<int, FigureNotes>   m_note{};        ///< their pitches, MIDI
-        std::array<float, FigureNotes> m_vel{};         ///< their strengths, 0 .. 1
-        std::array<float, FigureNotes> m_at{};          ///< where each begins, in paces from the loop's start
-        double                         m_clock = 0.0;   ///< where the loop stands, s
-        double                         m_wait = 0.0;    ///< s before the figure first enters
-        int                            m_next = 0;      ///< the note of this round that comes next
-        double                         m_lastHz = -1.0; ///< the pitch this round sounded last, Hz; -1 none yet
-    };
-    /** @brief A figure's note that sounds: let go when its time is over. */
-    struct FigureHeld
-    {
-        int   m_note = -1;     ///< MIDI, -1 free
-        float m_left = 0.0f;   ///< s until it is let go
-        float m_hold = 0.0f;   ///< s it is held for in all (figureHold)
-    };
-    /** @brief A figure's note let go (20.11.2026): its pitch is still heard until half its release has passed. */
-    struct FigureGone
-    {
-        int   m_note = -1;     ///< MIDI, -1 none
-        float m_left = 0.0f;   ///< s until it has fallen 22 dB (half the Figure Release it was let go with)
-    };
-    std::array<Figure, MaxFigures> m_figs;            ///< the figures
-    std::array<FigureHeld, 12>     m_figHeld;         ///< their notes sounding
-    std::array<FigureGone, 16>     m_figGone;         ///< their notes ringing out (figureSounds())
-    int                            m_figActive = 0;   ///< how many play (0: none composed)
-    float m_figMatch = 1.0f;   ///< the chord's voices' envelopes together (their power's root), followed over seconds
-    Rng   m_figRng;            ///< their dice (their own stream)
-    std::atomic<int>                 m_figPlayed{ 0 };   ///< notes they have played since prepare (figureNotes())
-    std::array<std::atomic<int>, 16> m_figLog;           ///< the last of them, a ring (figureNote())
-    std::atomic<int> m_figClash{ 0 };   ///< of them, the ones that rubbed against a conductor's note (figureClashes())
-    std::atomic<int> m_figRepeat{ 0 };  ///< of them, the ones that struck the pitch before them again (figureRepeats())
-    std::atomic<int> m_figMoved{ 0 };   ///< notes moved off a pitch a figure still sounded (figureMoved())
-    std::atomic<int> m_figLeft{ 0 };    ///< notes left out because nothing near was free (figureMoved())
-    /**
-     * @brief Whether a figure sounds a pitch: a figure note held, or let go less than half its release before (it is 22
-     *        dB down then), within 25 cents as the tuning plays them now.
-     * @param[in] note  MIDI
-     * @return true when the pitch still sounds
-     */
-    bool figureSounds( int note ) const;
-    /**
-     * @brief Lets a figure's held note go and keeps its pitch as ringing (m_figGone) for half the Figure Release.
-     * @param[in,out] h  the held note; free afterwards
-     */
-    void letFigureGo( FigureHeld &h );
-    /**
-     * @brief The notes both conductors sound now: the first's, then the second's that are not among them (when it plays).
-     * @param[out] notes  receives them, MIDI; room for ClusterBrain::Slots
-     * @return how many
-     */
-    int conductorsSounding( int *notes ) const;
-    /**
-     * @brief How far apart two notes are as the tuning sounds them, folded into one octave.
-     * @param[in] a  MIDI
-     * @param[in] b  MIDI
-     * @return cents, 0 .. 600
-     */
-    double centsApart( int a, int b ) const;
-    /**
-     * @brief Whether two notes rub as the tuning sounds them: a semitone, a major seventh or a tritone apart, in cents
-     *        of their frequencies (frequencyOf), in any octave.
-     * @param[in] a  MIDI
-     * @param[in] b  MIDI
-     * @return true when they rub
-     */
-    bool rubs( int a, int b ) const;
-    /**
-     * @brief The figures' block: lets go what has sounded, composes what is new, plays what is due.
-     * @param[in] dt  the block's length, s
-     */
-    void stepFigures( double dt );
-    /**
-     * @brief A figure's centre as the knobs stand: the first in the upper half of the conductor's register, the others
-     *        a fifth above it, a fourth below and an octave above -- none over G5 by itself (a conductor that reaches
-     *        high would put the lines into the presence band); Figure Register moves them from there.
-     * @param[in] i  which figure
-     * @return MIDI
-     */
-    int figureCentre( int i ) const;
-    /**
-     * @brief Composes a figure to the chord.
-     * @param[in] i      which figure
-     * @param[in] chord  the conductor's notes as they sound
-     * @param[in] n      how many
-     */
-    void composeFigure( int i, const int *chord, int n );
-    /**
-     * @brief How well a note fits a chord, in cents of what the tuning plays (frequencyOf), not in keys.
-     * @param[in] note   MIDI
-     * @param[in] chord  the chord's notes
-     * @param[in] n      how many
-     * @return 3 a chord tone (in any octave, within 25 cents); 1 a third, a fourth, a fifth or a sixth to every chord
-     *         tone; 0.5 with a whole tone or a minor seventh among them; 0 a semitone, a tritone or a major seventh
-     *         from one
-     */
-    float figureFit( int note, const int *chord, int n ) const;
-    /**
-     * @brief Draws a figure's note: within a fifth of the one before and a sixth of the figure's centre, by what
-     *        fits the chord, a step likelier than a leap.
-     * @param[in] around     the note before it (the centre for the first)
-     * @param[in] avoid      notes whose pitch it must not sound, as the tuning plays them (the one before, a changed
-     *                       note's neighbours, the round's notes that would still ring; -1 none)
-     * @param[in] chordTone  only a chord tone will do (a figure's first and last)
-     * @param[in] centre     the figure's centre, MIDI
-     * @param[in] chord      the chord's notes
-     * @param[in] n          how many
-     * @return MIDI; -1 when nothing but such a pitch is left
-     */
-    int drawFigureNote( int around, const int ( &avoid )[FigureAvoid], bool chordTone, int centre, const int *chord,
-                        int n );
-    /**
-     * @brief The figures' pace as they play it: Figure Pace, twice the Figure Attack at the least (20.11.2026) -- a
-     *        note arrives before the next begins.
-     * @return s from note to note
-     */
-    double figurePace() const;
-    /**
-     * @brief How long a figure's note is held before it is let go: most of a pace and its attack, twice its attack at
-     *        the least (it is let go only once it has arrived).
-     * @param[in] pace  the pace (figurePace)
-     * @return s
-     */
-    float figureHold( double pace ) const;
-    /**
-     * @brief How long a figure's note is heard after it begins: held (figureHold), then half its release (22 dB down;
-     *        figureSounds) -- a pitch of the round that would still ring when another note of the round begins is
-     *        not composed there.
-     * @param[in] pace  the pace (figurePace)
-     * @return s
-     */
-    double figureRing( double pace ) const;
-    /** @} */
-    /**
-     * @name The near events (27.11.2026)
-     * Noctuary's Near.h -- a Phrase (one note that slides and bends, arriving from the horizon and going back into it)
-     * or a Sequence (a ring of steps that mutates, with ghosts between them) -- as voices of their own (NearSource)
-     * with the figures' envelope and sound knobs (Figure Attack, Release, Depth, Pure, Level). While a Phrase speaks
-     * the conductors begin nothing; under a Sequence the root holds (as in Noctuary). Their dice are their own: with
-     * Near off the instrument plays as before.
-     * @{ */
-    static constexpr int NearSource = 6;   ///< a voice's source for a near event's note
-    NearEvents       m_nearEv;              ///< the scheduler
-    NearParams       m_np;                  ///< its settings this block
-    Rng              m_nearRng;             ///< the near voices' dice
-    bool             m_nearHolds = false;   ///< it holds the conductors' onsets or their root
-    float            m_nearRelNow = 1.0f;     ///< a near note's release factor, from nearEmit() to beginOn()
-    float            m_nearBloomNow = 1.0f;   ///< and its bloom
-    std::atomic<int> m_nearNotes{ 0 };        ///< nearNotes()
-    std::atomic<int> m_nearEventsView{ 0 };   ///< nearEvents()
-    /** @brief The near events' settings from the knobs (readBrainParams' end). */
-    void readNearParams();
-    /**
-     * @brief Steps the near events with what they need of the piece and passes on what they ask of the conductors.
-     * @param[in] dt  seconds
-     */
-    void stepNear( double dt );
-    /**
-     * @brief Carries out a near event: a note begun, let go, slid (a Phrase's glide, its meri), or moved between
-     *        the planes.
-     * @param[in] e  the event
-     */
-    void nearEmit( const NearNote &e );
-    /** @} */
 
     // The foundation (Foundation): one voice on the conductor's root in the octave from C2 up (from
     // Lowest when the register begins lower), held while the root stands; the chord is drawn from a
@@ -2229,17 +1992,6 @@ private:
         bool  m_brain2 = false;           ///< the second conductor plays
         int   m_brain2Interval = -12;     ///< semitones
         float m_brain2Depth = 0.9f;       ///< its plane
-        int   m_figures = 0;              ///< the figures: how many
-        float m_figEvery = 22.0f;         ///< the first's loop, s
-        int   m_figNotes = 3;             ///< the first's notes
-        float m_figPace = 1.2f;           ///< s from note to note
-        float m_figChange = 0.25f;        ///< how often a note is renewed, 0 .. 1
-        int   m_figRegister = 0;          ///< semitones against the conductor's register
-        float m_figLevel = 0.7f;          ///< 0 .. 1
-        float m_figAttack = 0.08f;        ///< s
-        float m_figRelease = 5.0f;        ///< s
-        float m_figDepth = 0.2f;          ///< 0 at the ear .. 1 far
-        float m_figPure = 0.7f;           ///< 0 .. 1
         float m_overblow = 0.0f;          ///< Overblow, 0 .. 1
         float m_overblowTime = 0.6f;      ///< s
         float m_seasons = 0.0f;           ///< Seasons, 0 .. 1
@@ -2348,12 +2100,12 @@ private:
     /** @brief What a panic empties, between two blocks (the renderer's thread). */
     void purge();
     std::atomic<int>   m_sounding{ 0 };            ///< voices sounding, for status
-    std::atomic<int>   m_soundingBy[4] = {};       ///< voices sounding: played, conductor, Brain 2, figures
+    std::atomic<int>   m_soundingBy[3] = {};       ///< voices sounding: played, conductor, Brain 2
     std::array<std::atomic<std::uint64_t>, TickerSize> m_tick{};   ///< the ticker's ring, packed (tickNote)
     std::atomic<int>                                   m_tickCount{ 0 };   ///< notes written into it since prepare
     /**
      * @brief Writes a note into the ticker's ring (render thread; two atomic stores).
-     * @param[in] source  1, 2 or FigureSource
+     * @param[in] source  1 or 2
      * @param[in] on      it begins
      * @param[in] note    MIDI
      * @param[in] onset   its sample in the block

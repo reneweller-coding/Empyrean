@@ -3237,7 +3237,7 @@ int main( int argc, char **argv )
     // 66. Search by example: a preset measured as the bank was measured is found, nearest first.
     if ( wanted( 66, "Search by example" ) )
     {
-        // 101, not 100 (25.11.2026): Pale Choir lost its figures with the bank's, and Find.inc still describes them;
+        // 101, not 100 (25.11.2026): Pale Choir lost its figures (now gone altogether) and Find.inc still describes them;
         // the frame, Tame and Key Dark out likewise, until the bank is described again with them.
         const int   index = 101;
         float       values[NumParams];
@@ -5443,88 +5443,6 @@ int main( int argc, char **argv )
                     heldAgain ? 1 : 0, byNote ? 1 : 0, open ? 1 : 0 ) );
     }
 
-    // 113. The figures (11.11.2026): none by default; with one figure of three notes on a loop of eight seconds and
-    //      no change, the same three notes come round again and again, each fitting the chord (no semitone, tritone
-    //      or major seventh to a chord tone at the time it was composed -- the chord stands still here); with three
-    //      figures there are more notes in the same time; and the notes are heard: the first seconds of a note are
-    //      louder with the figure than without, the conductor playing the same chord.
-    if ( wanted( 113, "The figures (11.11.2026)" ) )
-    {
-        auto play = [&]( int figures, std::vector<int> &notes, double &level, int &count )
-        {
-            auto    held = std::make_unique<Engine>();
-            Engine &e = *held;
-            e.setParam( ParamIdE::AUTO_MODE, 1.0f );
-            e.setParam( ParamIdE::BRAIN_RATE, 300.0f );   // the chord stands
-            e.setParam( ParamIdE::AUTO_RATE, 900.0f );
-            e.setParam( ParamIdE::FIGURES, static_cast<float>( figures ) );
-            e.setParam( ParamIdE::FIGURE_EVERY, 8.0f );
-            e.setParam( ParamIdE::FIGURE_NOTES, 3.0f );
-            e.setParam( ParamIdE::FIGURE_PACE, 0.8f );
-            e.setParam( ParamIdE::FIGURE_CHANGE, 0.0f );
-            e.setParam( ParamIdE::FIGURE_LEVEL, 1.0f );
-            if ( !openOffline( e, true, 113 ) ) return false;
-            e.requestFill();
-            // 48 s (40 until 20.11.2026): the chord's last note arrives at 21 s, and a figure follows the harmony --
-            // three rounds of eight seconds lie after it. (At 40 s the test passed only while that last exchange put a
-            // key of the same pitch in the place of the one it took out, which was the fault of selftest 118.)
-            const std::vector<float> lr = render( e, 48.0 );
-            count = e.figureNotes();
-            notes.clear();
-            for ( int k = std::min( count, 16 ) - 1; k >= 0; --k ) notes.push_back( e.figureNote( k ) );
-            level = rmsDb( lr, lr.size() / 4, lr.size() / 2 );
-            return true;
-        };
-        std::vector<int> none, one, three;
-        double           l0 = 0.0, l1 = 0.0, l3 = 0.0;
-        int              c0 = 0, c1 = 0, c3 = 0;
-        if ( !play( 0, none, l0, c0 ) || !play( 1, one, l1, c1 ) || !play( 3, three, l3, c3 ) ) return 1;
-        // the one figure: its last nine notes are three rounds of the same three
-        bool round = one.size() >= 9;
-        for ( size_t k = 3; round && k < 9; ++k ) round = one[one.size() - 1 - k] == one[one.size() - 1 - ( k % 3 )];
-        const bool distinct = one.size() >= 3 && one[one.size() - 1] != one[one.size() - 2];
-        check( c0 == 0 && c1 >= 9 && round && distinct && c3 > c1 + 3 && l1 > l0 + 0.2,
-               "figures: none by default, a figure comes round as it was, three play more, and they are heard",
-               fmt( "%d notes without, %d with one figure (the last three %d %d %d), %d with three; %.1f dBFS "
-                    "without, %.1f with one, %.1f with three",
-                    c0, c1, one.size() >= 3 ? one[one.size() - 3] : -1, one.size() >= 2 ? one[one.size() - 2] : -1,
-                    one.empty() ? -1 : one.back(), c3, l0, l1, l3 ) );
-    }
-
-    // 114. The figures against both conductors, in a tuning whose keys snap (19.11.2026): JI 7-limit on D, the second
-    //      conductor on the fifth with chords of its own, four figures that change, chords that move. No figure note
-    //      begins a semitone, a major seventh or a tritone from a note either conductor sounds, unless it is one of
-    //      their notes itself (a cluster holds seconds of its own) -- measured in cents of what the tuning plays, not
-    //      in keys (in 7-limit on D a G is played as an F#). Before, the figures heard the first conductor only and
-    //      judged keys: 33 of 302.
-    if ( wanted( 114, "The figures against both conductors, in a tuning whose keys snap (19.11.2026)" ) )
-    {
-        auto    held = std::make_unique<Engine>();
-        Engine &e = *held;
-        e.setParam( ParamIdE::SCALE, 3.0f );   // JI 7-limit
-        e.setParam( ParamIdE::ROOT_NOTE, 2.0f );
-        e.setParam( ParamIdE::PURITY, 1.0f );
-        e.setParam( ParamIdE::AUTO_MODE, 1.0f );
-        e.setParam( ParamIdE::AUTO_RATE, 15.0f );   // the chord moves
-        e.setParam( ParamIdE::BRAIN2_ON, 1.0f );
-        e.setParam( ParamIdE::BRAIN2_INTERVAL, 7.0f );
-        e.setParam( ParamIdE::BRAIN2_DENSITY, 3.0f );
-        e.setParam( ParamIdE::BRAIN2_RATE, 12.0f );
-        e.setParam( ParamIdE::FIGURES, 4.0f );
-        e.setParam( ParamIdE::FIGURE_EVERY, 6.0f );
-        e.setParam( ParamIdE::FIGURE_NOTES, 5.0f );
-        e.setParam( ParamIdE::FIGURE_PACE, 0.6f );
-        e.setParam( ParamIdE::FIGURE_CHANGE, 0.5f );
-        if ( !openOffline( e, true, 114 ) ) return 1;
-        e.requestFill();
-        (void)render( e, 150.0 );
-        const int notes = e.figureNotes(), clashes = e.figureClashes();
-        check( notes > 60 && clashes == 0,
-               "figures: no note rubs against either conductor, in a tuning whose keys snap",
-               fmt( "%d figure notes, %d of them a semitone, a major seventh or a tritone from a conductor's note",
-                    notes, clashes ) );
-    }
-
     // 115. The two conductors hear each other (19.11.2026): the second on the fifth, both in Free mode with chords
     //      of their own, three seeds of ten minutes. The share of the time a note of one stands a semitone, a major
     //      seventh or a tritone from a note of the other (within two octaves) is small. Before, they shared the root
@@ -5588,37 +5506,6 @@ int main( int argc, char **argv )
                fmt( "%.1f %% of %d seconds with a minor second or ninth among the conductor's notes", share, chords ) );
     }
 
-    // 117. A figure never strikes the same pitch twice in a row (19.11.2026). In a tuning whose keys snap -- Harmonic
-    //      8-16 plays A#4 and B4 as one pitch -- a figure's two notes could be one note struck again and again, and with
-    //      the attack of a pad that is no line at all: Velvet Dreaming played 466 Hz twice every loop. Two figures of
-    //      two notes and two of five, chords that move, figures that change: no note of a round sounds the pitch of
-    //      the note before it.
-    if ( wanted( 117, "A figure never strikes the same pitch twice in a row (19.11.2026)" ) )
-    {
-        int notes = 0, repeats = 0;
-        for ( int most : { 2, 5 } )
-        {
-            auto    held = std::make_unique<Engine>();
-            Engine &e = *held;
-            e.setParam( ParamIdE::SCALE, 6.0f );   // Harmonic 8-16
-            e.setParam( ParamIdE::ROOT_NOTE, 10.0f );
-            e.setParam( ParamIdE::AUTO_MODE, 1.0f );
-            e.setParam( ParamIdE::AUTO_RATE, 15.0f );   // the chord moves
-            e.setParam( ParamIdE::FIGURES, 2.0f );
-            e.setParam( ParamIdE::FIGURE_EVERY, 6.0f );
-            e.setParam( ParamIdE::FIGURE_NOTES, static_cast<float>( most ) );
-            e.setParam( ParamIdE::FIGURE_PACE, 0.6f );
-            e.setParam( ParamIdE::FIGURE_CHANGE, 0.5f );
-            if ( !openOffline( e, true, static_cast<std::uint64_t>( 1170 + most ) ) ) return 1;
-            e.requestFill();
-            (void)render( e, 150.0 );
-            notes += e.figureNotes();
-            repeats += e.figureRepeats();
-        }
-        check( notes > 60 && repeats == 0, "figures: no note strikes the pitch of the note before it again",
-               fmt( "%d figure notes, %d of them the pitch of the one before", notes, repeats ) );
-    }
-
     // 118. An exchange is a move (20.11.2026). Chords mode replaces one voice by the note that sits best within Voice
     //      Lead of it, and the note being replaced was barred by its key alone. In a just scale whose keys snap the
     //      neighbouring key can play the same pitch -- in JI 7-limit on C# key 50 is 138.75 Hz beside 49's 138.59,
@@ -5667,8 +5554,8 @@ int main( int argc, char **argv )
     }
 
     // 119. The audit (20.11.2026): Engine::auditConductor plays, without the card, the notes a render plays -- both
-    //      conductors, the foundation and the figures, note for note and sample for sample. A preset with the second
-    //      conductor and figures, two minutes; what the render logs after the audit's end is left out.
+    //      conductors and the foundation, note for note and sample for sample. A preset with the second conductor,
+    //      two minutes; what the render logs after the audit's end is left out.
     if ( wanted( 119, "The audit plays what the render plays (20.11.2026)" ) )
     {
         using Note = std::array<long long, 4>;   // the sample, the source, on, the note
@@ -5682,7 +5569,14 @@ int main( int argc, char **argv )
         {
             auto e = std::make_unique<Engine>();
             e->loadPreset( index );
-            e->setParam( ParamIdE::FIGURES, 2.0f );   // the bank has none since 25.11.2026; the audit plays them too
+            // dense on their own (29.11.2026: the figures, which had filled the minute, are gone): short attacks, so
+            // the holds (at least the attack and 4 s) are short, and a decision every two seconds
+            e->setParam( ParamIdE::ATTACK, 0.3f );
+            e->setParam( ParamIdE::BRAIN_HOLD_MIN, 5.0f );
+            e->setParam( ParamIdE::BRAIN_HOLD_MAX, 6.0f );
+            e->setParam( ParamIdE::BRAIN_RATE, 2.0f );
+            e->setParam( ParamIdE::AUTO_RATE, 2.0f );
+            e->setParam( ParamIdE::AUTO_MODE, 0.0f );   // Free: a note at every decision
             opened = openOffline( *e, true );
             if ( opened ) (void)render( *e, 120.0 );
         }
@@ -5692,7 +5586,14 @@ int main( int argc, char **argv )
         {
             auto e = std::make_unique<Engine>();
             e->loadPreset( index );
-            e->setParam( ParamIdE::FIGURES, 2.0f );
+            // dense on their own (29.11.2026: the figures, which had filled the minute, are gone): short attacks, so
+            // the holds (at least the attack and 4 s) are short, and a decision every two seconds
+            e->setParam( ParamIdE::ATTACK, 0.3f );
+            e->setParam( ParamIdE::BRAIN_HOLD_MIN, 5.0f );
+            e->setParam( ParamIdE::BRAIN_HOLD_MAX, 6.0f );
+            e->setParam( ParamIdE::BRAIN_RATE, 2.0f );
+            e->setParam( ParamIdE::AUTO_RATE, 2.0f );
+            e->setParam( ParamIdE::AUTO_MODE, 0.0f );   // Free: a note at every decision
             e->setParam( ParamIdE::BRAIN_ON, 1.0f );
             EngineConfig c;
             c.m_maxHostBlock = 256;
@@ -5709,10 +5610,10 @@ int main( int argc, char **argv )
         std::erase_if( audited, [end]( const Note &n ) { return n[0] >= end; } );
         int sources[6] = {};
         for ( const Note &n : heard ) ++sources[std::clamp<long long>( n[1], 0, 5 )];
-        check( heard.size() > 40 && heard == audited && sources[2] > 0 && sources[5] > 0,
-               "audit: the conductors and the figures without the card, note for note",
-               fmt( "render %zu notes (conductor %d, brain 2 %d, foundation %d, figures %d), audit %zu", heard.size(),
-                    sources[1], sources[2], sources[4], sources[5], audited.size() ) );
+        check( heard.size() > 15 && heard == audited && sources[2] > 0,
+               "audit: the conductors without the card, note for note",
+               fmt( "render %zu notes (conductor %d, brain 2 %d, foundation %d), audit %zu", heard.size(), sources[1],
+                    sources[2], sources[4], audited.size() ) );
     }
 
     // 120. A pitch is one voice (20.11.2026, plan A4, as Noctuary 5eca327 and 444c05d): in a scale whose keys snap,
@@ -5790,9 +5691,8 @@ int main( int argc, char **argv )
 
     // 121. The ticker tells what was played (20.11.2026, the open point of E1): the panel's list of the last notes
     //      (Engine::recentNotes, a ring of atomics the render thread fills) against what Engine::M_NoteTrace saw in the
-    //      same render -- a preset with both conductors and figures, read after 15 s and after a minute. The newest
-    //      TickerSize notes of the conductors and the figures, newest first: the same source, key, onset or release,
-    //      and time to the millisecond; a figure's onset names a figure, nothing else does.
+    //      same render -- a preset with both conductors, read after 15 s and after a minute. The newest TickerSize
+    //      notes of the conductors, newest first: the same source, key, onset or release, and time to the millisecond.
     if ( wanted( 121, "The ticker tells what was played (20.11.2026)" ) )
     {
         using Note = std::array<long long, 4>;   // milliseconds, the source, on, the note
@@ -5800,7 +5700,7 @@ int main( int argc, char **argv )
         traced.clear();
         Engine::M_NoteTrace = []( double t, int note, int source, bool on, double )
         {
-            if ( source == 1 || source == 2 || source == 5 )
+            if ( source == 1 || source == 2 )
                 traced.push_back( { std::llround( t * 1000.0 ), source, on ? 1 : 0, note } );
         };
         const int index = findPreset( "Crimson Giant" );
@@ -5809,11 +5709,14 @@ int main( int argc, char **argv )
         if ( opened )
         {
             e->loadPreset( index );
-            // the figures Crimson Giant had until 25.11.2026, when the bank lost them: enough notes for the ring
-            e->setParam( ParamIdE::FIGURES, 3.0f );
-            e->setParam( ParamIdE::FIGURE_NOTES, 4.0f );
-            e->setParam( ParamIdE::FIGURE_EVERY, 28.8f );
-            e->setParam( ParamIdE::FIGURE_PACE, 1.71f );
+            // dense on their own (29.11.2026: the figures, which had filled the minute, are gone): short attacks, so
+            // the holds (at least the attack and 4 s) are short, and a decision every two seconds
+            e->setParam( ParamIdE::ATTACK, 0.3f );
+            e->setParam( ParamIdE::BRAIN_HOLD_MIN, 5.0f );
+            e->setParam( ParamIdE::BRAIN_HOLD_MAX, 6.0f );
+            e->setParam( ParamIdE::BRAIN_RATE, 2.0f );
+            e->setParam( ParamIdE::AUTO_RATE, 2.0f );
+            e->setParam( ParamIdE::AUTO_MODE, 0.0f );   // Free: a note at every decision
             // the conductors as dense as before Form and Answer (27.11.2026): the ring fills within the first minute
             e->setParam( ParamIdE::PIECE_FORM, 0.0f );
             e->setParam( ParamIdE::BRAIN2_ANSWER, 0.0f );
@@ -5821,9 +5724,8 @@ int main( int argc, char **argv )
         }
         if ( !opened ) Engine::M_NoteTrace = nullptr;
         if ( !opened ) return 1;
-        // Read twice: after 15 s (the conductors' chord among the last notes) and after a minute (the figures').
-        int  shown = 0, same = 0, compared = 0, expected = 0, figures = 0, sources[6] = {};
-        bool named = true;
+        // Read twice: after 15 s (the conductors' chord among the last notes) and after a minute.
+        int shown = 0, same = 0, compared = 0, expected = 0, sources[6] = {};
         for ( double seconds : { 15.0, 45.0 } )
         {
             (void)render( *e, seconds );
@@ -5837,20 +5739,15 @@ int main( int argc, char **argv )
                 if ( std::llabs( std::llround( got.m_seconds * 1000.0 ) - want[0] ) <= 1 && got.m_source == want[1] &&
                      ( got.m_on ? 1 : 0 ) == want[2] && got.m_note == want[3] )
                     ++same;
-                const bool onset = got.m_source == 5 && got.m_on;
-                named = named && ( onset ? got.m_figure >= 0 && got.m_figure < 4 : got.m_figure == -1 );
-                figures += onset ? 1 : 0;
                 ++sources[std::clamp( got.m_source, 0, 5 )];
             }
         }
         Engine::M_NoteTrace = nullptr;
-        check( shown == Engine::TickerSize && compared == expected && same == compared && named &&
-                   figures > 0 && sources[1] > 0,
+        check( shown == Engine::TickerSize && compared == expected && same == compared && sources[1] > 0,
                "ticker: the last notes as the trace saw them, newest first",
                fmt( "%d traced; the ticker read at 15 s and at 60 s (%d then): %d of %d the same (conductor %d, "
-                    "brain 2 %d, figures %d, %d figure onsets named)",
-                    static_cast<int>( traced.size() ), shown, same, compared, sources[1], sources[2], sources[5],
-                    figures ) );
+                    "brain 2 %d)",
+                    static_cast<int>( traced.size() ), shown, same, compared, sources[1], sources[2] ) );
     }
 
     // 122. The night director (20.11.2026, plan D3): a night of 3, 8 and 10 hours, three seeds each, from the groups
@@ -6022,145 +5919,6 @@ int main( int argc, char **argv )
                fmt( "mean step %.2f at the most (Whole Nights %.2f); a seed repeats %s, another differs %s; favourites "
                     "%d with the bonus, %d without; %d excluded played",
                     worstStep, whole, same ? "yes" : "NO", differ ? "yes" : "NO", withBonus, without, banned ) );
-    }
-
-    // 123. A figure never strikes a pitch still sounding (20.11.2026, plan B3). Rene: "Beim Dirigenten kommt es oftmals
-    //      vor, dass dieselbe Note mehrfach (oft kurz) angeschlagen wird." What was left of it were the figures: 6.4 %
-    //      of their notes in the bank had the pitch of the figure note before them -- of another figure, or the same
-    //      one's next round. A figure note sounds while it is held and rings out over its Figure Release (five time
-    //      constants); half the release has it 22 dB down, a tenth of its amplitude, and until then the same pitch
-    //      again is the same note struck again. Four figures on short loops in two tunings whose keys snap, and the
-    //      five presets of the music audit's sample that struck most onto a pitch another figure held, on the audit's
-    //      clock (no card): no figure note begins within 25 cents of a figure note held, or let go less than half its
-    //      release before. Before: 6057 of 17848.
-    if ( wanted( 123, "A figure never strikes a pitch still sounding (20.11.2026)" ) )
-    {
-        static const char *const Worst[] = { "Velvet-Hung Boudoir", "Spectral Bell", "Thin Spire", "Periodic Tide",
-                                             "Outbound Horizon Light" };
-        int                      ons = 0, again = 0;
-        for ( int setup = 0; setup < 9; ++setup )
-        {
-            auto         e = std::make_unique<Engine>();
-            EngineConfig c;
-            double       seconds = 900.0;
-            if ( setup < 4 )
-            {
-                e->setParam( ParamIdE::SCALE, setup < 2 ? 6.0f : 3.0f );   // Harmonic 8-16, JI 7-limit
-                e->setParam( ParamIdE::ROOT_NOTE, setup % 2 ? 10.0f : 2.0f );
-                e->setParam( ParamIdE::AUTO_MODE, 1.0f );
-                e->setParam( ParamIdE::AUTO_RATE, 15.0f );   // the chord moves
-                e->setParam( ParamIdE::FIGURES, 4.0f );
-                e->setParam( ParamIdE::FIGURE_EVERY, 5.0f );   // short rounds: a loop's notes still ring when it comes
-                e->setParam( ParamIdE::FIGURE_NOTES, 5.0f );   // round again
-                e->setParam( ParamIdE::FIGURE_PACE, 0.7f );
-                e->setParam( ParamIdE::FIGURE_ATTACK, 0.2f );
-                e->setParam( ParamIdE::FIGURE_RELEASE, 6.0f );
-                e->setParam( ParamIdE::FIGURE_CHANGE, 0.4f );
-                c.m_seed = static_cast<std::uint64_t>( 1230 + setup );
-            }
-            else
-            {
-                const int index = findPreset( Worst[setup - 4] );
-                if ( index < 0 ) continue;
-                e->loadPreset( index );
-                seconds = 3600.0;
-            }
-            const double ring = 0.5 * static_cast<double>( e->param( ParamIdE::FIGURE_RELEASE ) ),
-                         block = c.m_gpuBlock / c.m_sampleRate;
-            std::vector<std::pair<int, double>>    held;   // (key, Hz) of the figure notes held
-            std::vector<std::pair<double, double>> gone;   // (when it is 22 dB down, Hz) of those let go
-            e->auditConductor( seconds, c, c.m_gpuBlock / c.m_sampleRate, 1,
-                               [&]( const Engine::AuditNote &n )
-                               {
-                                   if ( n.m_source != 5 ) return;
-                                   if ( !n.m_on )
-                                   {
-                                       for ( size_t i = 0; i < held.size(); ++i )
-                                           if ( held[i].first == n.m_note )
-                                           {
-                                               gone.emplace_back( n.m_seconds + ring, held[i].second );
-                                               held.erase( held.begin() + static_cast<std::ptrdiff_t>( i ) );
-                                               break;
-                                           }
-                                       return;
-                                   }
-                                   ++ons;
-                                   std::erase_if( gone, [&]( const std::pair<double, double> &g )
-                                                  { return g.first <= n.m_seconds + block; } );   // (to the block)
-                                   bool same = false;
-                                   for ( const auto &h : held )
-                                       same = same || std::fabs( 1200.0 * std::log2( n.m_hz / h.second ) ) < 25.0;
-                                   for ( const auto &g : gone )
-                                       same = same || std::fabs( 1200.0 * std::log2( n.m_hz / g.second ) ) < 25.0;
-                                   again += same ? 1 : 0;
-                                   held.emplace_back( n.m_note, n.m_hz );
-                               },
-                               {} );
-        }
-        check( ons > 5000 && again == 0, "figures: no note strikes a pitch a figure still sounds",
-               fmt( "%d figure notes; %d within 25 cents of a figure note held or let go less than half its release "
-                    "before",
-                    ons, again ) );
-    }
-
-    // 124. A figure's note arrives (20.11.2026, plan B3): a figure note was held for 0.8 Figure Pace plus its Figure
-    //      Attack, so where the pace was shorter than 1.25 times the attack it was let go before it had swelled in --
-    //      2.1 % of the figure notes of the bank (a sung line of a 2.6 s pace under a 2.56 s attack; a struck one of
-    //      0.5 s under 0.47). Two lines set so, and the six presets of the music audit's sample with the most of them,
-    //      on the audit's clock: no figure note is let go sooner than twice its attack after it began. Before:
-    //      3087 of 3087.
-    if ( wanted( 124, "A figure's note arrives (20.11.2026)" ) )
-    {
-        static const char *const Worst[] = { "Waxing Tide",   "Folding Cascade",
-                                             "Owlish Marsh",  "Steadfast Contra Bourdon",
-                                             "Benthic Abyss", "Low-Voiced Puja" };
-        int                      notes = 0, early = 0;
-        for ( int setup = 0; setup < 8; ++setup )
-        {
-            auto         e = std::make_unique<Engine>();
-            EngineConfig c;
-            if ( setup < 2 )
-            {
-                e->setParam( ParamIdE::AUTO_MODE, 1.0f );
-                e->setParam( ParamIdE::AUTO_RATE, 30.0f );
-                e->setParam( ParamIdE::FIGURES, 3.0f );
-                e->setParam( ParamIdE::FIGURE_EVERY, setup == 0 ? 30.0f : 12.0f );
-                e->setParam( ParamIdE::FIGURE_NOTES, setup == 0 ? 2.0f : 5.0f );
-                e->setParam( ParamIdE::FIGURE_PACE, setup == 0 ? 2.5f : 0.5f );     // a sung line, a struck one,
-                e->setParam( ParamIdE::FIGURE_ATTACK, setup == 0 ? 3.5f : 0.6f );   // each under a longer attack
-                c.m_seed = static_cast<std::uint64_t>( 1240 + setup );
-            }
-            else
-            {
-                const int index = findPreset( Worst[setup - 2] );
-                if ( index < 0 ) continue;
-                e->loadPreset( index );
-            }
-            const double twice = 2.0 * static_cast<double>( e->param( ParamIdE::FIGURE_ATTACK ) );
-            std::vector<std::pair<int, double>> held;   // (key, when it began)
-            e->auditConductor( 1800.0, c, c.m_gpuBlock / c.m_sampleRate, 1,
-                               [&]( const Engine::AuditNote &n )
-                               {
-                                   if ( n.m_source != 5 ) return;
-                                   if ( n.m_on )
-                                   {
-                                       held.emplace_back( n.m_note, n.m_seconds );
-                                       return;
-                                   }
-                                   for ( size_t i = 0; i < held.size(); ++i )
-                                       if ( held[i].first == n.m_note )
-                                       {
-                                           ++notes;
-                                           early += n.m_seconds - held[i].second < twice - 1e-6 ? 1 : 0;
-                                           held.erase( held.begin() + static_cast<std::ptrdiff_t>( i ) );
-                                           break;
-                                       }
-                               },
-                               {} );
-        }
-        check(
-            notes > 800 && early == 0, "figures: every note is held for twice its attack at the least",
-            fmt( "%d figure notes let go; %d of them sooner than twice their attack after they began", notes, early ) );
     }
 
     // 125. Never again (20.11.2026, plan C2/D3): the player's list of presets never wanted again, a plain text file
@@ -6526,54 +6284,6 @@ int main( int argc, char **argv )
                     "waited %s, notes meanwhile home %s, seated %s (%.0f s after the conductor stopped)",
                     same ? "identical" : "DIFFERS", guestNotes, notesBefore, diff, under, waited ? "yes" : "NO",
                     homeMeanwhile ? "yes" : "NO", seated ? "yes" : "NO", seatedAfter ) );
-    }
-
-    // 129. The near events (27.11.2026, Noctuary's Near.h on voices of their own). With Near off nothing of them
-    //      sounds; a Phrase begins notes and slides them (the audit hears a slide as the next note); a Sequence runs
-    //      its steps, more notes than the Phrase. On the audit's clock (no card), a quarter of an hour each, and the
-    //      conductors' notes with Near off are those of an engine that never heard of them (their own dice).
-    if ( wanted( 129, "The near events (27.11.2026)" ) )
-    {
-        int counts[3] = {}, conductor[3] = {}, events[3] = {};
-        for ( int kind = 0; kind < 3; ++kind )
-        {
-            auto         e = std::make_unique<Engine>();
-            EngineConfig c;
-            c.m_seed = 4711;
-            e->setParam( ParamIdE::BRAIN_ON, 1.0f );
-            e->setParam( ParamIdE::NEAR_KIND, static_cast<float>( kind ) );
-            e->setParam( ParamIdE::NEAR_RATE, 30.0f );
-            e->setParam( ParamIdE::NEAR_LENGTH, 10.0f );
-            e->setParam( ParamIdE::NEAR_GLIDE, 1.0f );
-            e->auditConductor( 900.0, c, c.m_gpuBlock / c.m_sampleRate, 1,
-                               [&]( const Engine::AuditNote &n )
-                               {
-                                   if ( !n.m_on ) return;
-                                   if ( n.m_source == 6 )
-                                       ++counts[kind];
-                                   else if ( n.m_source == 1 || n.m_source == 2 )
-                                       ++conductor[kind];
-                               },
-                               {} );
-            events[kind] = e->nearEvents();
-        }
-        int plainConductor = 0;
-        {
-            auto         e = std::make_unique<Engine>();
-            EngineConfig c;
-            c.m_seed = 4711;
-            e->setParam( ParamIdE::BRAIN_ON, 1.0f );
-            e->auditConductor( 900.0, c, c.m_gpuBlock / c.m_sampleRate, 1,
-                               [&]( const Engine::AuditNote &n )
-                               { plainConductor += n.m_on && ( n.m_source == 1 || n.m_source == 2 ) ? 1 : 0; },
-                               {} );
-        }
-        check( counts[0] == 0 && events[0] == 0 && counts[1] > 0 && events[1] > 0 && counts[2] > counts[1] &&
-                   conductor[0] == plainConductor,
-               "near events: none with Near off; a Phrase and a Sequence play; the conductors untouched when off",
-               fmt( "near notes off / Phrase / Sequence: %d / %d / %d in %d / %d / %d events; conductors' onsets %d "
-                    "(%d without the knobs)",
-                    counts[0], counts[1], counts[2], events[0], events[1], events[2], conductor[0], plainConductor ) );
     }
 
     finishTest();

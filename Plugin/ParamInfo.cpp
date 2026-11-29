@@ -85,17 +85,6 @@ const Info InfoTable[] = {
     { "floor_sub", "A voice an octave under the foundation, its level against it." },
     { "floor_fifth", "A voice a fifth above the foundation; the chord then begins an octave above it." },
     { "floor_breath", "The sub octave and the fifth swell and ebb, each in its own time (26 and 42 s)." },
-    { "near_kind", "Near events (Noctuary's): a Phrase -- one note that slides and bends, arriving from the horizon "
-                   "and going back -- or a Sequence, a ring of steps that slowly mutates. With the figures' voice." },
-    { "near_rate", "The mean time from one near event's end to the next one's start." },
-    { "near_length", "How long a near event lasts; a Sequence's whole run." },
-    { "near_steps", "A Sequence's ring: how many steps before it comes round." },
-    { "near_step", "A Sequence's step, in seconds." },
-    { "near_approach", "The share of an event spent arriving from the horizon and leaving into it; negative: it begins "
-                       "near and leaves." },
-    { "near_glide", "A Phrase's slide from one note to the next, in seconds; 0: two fifths of a note." },
-    { "near_mutation", "A Sequence's chance per round that one of its steps changes." },
-    { "near_scatter", "A Sequence's ghost notes between the steps, and accents sent far." },
     { "floor_spread", "A floor of more than one tone: the foundation shares its power with its fifth and its octave "
                       "(95 to 215 Hz), trading slowly; the fifth only where chord and tuning have one. 0: one tone." },
     { "star", "A star's oscillations: hundreds of modes, each kept ringing by the convection's noise; their level." },

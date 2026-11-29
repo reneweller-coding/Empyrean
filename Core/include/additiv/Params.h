@@ -426,17 +426,6 @@ enum class ParamIdE : int
     LOOP_TO_FAR,     ///< 0 .. 1: of the loop's output (times Mix), what goes on into the far plane
     SCENE,           ///< SceneNames (Scene.h): the space set as a place, once when chosen
     BALANCE,         ///< 0 .. 1: the tonal balance in six bands toward Ultimae's and Robert Rich's masters (Balance.h)
-    FIGURES,        ///< 0 .. 4: the figures (11.11.2026, Engine.h) -- motifs that come round on loops of unequal length
-    FIGURE_EVERY,   ///< s: the first figure's loop; the others' are longer by irrational factors
-    FIGURE_NOTES,   ///< 1 .. 6: the notes of the first figure (the others draw up to as many)
-    FIGURE_PACE,    ///< s: from one note of a figure to the next
-    FIGURE_CHANGE,     ///< 0 .. 1: how often a figure renews one of its notes when it has come round
-    FIGURE_REGISTER,   ///< semitones: the figures' register against the conductor's
-    FIGURE_LEVEL,      ///< 0 .. 1: how loud their notes are
-    FIGURE_ATTACK,     ///< s: their notes' attack
-    FIGURE_RELEASE,    ///< s: and release
-    FIGURE_DEPTH,      ///< 0 .. 1: where they stand, 0 at the ear
-    FIGURE_PURE,       ///< 0 .. 1: how much narrower their clouds and rounder their spectra are than the chord's
     FAR_LOWCUT,        ///< Hz: under it the far plane stays out of the hall and is heard dry (11.11.2026); 20: off
     BRAIN_FRAME,       ///< 0 .. 1: the conductors' harmonic frame (25.11.2026, ClusterBrain::Frame); 0: as before
     TAME,              ///< 0 .. 1: the highs taken down where they stand over Robert Rich's calm recordings (Tame.h)
@@ -450,20 +439,9 @@ enum class ParamIdE : int
     BRAIN2_ANSWER,   ///< 0 .. 1: the second conductor answers the first (plan M7; its m_answer)
     BRAIN_PACE,      ///< 0.5 .. 4: how often anything begins, both conductors (their m_pace; 1 as before)
     FLOOR_SPREAD,    ///< 0 .. 1: the foundation shares its power with its fifth and its octave (plan M15)
-    NEAR_KIND,       ///< the near events (27.11.2026, Noctuary's Near.h): 0 off, 1 Phrase, 2 Sequence (NearKindNames)
-    NEAR_RATE,       ///< s: the mean gap from one event's end to the next one's start
-    NEAR_LENGTH,     ///< s: an event's length, a sequence's whole run
-    NEAR_STEPS,      ///< 3 .. 16: a Sequence's ring
-    NEAR_STEP,       ///< s: a Sequence's step
-    NEAR_APPROACH,   ///< -0.45 .. 0.45: share of an event spent arriving from the horizon (negative: leaving)
-    NEAR_GLIDE,      ///< s: a Phrase's slide (0: two fifths of a note)
-    NEAR_MUTATION,   ///< 0 .. 1: a Sequence's chance per cycle that one step changes
-    NEAR_SCATTER,    ///< 0 .. 1: a Sequence's ghosts between the steps and accents sent far
     COUNT       ///< number of parameters
 };
 
-constexpr int            NumNearKinds = 3;              ///< entries of NearKindNames
-extern const char *const NearKindNames[NumNearKinds];   ///< "Off", "Phrase", "Sequence"
 
 constexpr int NumParams = static_cast<int>( ParamIdE::COUNT );   ///< rows of the table
 

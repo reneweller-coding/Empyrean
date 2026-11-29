@@ -533,23 +533,9 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
         m_tabs.addTab( "Cast", additivui::skin().m_panel,
                        new ScrollPage( cp, [cp]( int w ) { return cp->heightFor( w ); } ), true );
     }
-    // The figures (11.11.2026): the loops, and the voice their notes have. A page of their own -- on the conductor's
-    // they made a fourth row, and the picture gave way for every page.
-    // The harmonic frame (25.11.2026) beside the figures: the Conductor page has no row to spare at 1280 x 860.
-    // The near events (27.11.2026, Noctuary's) beside them: they sound with the figures' voice.
-    page( "Figures", { { "Chords", F::MOTION, IdsT{ ParamIdE::BRAIN_FRAME } },
-                       { "Near Events", F::MOTION,
-                         IdsT{ ParamIdE::NEAR_KIND, ParamIdE::NEAR_RATE, ParamIdE::NEAR_LENGTH, ParamIdE::NEAR_GLIDE,
-                               ParamIdE::NEAR_APPROACH, ParamIdE::NEAR_STEPS, ParamIdE::NEAR_STEP,
-                               ParamIdE::NEAR_MUTATION, ParamIdE::NEAR_SCATTER },
-                         IdsT{ ParamIdE::NEAR_KIND } },
-                       { "Figures", F::MOTION,
-                         IdsT{ ParamIdE::FIGURES, ParamIdE::FIGURE_EVERY, ParamIdE::FIGURE_NOTES, ParamIdE::FIGURE_PACE,
-                               ParamIdE::FIGURE_CHANGE, ParamIdE::FIGURE_REGISTER },
-                         IdsT{ ParamIdE::FIGURES } },
-                       { "Their Voice", F::ENVELOPE,
-                         IdsT{ ParamIdE::FIGURE_LEVEL, ParamIdE::FIGURE_ATTACK, ParamIdE::FIGURE_RELEASE,
-                               ParamIdE::FIGURE_DEPTH, ParamIdE::FIGURE_PURE } } } );
+    // The harmonic frame (25.11.2026) on a page of its own: the Conductor page has no row to spare at 1280 x 860.
+    // (It shared one with the figures and the synthetic near events until both went, 29.11.2026.)
+    page( "Chords", { { "Chords", F::MOTION, IdsT{ ParamIdE::BRAIN_FRAME } } } );
     {
         auto *s = new SpacePage( m_proc, m_actions, &m_live );
         m_describe.push_back( [s] { return s->describe(); } );
@@ -643,7 +629,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
             { "Sound",
               { at( "Cloud & Filter" ), at( "Motion" ), at( "Harmonics" ), at( "Dreams" ), at( "Weather" ),
                 at( "Night" ), at( "Cosmos" ) } },
-            { "Harmony", { at( "Tuning" ), at( "Conductor" ), at( "Cast" ), at( "Figures" ) } },
+            { "Harmony", { at( "Tuning" ), at( "Conductor" ), at( "Cast" ), at( "Chords" ) } },
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
             { "Modulation", { at( "Modulation" ) } },
             { "Explore", { at( "Journey" ), at( "Map" ) } }
@@ -868,7 +854,7 @@ void AdditivEditor::timerCallback()
         static const char *const Names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
         const int                root = e.brainRoot();
         s << e.soundingVoices() << " voices (" << e.soundingFrom( 1 ) << " conductor, " << e.soundingFrom( 2 )
-          << " brain 2, " << e.soundingFigures() << " figures, " << e.soundingFrom( 0 ) << " played)   root "
+          << " brain 2, " << e.soundingFrom( 0 ) << " played)   root "
           << Names[( ( root % 12 ) + 12 ) % 12]
           << ( root / 12 - 1 );
         // The machine only when it matters: a block that took more than half its time, or audio that broke.

@@ -38,15 +38,14 @@ public:
     ~CloudView() override;
     /** @brief Reads the voices and the parameters it draws with and repaints (the editor's timer). */
     void refresh();
-    static constexpr int   ViewSources = 5;        ///< a view's sources: played, conductor, Brain 2, ghost, figure
+    static constexpr int   ViewSources = 4;        ///< a view's sources: played, conductor, Brain 2, ghost
     static constexpr float LegendWidth = 290.0f;   ///< the legend's room in the spectrum's top right corner, px
     static constexpr int   TickerLines = 12;       ///< the ticker's lines at the most (fewer where the picture is low)
     /**
      * @brief The colour a source has in the points, on the keys, in the names, the legend and the ticker -- the same
-     *        everywhere (20.11.2026: the figures were drawn in the conductor's violet, so a fault of theirs looked
-     *        like the conductor's).
+     *        everywhere.
      * @param[in] viewSource  as additiv::VoiceView::m_source: 0 played, 1 the conductor (and its foundation),
-     *                        2 Brain 2, 3 a ghost of the memory, 4 a figure
+     *                        2 Brain 2, 3 a ghost of the memory
      * @return its colour
      */
     static juce::Colour sourceColour( int viewSource );
@@ -159,13 +158,13 @@ private:
      */
     void paintOverlay( juce::Graphics &g, juce::Rectangle<float> spec, juce::Rectangle<float> keys );
     /**
-     * @brief Which colour is whose, in the spectrum's top right corner: played, conductor, Brain 2, figures.
+     * @brief Which colour is whose, in the spectrum's top right corner: played, conductor, Brain 2.
      * @param[in,out] g     where
      * @param[in]     spec  the spectrum
      */
     void paintLegend( juce::Graphics &g, juce::Rectangle<float> spec );
     /**
-     * @brief Who played what (the Conductor and Figures pages): the last notes the conductors and the figures began,
+     * @brief Who played what (the Conductor and Chords pages): the last notes the conductors began,
      *        newest on top, each with its time on the instrument's clock (as `empy_render --note-log` gives it), whose
      *        it is and its key -- a conductor's exchange as "from -> to".
      * @param[in,out] g     where

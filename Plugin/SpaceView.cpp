@@ -161,7 +161,7 @@ void SpaceView::paint( juce::Graphics &g )
     {
         const additiv::VoiceView &v = m_views[static_cast<size_t>( i )];
         if ( v.m_hz <= 0.0f || v.m_gain <= 0.0f ) continue;
-        const juce::Colour c = CloudView::sourceColour( v.m_source );   // the picture's colours, a figure's too
+        const juce::Colour c = CloudView::sourceColour( v.m_source );   // the picture's colours
         const int          n = m_seen[static_cast<size_t>( i )];
         for ( int k = 1; k < n; ++k )
         {

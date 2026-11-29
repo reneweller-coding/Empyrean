@@ -108,7 +108,7 @@ void CloudView::resized()
 void CloudView::paintKeys( juce::Graphics &g, juce::Rectangle<float> keys, juce::Rectangle<float> spec )
 {
     const frame::Skin &skin = additivui::skin();
-    juce::Colour       bySource[ViewSources];   // played, conductor, Brain 2, a ghost, a figure
+    juce::Colour       bySource[ViewSources];   // played, conductor, Brain 2, a ghost
     for ( int s = 0; s < ViewSources; ++s ) bySource[s] = sourceColour( s );
     // Each sounding key once: its loudest voice, near and loud brightest. (A ghost of the memory has no key.)
     float level[128] = {};
@@ -228,7 +228,6 @@ juce::Colour CloudView::sourceColour( int viewSource )
     case 0: return skin.m_accent;                          // played
     case 1: return additivui::colour::Violet;              // the conductor, and its foundation
     case 2: return skin.family( frame::FamilyE::SPACE );   // Brain 2, pale blue
-    case 4: return additivui::colour::Figure;              // a figure, rose
     default: return skin.m_dim.brighter( 0.4f );           // a ghost of the memory, pale grey
     }
 }
@@ -239,7 +238,7 @@ void CloudView::paintLegend( juce::Graphics &g, juce::Rectangle<float> spec )
     const juce::Font   font( juce::FontOptions( 11.0f ) );
     g.setFont( font );
     static const std::pair<int, const char *> Items[] = {
-        { 0, "played" }, { 1, "conductor" }, { 2, "brain 2" }, { 4, "figures" } };
+        { 0, "played" }, { 1, "conductor" }, { 2, "brain 2" } };
     float w = 0.0f;
     for ( const auto &[src, name] : Items ) w += 12.0f + juce::GlyphArrangement::getStringWidth( font, name ) + 10.0f;
     float x = spec.getRight() - w - 4.0f;
@@ -286,12 +285,9 @@ void CloudView::paintTicker( juce::Graphics &g, juce::Rectangle<float> spec )
                 }
             }
         const int          s = static_cast<int>( e.m_seconds );
-        const juce::String who = e.m_source == 1   ? juce::String( "Conductor" )
-                                 : e.m_source == 2 ? juce::String( "Brain 2" )
-                                 : e.m_source == 6 ? juce::String( "Near" )
-                                                   : "Figure " + juce::String( e.m_figure + 1 );
+        const juce::String who = e.m_source == 1 ? juce::String( "Conductor" ) : juce::String( "Brain 2" );
         lines.push_back( { juce::String( s / 60 ) + ":" + juce::String( s % 60 ).paddedLeft( '0', 2 ), who, what,
-                           e.m_source == 1 ? 1 : e.m_source == 2 ? 2 : 4 } );
+                           e.m_source == 1 ? 1 : 2 } );
     }
     const auto box = juce::Rectangle<float>( spec.getRight() - w - 4.0f, spec.getY() + 20.0f, w,
                                              lineH * static_cast<float>( most ) + 20.0f );
@@ -556,7 +552,7 @@ void CloudView::plotDots( int w, int h )
     {
         const int src = v < additiv::MaxViewVoices
                             ? juce::jlimit( 0, ViewSources - 1, m_views[static_cast<size_t>( v )].m_source )
-                            : 3;   // played, conductor, Brain 2, the memory's ghosts (pale grey), a figure
+                            : 3;   // played, conductor, Brain 2, the memory's ghosts (pale grey)
         const juce::Colour c = sourceColour( src );
         const float        cr = c.getFloatRed(), cg = c.getFloatGreen(), cb = c.getFloatBlue();
         const float       *d = m_snap.data() + static_cast<size_t>( v ) * m_snapPer * 2;
@@ -889,7 +885,7 @@ void CloudView::paint( juce::Graphics &g )
     if ( m_dots.isValid() ) g.drawImage( m_dots, spec, juce::RectanglePlacement::stretchToFit );
     paintOverlay( g, spec, keys );
     paintLegend( g, spec );
-    if ( m_page == "Conductor" || m_page == "Figures" ) paintTicker( g, spec );
+    if ( m_page == "Conductor" || m_page == "Chords" ) paintTicker( g, spec );
     if ( m_canvas )
     {
         g.setColour( skin.m_dim.withAlpha( 0.6f ) );

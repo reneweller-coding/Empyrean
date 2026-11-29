@@ -2,6 +2,14 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **The figures and the synthetic near events are gone** (29.11.2026; Rene: "Das klingt einfach Mist. Das sollte wieder
+  raus"). The figures (11.11.2026: motifs on loops of their own length in front of the chord; out of the bank since
+  25.11.2026) and the near events voiced with their sound (27.11.2026: a Phrase, a Sequence) left the instrument with
+  their 20 knobs, the Figures page (its one other knob, the harmonic frame, is on a page of its own, Chords), the
+  engine's code, the panel's colour and legend for them, and six selftests. Noctuary's near layer -- its recorded
+  tones -- is to come in their place. States that name the old knobs load as before (unknown names are skipped).
+  Known: selftest 66 (a preset found by its own sound) fails until the bank is described again -- the pace and the
+  mid dip changed how the presets sound, and the search compares against the old measurements.
 - **The conductor at Robert Rich's pace, and fewer mids** (29.11.2026, after Noctuary): Chords mode had exchanged a
   voice every Autoplay "Every", a median 67 s -- a note lived about five minutes. Now Hold 6 .. 10 s and Event Rate and
   Every 8 / Density s (Tools/presets/rich_pace.py, run by make_presets.py; the defaults the same), and every note holds

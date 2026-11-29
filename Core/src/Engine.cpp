@@ -200,12 +200,12 @@ const std::vector<float> &warmIce()
 }
 
 /**
- * @brief Whether a parameter can change which notes the conductors, the foundation or the figures play, or when a
+ * @brief Whether a parameter can change which notes the conductors or the foundation play, or when a
  *        voice is free: what auditConductor() must read again when the matrix moves it.
  * @param[in] id       the parameter
  * @param[in] colours  whether the conductors listen to the timbre or the light (Brain Timbre or Follow Light on, or the
  *                     Timbre scale): then the spectrum's and the landscape's knobs count too
- * @return true for the conductors' and the figures' knobs, the tuning, the envelope, the premonition, the floor and
+ * @return true for the conductors' knobs, the tuning, the envelope, the premonition, the floor and
  *         the dispersion's tail; with `colours`, also what Timbre (the spectrum) and Follow Light (the landscape, the
  *         living field) read
  */
@@ -224,9 +224,7 @@ bool movesTheNotes( int id, bool colours )
         ParamIdE::BRAIN_RATE,       ParamIdE::BRAIN_HOLD_MIN,   ParamIdE::BRAIN_HOLD_MAX,  ParamIdE::BRAIN_CASCADE,
         ParamIdE::BRAIN_LOW,        ParamIdE::BRAIN_HIGH,       ParamIdE::BRAIN_CONSONANCE, ParamIdE::BRAIN_WANDER,
         ParamIdE::BRAIN_TIMBRE,     ParamIdE::BRAIN_LIGHT,      ParamIdE::BRAIN_FOUNDATION, ParamIdE::BRAIN2_ON,
-        ParamIdE::BRAIN2_INTERVAL,  ParamIdE::BRAIN2_DENSITY,   ParamIdE::BRAIN2_RATE,     ParamIdE::FIGURES,
-        ParamIdE::FIGURE_EVERY,     ParamIdE::FIGURE_NOTES,     ParamIdE::FIGURE_PACE,     ParamIdE::FIGURE_CHANGE,
-        ParamIdE::FIGURE_REGISTER,  ParamIdE::FIGURE_ATTACK,    ParamIdE::FIGURE_RELEASE,  ParamIdE::SCALE,
+        ParamIdE::BRAIN2_INTERVAL,  ParamIdE::BRAIN2_DENSITY,   ParamIdE::BRAIN2_RATE,     ParamIdE::SCALE,
         ParamIdE::ROOT_NOTE,        ParamIdE::KEY_MAP,          ParamIdE::PURITY,          ParamIdE::REF_PITCH,
         ParamIdE::ATTACK,           ParamIdE::DECAY,            ParamIdE::SUSTAIN,         ParamIdE::RELEASE,
         ParamIdE::PREMONITION,      ParamIdE::PREMONITION_TIME, ParamIdE::PEDAL,           ParamIdE::FLOOR_SUB,
@@ -618,26 +616,7 @@ void Engine::beginPiece( double controlRate )
     refreshLandscape();
     m_brain.reset( m_rng.fork(), 48 + m_rootPc );
     m_brain2.reset( m_side.fork(), 36 + m_rootPc );   // its own stream: switching it on never moves the first
-    // The figures (11.11.2026): their own dice, seeded from the seed and from nothing else's stream.
-    m_figRng.seed( static_cast<std::uint64_t>( m_cfg.m_seed ) * 0x9E3779B97F4A7C15ull + 0xF16A5E5ull );
-    // The near events (27.11.2026): their own dice too, from the seed alone.
-    m_nearEv.reset( 0x4E454152ull + static_cast<std::uint64_t>( m_cfg.m_seed ) + 1 );
-    m_nearRng.seed( static_cast<std::uint64_t>( m_cfg.m_seed ) * 0xC2B2AE3D27D4EB4Full + 0x4E4541ull );
-    m_nearHolds = false;
-    m_nearRelNow = m_nearBloomNow = 1.0f;
-    m_nearNotes.store( 0, std::memory_order_relaxed );
-    m_nearEventsView.store( 0, std::memory_order_relaxed );
-    for ( Figure &f : m_figs ) f = Figure{};
-    for ( FigureHeld &h : m_figHeld ) h = FigureHeld{};
-    for ( FigureGone &g : m_figGone ) g = FigureGone{};
-    m_figActive = 0;
-    m_figMatch = 1.0f;
     m_tickCount.store( 0, std::memory_order_relaxed );
-    m_figPlayed.store( 0, std::memory_order_relaxed );
-    m_figClash.store( 0, std::memory_order_relaxed );
-    m_figMoved.store( 0, std::memory_order_relaxed );
-    m_figLeft.store( 0, std::memory_order_relaxed );
-    for ( auto &l : m_figLog ) l.store( -1, std::memory_order_relaxed );
     m_stepWas = param( ParamIdE::AUTO_STEP ) >= 0.5f;
     // The cast (plan M1 .. M3): its own dice; the guests set stay.
     m_castRng.seed( static_cast<std::uint64_t>( m_cfg.m_seed ) * 0xD1B54A32D192ED03ull + 0xCA57ull );
@@ -654,7 +633,7 @@ void Engine::auditConductor( double seconds, const EngineConfig &config, double 
                              const std::function<void( double )>            &tick,
                              const std::function<void( double )>            &listen )
 {
-    // Everything prepare() does that the conductors, the foundation and the figures depend on (beginPiece), and nothing
+    // Everything prepare() does that the conductors and the foundation depend on (beginPiece), and nothing
     // of the card: the cloud is never opened, and the few places those steps reach into it look at m_audit.
     release();
     m_cfg = config;
@@ -713,7 +692,7 @@ void Engine::auditConductor( double seconds, const EngineConfig &config, double 
 void Engine::auditVoices( double dt )
 {
     // Section 3 of renderBlock, as far as it decides a voice's life: a stolen voice's fade and the note waiting on it,
-    // the premonition's countdown, the envelope (the pad's or the figure's) and the dispersion's tail after it. What
+    // the premonition's countdown, the envelope and the dispersion's tail after it. What
     // the voice sounds like is not computed.
     const float dtf = static_cast<float>( dt );
     for ( int i = 0; i < static_cast<int>( m_voices.size() ); ++i )
@@ -730,8 +709,6 @@ void Engine::auditVoices( double dt )
             v.m_stealing = false;
             m_castNow = v.m_nextCast;
             m_floorRoleNow = v.m_nextFloorRole;
-            m_nearRelNow = v.m_nextNearRelease;
-            m_nearBloomNow = v.m_nextNearBloom;
             if ( v.m_next.m_type == 0 )
                 beginOn( i, v.m_next.m_note, v.m_next.m_velocity, v.m_nextDistance, v.m_nextSource, 0,
                          v.m_next.m_channel );
@@ -747,10 +724,7 @@ void Engine::auditVoices( double dt )
             v.m_hz = frequencyOf( v.m_note );
             v.m_distance = v.m_place;
         }
-        if ( v.m_source == FigureSource || v.m_source == NearSource )
-            v.m_env.setTimes( m_blk.m_figAttack, 1.5f, 0.55f, m_blk.m_figRelease * v.m_nearRelease );
-        else
-            v.m_env.setTimes( m_blk.m_attack, m_blk.m_decay, m_blk.m_sustain, m_blk.m_release );
+        v.m_env.setTimes( m_blk.m_attack, m_blk.m_decay, m_blk.m_sustain, m_blk.m_release );
         if ( v.m_pre > 0.0f )
         {
             v.m_pre -= dtf;
@@ -1210,17 +1184,6 @@ template <class GetT> void Engine::fillBlock( Block &b, GetT g )
     b.m_brain2 = g( ParamIdE::BRAIN2_ON ) >= 0.5f;
     b.m_brain2Interval = static_cast<int>( std::lround( g( ParamIdE::BRAIN2_INTERVAL ) ) );
     b.m_brain2Depth = g( ParamIdE::BRAIN2_DEPTH );
-    b.m_figures = std::clamp( static_cast<int>( std::lround( g( ParamIdE::FIGURES ) ) ), 0, MaxFigures );
-    b.m_figEvery = std::max( g( ParamIdE::FIGURE_EVERY ), 1.0f );
-    b.m_figNotes = std::clamp( static_cast<int>( std::lround( g( ParamIdE::FIGURE_NOTES ) ) ), 1, FigureNotes );
-    b.m_figPace = std::max( g( ParamIdE::FIGURE_PACE ), 0.05f );
-    b.m_figChange = std::clamp( g( ParamIdE::FIGURE_CHANGE ), 0.0f, 1.0f );
-    b.m_figRegister = static_cast<int>( std::lround( g( ParamIdE::FIGURE_REGISTER ) ) );
-    b.m_figLevel = std::clamp( g( ParamIdE::FIGURE_LEVEL ), 0.0f, 1.0f );
-    b.m_figAttack = std::max( g( ParamIdE::FIGURE_ATTACK ), 0.001f );
-    b.m_figRelease = std::max( g( ParamIdE::FIGURE_RELEASE ), 0.05f );
-    b.m_figDepth = std::clamp( g( ParamIdE::FIGURE_DEPTH ), 0.0f, 1.0f );
-    b.m_figPure = std::clamp( g( ParamIdE::FIGURE_PURE ), 0.0f, 1.0f );
     b.m_overblow = g( ParamIdE::OVERBLOW );
     b.m_overblowTime = g( ParamIdE::OVERBLOW_TIME );
     b.m_seasons = g( ParamIdE::SEASONS );
@@ -1529,112 +1492,6 @@ void Engine::readBrainParams()
         // left the band 125 .. 400 Hz 10 to 15 dB under Robert Rich's, "der Basskoerper fehlt")
         m_bp.m_low = std::max( std::min( m_bp.m_low, hi ), std::min( f + ( m_floorFifth > 0.0f ? 12 : 7 ), hi - 12 ) );
         m_bp.m_high = hi;
-    }
-    readNearParams();
-}
-
-// ---- the near events (27.11.2026): Noctuary's Near.h -- a Phrase or a Sequence -- on voices of their own
-
-void Engine::readNearParams()
-{
-    const int kind = std::clamp( static_cast<int>( std::lround( cur( ParamIdE::NEAR_KIND ) ) ), 0, NumNearKinds - 1 );
-    m_np.m_level = m_bp.m_on && kind > 0 ? 1.0f : 0.0f;   // they sound with the conductor, and rest when it does
-    m_np.m_kind = kind == 2 ? 2 : 1;
-    m_np.m_rate = cur( ParamIdE::NEAR_RATE );
-    m_np.m_length = cur( ParamIdE::NEAR_LENGTH );
-    m_np.m_approach = cur( ParamIdE::NEAR_APPROACH );
-    m_np.m_distance = std::clamp( cur( ParamIdE::FIGURE_DEPTH ), 0.0f, 1.0f );
-    m_np.m_glide = cur( ParamIdE::NEAR_GLIDE );
-    m_np.m_steps = static_cast<int>( std::lround( cur( ParamIdE::NEAR_STEPS ) ) );
-    m_np.m_stepSeconds = cur( ParamIdE::NEAR_STEP );
-    m_np.m_mutation = cur( ParamIdE::NEAR_MUTATION );
-    m_np.m_scatter = cur( ParamIdE::NEAR_SCATTER );
-    m_np.m_attack = std::max( cur( ParamIdE::FIGURE_ATTACK ), 0.001f );
-    m_np.m_release = std::max( cur( ParamIdE::FIGURE_RELEASE ), 0.05f );
-}
-
-void Engine::stepNear( double dt )
-{
-    if ( m_np.m_level <= 0.0f && !m_nearEv.active() && !m_nearHolds ) return;
-    NearInputs in;
-    in.m_root = m_brain.root();
-    {
-        int       chord[ClusterBrain::Slots];
-        const int n = conductorsSounding( chord );
-        in.m_count = std::min( n, 12 );
-        for ( int k = 0; k < in.m_count; ++k ) in.m_cluster[k] = chord[k];
-    }
-    in.m_excitation = m_brain.excitation();
-    in.m_silence = m_brain.inSilence();
-    in.m_rootAge = m_brain.rootAgeSeconds();
-    in.m_sinceOnset = m_brain.sinceOnset();
-    in.m_frameCentre = m_brain.frameCentre();
-    in.m_frameChord = m_brain.frameChord();
-    for ( const Voice &v : m_voices )
-        if ( v.m_note >= 0 && v.m_released && ( v.m_source == 1 || v.m_source == 2 ) )
-        {
-            in.m_releasing = true;
-            break;
-        }
-    auto freqOf = [this]( int note ) { return frequencyOf( note ); };
-    m_nearEv.update( dt, m_np, in, freqOf, [this]( double fa, double fb ) { return m_bp.consonanceOf( fa, fb ); },
-                     [this]( const NearNote &e ) { nearEmit( e ); } );
-    m_nearEventsView.store( m_nearEv.events(), std::memory_order_relaxed );
-    const bool onsets = m_nearEv.holding(), seq = m_nearEv.sequenceRunning();
-    m_brain.holdOnsets( onsets );
-    m_brain2.holdOnsets( onsets );
-    m_brain.holdRoot( seq );
-    m_brain2.holdRoot( seq );
-    m_nearHolds = onsets || seq;
-}
-
-void Engine::nearEmit( const NearNote &e )
-{
-    switch ( e.m_type )
-    {
-    case NearNote::TypeE::ON:
-        if ( e.m_note < 0 || e.m_note > 127 ) break;
-        m_nearRelNow = std::clamp( e.m_releaseMul, 0.05f, 1.0f );
-        m_nearBloomNow = std::clamp( e.m_cutoffMul, 0.25f, 4.0f );
-        startNote( e.m_note, std::clamp( e.m_velocity, 0.0f, 1.0f ), std::clamp( e.m_distance, 0.0f, 1.0f ),
-                   NearSource, 0 );
-        m_nearRelNow = m_nearBloomNow = 1.0f;
-        m_nearNotes.fetch_add( 1, std::memory_order_relaxed );
-        break;
-    case NearNote::TypeE::OFF: stopNote( e.m_note, NearSource ); break;
-    case NearNote::TypeE::GLIDE:
-        for ( Voice &v : m_voices )
-            if ( v.m_source == NearSource && v.m_note >= 0 && !v.m_released && !v.m_stealing )
-            {
-                // The note it goes to becomes its note, and the pitch it sounds now a bend off it -- which then slides
-                // to the meri's detune: no step in what is heard.
-                const double from = frequencyOf( v.m_note ), to = frequencyOf( e.m_note );
-                if ( from <= 0.0 || to <= 0.0 ) break;
-                if ( e.m_note != v.m_note )
-                {
-                    m_nearNotes.fetch_add( 1, std::memory_order_relaxed );
-                    if ( m_audit && m_auditSink )
-                    {   // the audit hears a slide as the next note
-                        m_auditSink( AuditNote{ m_auditTime, NearSource, false, v.m_note, 0.0f, from, -1, -1 } );
-                        m_auditSink( AuditNote{ m_auditTime, NearSource, true, e.m_note, 0.7f, to, -1, -1 } );
-                    }
-                }
-                v.m_nearBend += static_cast<float>( 1200.0 * std::log2( from / to ) );
-                if ( v.m_hz > 0.0 ) v.m_hz *= to / from;
-                v.m_pinHz = 0.0;
-                v.m_note = e.m_note;
-                v.m_nearBendTo = 100.0f * e.m_detune;
-                v.m_nearBendRate = std::fabs( v.m_nearBend - v.m_nearBendTo ) / std::max( e.m_seconds, 0.02f );
-            }
-        break;
-    case NearNote::TypeE::MOVE:
-        for ( Voice &v : m_voices )
-            if ( v.m_source == NearSource && v.m_note >= 0 )
-            {
-                v.m_placeTo = std::clamp( e.m_distance, 0.0f, 1.0f );
-                v.m_placeRate = std::fabs( v.m_place - v.m_placeTo ) / std::max( e.m_seconds, 0.05f );
-            }
-        break;
     }
 }
 
@@ -2114,12 +1971,7 @@ float Engine::brainDistance()
 void Engine::beginOn( int i, int note, float velocity, float distance, int source, int onset, int channel )
 {
     Voice &v = m_voices[static_cast<size_t>( i )];
-    // A figure's note (11.11.2026) draws from the figures' dice alone and leaves the note sources as they are: the
-    // conductor's piece is the same with the figures or without.
-    // A near event's note (27.11.2026) is a line as a figure's is, on dice of its own.
-    const bool figure = source == FigureSource || source == NearSource;
-    Rng       &lineRng = source == NearSource ? m_nearRng : m_figRng;
-    if ( !figure ) m_lastVelocity = velocity;
+    m_lastVelocity = velocity;
     v.m_note = note;
     v.m_source = source;
     v.m_cast = m_castNow;   // the cast (plan M1): the sound startNote() chose
@@ -2127,10 +1979,6 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_floorRole = m_floorRoleNow;   // a floor voice's role (27.11.2026), 0 for any other note
     m_floorRoleNow = 0;
     v.m_floorKeep = -1.0f;
-    v.m_nearBend = v.m_nearBendTo = v.m_nearBendRate = v.m_placeRate = 0.0f;
-    v.m_nearRelease = source == NearSource ? m_nearRelNow : 1.0f;
-    v.m_nearBloom = source == NearSource ? m_nearBloomNow : 1.0f;
-    m_nearRelNow = m_nearBloomNow = 1.0f;
     v.m_pinHz = 0.0;   // a new note is tuned as the tuning stands (setHoldPitch)
     v.m_channel = source == 0 ? channel : -1;
     v.m_bend =
@@ -2143,16 +1991,15 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_place = std::clamp( distance, 0.0f, 1.0f );
     v.m_distance = v.m_place;
     v.m_prevDistance = v.m_place;
-    v.m_breath.init( figure ? lineRng : m_side );
-    v.m_cutoffDrift.init( figure ? lineRng : m_side );
+    v.m_breath.init( m_side );
+    v.m_cutoffDrift.init( m_side );
     v.m_env.kill();
-    // Premonition (Phase 27): a conductor's note is heard coming -- its swell first, its envelope after. (A figure's
-    // note is a line: it begins when it begins.)
-    v.m_pre = source != 0 && !figure && m_blk.m_premonition > 0.0f ? std::max( m_blk.m_premonitionTime, 0.5f ) : 0.0f;
+    // Premonition (Phase 27): a conductor's note is heard coming -- its swell first, its envelope after.
+    v.m_pre = source != 0 && m_blk.m_premonition > 0.0f ? std::max( m_blk.m_premonitionTime, 0.5f ) : 0.0f;
     v.m_preTotal = v.m_pre;
     v.m_suck = 0.0f;
     if ( v.m_pre <= 0.0f ) v.m_env.noteOn();
-    v.m_seed = static_cast<std::uint32_t>( ( figure ? lineRng : m_rng ).next() ) | 1u;
+    v.m_seed = static_cast<std::uint32_t>( m_rng.next() ) | 1u;
     v.m_restart = true;
     v.m_onset = onset;
     v.m_released = false;
@@ -2160,14 +2007,14 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_tailArmed = false;
     v.m_tuneCents = 0.0f;
     v.m_lastGain = 0.0f;
-    if ( !figure ) m_randomNote = m_noteRng.bipolar();
+    m_randomNote = m_noteRng.bipolar();
     v.m_age = 0.0;
     v.m_stealing = false;
     v.m_stealBlocks = 0;
     // Phase 26: the harmonics' lives begin at rest; the subharmonics' clouds are kept for the note if it
     // starts while they are wanted (the partials are shared out once, so they never jump).
     v.m_share = { 1.0f, 0.0f, 0.0f, 0.0f };
-    v.m_blowWander.init( figure ? lineRng : m_blowRng );
+    v.m_blowWander.init( m_blowRng );
     v.m_pileLive = false;
     v.m_pileDepth = 0.0f;
     v.m_glow.fill( 0.0f );
@@ -2496,7 +2343,7 @@ CastPicture Engine::castPicture() const
 
 int Engine::castFor( int note, int source )
 {
-    if ( source != 1 && source != 2 ) return 0;   // the player's notes, the foundation and the figures stay home's
+    if ( source != 1 && source != 2 ) return 0;   // the player's notes and the foundation stay home's
     if ( m_castForce >= 0 ) return castReady( m_castForce ) ? m_castForce : 0;
     if ( cur( ParamIdE::CAST_ON ) < 0.5f ) return 0;
     int ready[CastGuests], n = 0;
@@ -2574,8 +2421,7 @@ void Engine::startNote( int note, float velocity, float distance, int source, in
         M_NoteTrace( static_cast<double>( m_renderPos.load( std::memory_order_relaxed ) + onset ) / m_cfg.m_sampleRate, note,
                      source, true, frequencyOf( note ) );
     if ( m_audit )
-        m_auditSink( AuditNote{ m_auditTime, source, true, note, velocity, frequencyOf( note ), m_auditFigure,
-                                m_auditStep } );
+        m_auditSink( AuditNote{ m_auditTime, source, true, note, velocity, frequencyOf( note ) } );
     tickNote( source, true, note, onset );
     const int cast = castFor( note, source );   // the cast (plan M2, M3): which sound the note takes
     if ( M_CastTrace && ( source == 1 || source == 2 ) )
@@ -2641,8 +2487,6 @@ void Engine::startNote( int note, float velocity, float distance, int source, in
     v.m_nextDistance = distance;
     v.m_nextCast = cast;
     m_castNow = 0;
-    v.m_nextNearRelease = m_nearRelNow;   // a near note's shape (27.11.2026) waits with it
-    v.m_nextNearBloom = m_nearBloomNow;
     v.m_nextFloorRole = m_floorRoleNow;
     m_floorRoleNow = 0;
 }
@@ -2673,10 +2517,6 @@ void Engine::purge()
     m_spreadFifth = m_spreadOctave = 0.0f;
     m_spreadFifthHold = m_spreadOctaveHold = false;
     m_fifthOver = m_octaveOver = 0.0f;
-    for ( FigureHeld &h : m_figHeld ) h = FigureHeld{};   // the figures begin anew when the instrument wakes
-    for ( FigureGone &g : m_figGone ) g = FigureGone{};
-    for ( Figure &f : m_figs ) f.m_count = 0;
-    m_figActive = 0;
     // Notes not yet due belong to what was silenced -- unless one was played after the panic and wakes the instrument.
     if ( !m_resumeLater ) m_pending.clear();
     // The conductors: no note of theirs sounds any more; their roots and their dice stay (reset() would begin the
@@ -2710,21 +2550,7 @@ void Engine::purge()
     m_cloud.halo().m_clear = ( 1 << HaloCarriers ) - 1;
 }
 
-// ---- the figures (11.11.2026)
-
-int Engine::conductorsSounding( int *notes ) const
-{
-    float vels[ClusterBrain::Slots];
-    int   n = m_brain.soundingNotes( notes, vels );
-    if ( m_blk.m_brain2 )
-    {
-        int       more[ClusterBrain::Slots];
-        const int m = m_brain2.soundingNotes( more, vels );
-        for ( int k = 0; k < m && n < ClusterBrain::Slots; ++k )
-            if ( std::find( notes, notes + n, more[k] ) == notes + n ) notes[n++] = more[k];
-    }
-    return n;
-}
+// ---- how the conductors' notes stand to each other
 
 double Engine::centsApart( int a, int b ) const
 {
@@ -2768,403 +2594,15 @@ int Engine::conductorsRubbing() const
     return count;
 }
 
-float Engine::figureFit( int note, const int *chord, int n ) const
-{
-    // In cents of what the tuning plays (19.11.2026), not in keys: where a just scale's keys snap, a key is not the
-    // interval its number says -- in 7-limit on D the G is played as an F#, a semitone from a G judged a fourth.
-    // A chord tone at the pitch it sounds (setHoldPitch: one kept at its pitch; off, frequencyOf as centsApart).
-    auto apart = [&]( int k )
-    {
-        const double c = std::fmod(
-            std::fabs( 1200.0 * std::log2( frequencyOf( note ) / heldHz( chord[k], -1, false ) ) ), 1200.0 );
-        return std::min( c, 1200.0 - c );
-    };
-    for ( int k = 0; k < n; ++k )
-        if ( apart( k ) <= 25.0 ) return 3.0f;
-    float w = 1.0f;
-    for ( int k = 0; k < n; ++k )
-    {
-        const double c = apart( k );
-        if ( c < 150.0 || c > 550.0 ) return 0.0f;   // a semitone, a major seventh, a tritone
-        if ( c < 250.0 ) w = 0.5f;                   // a whole tone, a minor seventh
-    }
-    return w;
-}
-
-int Engine::drawFigureNote( int around, const int ( &avoid )[FigureAvoid], bool chordTone, int centre, const int *chord,
-                            int n )
-{
-    // by the size of the step, 0 .. 7 semitones: seconds and thirds, a fourth less, the tritone hardly, a fifth
-    static const float Step[8] = { 0.6f, 1.0f, 1.0f, 0.8f, 0.8f, 0.5f, 0.15f, 0.35f };
-    float              weight[15];
-    float              total = 0.0f;
-    // A note it must not be, by the pitch the tuning plays and not by the key (19.11.2026): keys snap in a just scale --
-    // Harmonic 8-16 plays A#4 and B4 as one 466 Hz -- and a figure's step onto the same pitch is one note struck again,
-    // which under a pad's attack is no line at all.
-    auto again = [&]( int c )
-    {
-        for ( const int a : avoid )
-            if ( a >= 0 && std::fabs( 1200.0 * std::log2( frequencyOf( c ) / frequencyOf( a ) ) ) < 25.0 ) return true;
-        return false;
-    };
-    for ( int d = -7; d <= 7; ++d )
-    {
-        const int c = around + d;
-        float     w = 0.0f;
-        if ( c >= 24 && c <= 108 && std::abs( c - centre ) <= 9 && !again( c ) )
-        {
-            const float fit = figureFit( c, chord, n );
-            w = ( chordTone ? ( fit >= 3.0f ? 1.0f : 0.0f ) : fit ) * Step[std::abs( d )];
-        }
-        weight[d + 7] = w;
-        total += w;
-    }
-    if ( total <= 0.0f )
-    {   // nothing fits there: the chord tone nearest to it, in whatever octave -- but not a pitch it must not be (it
-        // was, an octave of the conductor's note under the one before: Velvet Dreaming's 466 Hz twice); none: -1
-        int best = -1, bestDist = 999;
-        for ( int k = 0; k < n; ++k )
-            for ( int o = -10; o <= 10; ++o )
-            {
-                const int c = chord[k] + 12 * o, dist = std::abs( c - around );
-                if ( c >= 24 && c <= 108 && dist < bestDist && !again( c ) )
-                {
-                    bestDist = dist;
-                    best = c;
-                }
-            }
-        return best;
-    }
-    float u = m_figRng.uniform() * total;
-    for ( int d = -7; d <= 7; ++d )
-    {
-        u -= weight[d + 7];
-        if ( u < 0.0f ) return around + d;
-    }
-    return around;
-}
-
-int Engine::figureCentre( int i ) const
-{
-    static const int Offset[MaxFigures] = { 0, 7, -5, 12 };
-    const int        lo = std::min( m_bp.m_low, m_bp.m_high ), hi = std::max( m_bp.m_low, m_bp.m_high );
-    return std::clamp( std::min( ( lo + hi ) / 2 + 7 + Offset[std::clamp( i, 0, MaxFigures - 1 )], 79 ) +
-                           m_blk.m_figRegister,
-                       33, 99 );
-}
-
-double Engine::figurePace() const
-{
-    // Twice the attack at the least (20.11.2026): a note held 0.8 pace plus its attack was let go before it had swelled
-    // in wherever the pace was shorter than 1.25 attacks (a sung line of 2.6 s under a 2.56 s attack). So a line under
-    // a long attack holds fewer notes rather than faster ones: each arrives, and is heard, before the next begins.
-    return std::max( static_cast<double>( m_blk.m_figPace ), 2.0 * static_cast<double>( m_blk.m_figAttack ) );
-}
-
-float Engine::figureHold( double pace ) const
-{
-    // most of a pace and its attack -- its attack at the least (an attack longer than 4 s), so twice it in all
-    return std::max( std::clamp( 0.8f * static_cast<float>( pace ), 0.2f, 4.0f ), m_blk.m_figAttack ) +
-           m_blk.m_figAttack;
-}
-
-double Engine::figureRing( double pace ) const
-{
-    return static_cast<double>( figureHold( pace ) ) + 0.5 * static_cast<double>( m_blk.m_figRelease );
-}
-
-void Engine::composeFigure( int i, const int *chord, int n )
-{
-    Figure   &f = m_figs[static_cast<size_t>( i )];
-    const int centre = figureCentre( i );
-    const int most = std::clamp( m_blk.m_figNotes, 1, FigureNotes );
-    f.m_most = most;
-    f.m_centre = centre;
-    // The first figure is the long one; the others draw their length.
-    f.m_count =
-        i == 0 ? most : 1 + std::min( most - 1, static_cast<int>( m_figRng.uniform() * static_cast<float>( most ) ) );
-    int          prev = -1;
-    float        at = 0.0f;
-    const double pace = figurePace(), ring = figureRing( pace );
-    for ( int k = 0; k < f.m_count; ++k )
-    {
-        const size_t s = static_cast<size_t>( k );
-        const bool   edge = k == 0 || k == f.m_count - 1;   // it begins and ends on a chord tone
-        // Not the note before, nor a note of the round that would still ring when this one begins (20.11.2026): it
-        // would be that note struck again, not a step -- and played so, it would be moved every round.
-        int avoid[FigureAvoid];
-        std::fill( std::begin( avoid ), std::end( avoid ), -1 );
-        avoid[0] = prev;
-        for ( int j = 0, a = 1; j < k; ++j )
-            if ( static_cast<double>( at - f.m_at[static_cast<size_t>( j )] ) * pace < ring )
-                avoid[a++] = f.m_note[static_cast<size_t>( j )];
-        const int note = drawFigureNote( prev < 0 ? centre : prev, avoid, edge, centre, chord, n );
-        if ( note < 0 )
-        {   // nowhere to go but the note before: the figure ends there
-            f.m_count = std::max( k, 1 );
-            if ( k == 0 ) f.m_note[0] = centre;
-            break;
-        }
-        prev = note;
-        f.m_note[s] = prev;
-        // an arch: the middle of a figure is its strongest
-        f.m_vel[s] = ( 0.55f + 0.35f * std::sin( 3.14159265f * ( static_cast<float>( k ) + 0.5f ) /
-                                                 static_cast<float>( f.m_count ) ) ) *
-                     ( 0.88f + 0.12f * m_figRng.uniform() );
-        f.m_at[s] = at;
-        // a pace to the next, now and then two (a held note), never quite even
-        at += ( m_figRng.uniform() < 0.25f ? 2.0f : 1.0f ) * ( 1.0f + 0.1f * m_figRng.bipolar() );
-    }
-    f.m_clock = 0.0;
-    f.m_next = 0;
-}
-
-bool Engine::figureSounds( int note ) const
-{
-    const double hz = frequencyOf( note );
-    auto         one = [&]( int other )   // at the pitch it sounds (setHoldPitch), ringing out included
-    { return other >= 0 && std::fabs( 1200.0 * std::log2( hz / heldHz( other, FigureSource, true ) ) ) < 25.0; };
-    for ( const FigureHeld &h : m_figHeld )
-        if ( one( h.m_note ) ) return true;
-    for ( const FigureGone &g : m_figGone )
-        if ( one( g.m_note ) ) return true;
-    return false;
-}
-
-void Engine::letFigureGo( FigureHeld &h )
-{
-    if ( h.m_note < 0 ) return;
-    stopNote( h.m_note, FigureSource );
-    // Its pitch rings on: the release is five time constants, so half of it has the note 22 dB down -- a tenth of its
-    // amplitude. Until then the same pitch begun again is the same note struck again, not a new one (20.11.2026).
-    FigureGone *g = nullptr;   // a free place, else the one nearest its end
-    for ( FigureGone &o : m_figGone )
-        if ( g == nullptr || ( g->m_note >= 0 && ( o.m_note < 0 || o.m_left < g->m_left ) ) ) g = &o;
-    g->m_note = h.m_note;
-    g->m_left = 0.5f * m_blk.m_figRelease;
-    h.m_note = -1;
-}
-
-void Engine::stepFigures( double dt )
-{
-    // What has rung out of hearing is forgotten; what has sounded its length is let go (its release rings on).
-    for ( FigureGone &g : m_figGone )
-        if ( g.m_note >= 0 && ( g.m_left -= static_cast<float>( dt ) ) <= 0.0f ) g.m_note = -1;
-    for ( FigureHeld &h : m_figHeld )
-        if ( h.m_note >= 0 && ( h.m_left -= static_cast<float>( dt ) ) <= 0.0f ) letFigureGo( h );
-    const int want = m_bp.m_on ? m_blk.m_figures : 0;   // the conductor's: they rest when it does
-    if ( want <= 0 )
-    {
-        if ( m_figActive > 0 )
-        {   // switched off: what sounds is let go, and they are composed anew the next time
-            for ( FigureHeld &h : m_figHeld ) letFigureGo( h );
-            for ( Figure &f : m_figs ) f.m_count = 0;
-            m_figActive = 0;
-        }
-        return;
-    }
-    // The chord they play to: the conductors' notes as they sound -- the second's too (19.11.2026; it chooses its own
-    // notes on its own root and they had rubbed against a figure unheard). They enter once there is one.
-    int       chord[ClusterBrain::Slots];
-    const int n = conductorsSounding( chord );
-    if ( n < 2 && m_figActive == 0 ) return;
-    m_figActive = want;
-    // The loops' lengths against the first's: in no simple ratio (the fourth root of two, three less the golden
-    // ratio, the golden ratio), so the figures never meet the same way twice.
-    static const double Ratio[MaxFigures] = { 1.0, 1.1892071, 1.3819660, 1.6180340 };
-    const double        every = m_blk.m_figEvery, pace = figurePace();
-    for ( int i = 0; i < MaxFigures; ++i )
-    {
-        Figure &f = m_figs[static_cast<size_t>( i )];
-        if ( i >= want )
-        {
-            f.m_count = 0;
-            continue;
-        }
-        if ( f.m_count == 0 )
-        {
-            if ( n < 2 ) continue;
-            composeFigure( i, chord, n );
-            // they enter one after the other, the first soon
-            f.m_wait = every * ( 0.1 + 0.37 * i + 0.15 * static_cast<double>( m_figRng.uniform() ) );
-        }
-        else if ( ( f.m_most != m_blk.m_figNotes || std::abs( figureCentre( i ) - f.m_centre ) > 4 ) && n >= 2 )
-        {
-            // the Notes knob moved, or the register (another preset, the Register knob): composed anew, where its
-            // loop stands
-            const double clock = f.m_clock;
-            composeFigure( i, chord, n );
-            f.m_clock = clock;
-            while ( f.m_next < f.m_count &&
-                    static_cast<double>( f.m_at[static_cast<size_t>( f.m_next )] ) * pace < clock )
-                ++f.m_next;   // what would have sounded already is not played late
-        }
-        if ( f.m_wait > 0.0 )
-        {
-            f.m_wait -= dt;
-            continue;
-        }
-        f.m_clock += dt;
-        while ( f.m_next < f.m_count &&
-                f.m_clock >= static_cast<double>( f.m_at[static_cast<size_t>( f.m_next )] ) * pace )
-        {
-            const size_t k = static_cast<size_t>( f.m_next++ );
-            int          note = f.m_note[k];
-            // the notes either side of it in the round, which it must not become (19.11.2026)
-            const int before = k > 0 ? f.m_note[k - 1] : -1,
-                      after = k + 1 < static_cast<size_t>( f.m_count ) ? f.m_note[k + 1] : -1;
-            auto      twin = [&]( int c )
-            {
-                for ( const int a : { before, after } )
-                    if ( a >= 0 && std::fabs( 1200.0 * std::log2( frequencyOf( c ) / frequencyOf( a ) ) ) < 25.0 )
-                        return true;
-                return false;
-            };
-            if ( n > 0 && figureFit( note, chord, n ) <= 0.0f )
-            {   // the harmony has moved under it: to the nearest note that fits (a chord tone first), and it stays
-                int best = note;
-                for ( int pass = 0; pass < 2 && best == note; ++pass )
-                    for ( int d :
-                          { -1, 1, -2, 2, -3, 3 } )   // three: a key that snaps onto its neighbour's pitch is no move
-                        if ( figureFit( note + d, chord, n ) >= ( pass == 0 ? 3.0f : 0.5f ) && !twin( note + d ) )
-                        {
-                            best = note + d;
-                            break;
-                        }
-                f.m_note[k] = note = best;
-            }
-            // Never a pitch a figure still sounds (20.11.2026): held, or let go so lately that it rings on (half its
-            // release) -- another figure's note, or one of this figure's own, of this round or the one before. Struck
-            // there, it would be the same note again, not a step. It goes to the nearest note that fits the chord and is free (a chord tone
-            // first) for this time only -- the figure as composed stays -- and is left out where none is.
-            if ( figureSounds( note ) )
-            {
-                int free = -1;
-                for ( int pass = 0; pass < 2 && free < 0; ++pass )
-                    for ( int d : { -1, 1, -2, 2, -3, 3 } )
-                    {
-                        const int c = note + d;
-                        if ( figureFit( c, chord, n ) >= ( pass == 0 ? 3.0f : 0.5f ) && !twin( c ) &&
-                             !figureSounds( c ) &&
-                             !( f.m_lastHz > 0.0 &&
-                                std::fabs( 1200.0 * std::log2( frequencyOf( c ) / f.m_lastHz ) ) < 25.0 ) )
-                        {
-                            free = c;
-                            break;
-                        }
-                    }
-                if ( free < 0 )
-                {
-                    m_figLeft.fetch_add( 1, std::memory_order_relaxed );
-                    continue;
-                }
-                m_figMoved.fetch_add( 1, std::memory_order_relaxed );
-                note = free;
-            }
-            // Never the pitch this round has just sounded: a note struck again under a pad's attack is no step. (Left
-            // out rather than moved: the figure as composed stays, and comes round whole once the chord lets it.)
-            if ( f.m_lastHz > 0.0 && std::fabs( 1200.0 * std::log2( frequencyOf( note ) / f.m_lastHz ) ) < 25.0 )
-                continue;
-            // A figure never takes a sounding voice: a note that finds none free or fading is left out.
-            bool room = false;
-            for ( const Voice &v : m_voices )
-                if ( !v.m_stealing && ( v.m_note < 0 || v.m_released ) )
-                {
-                    room = true;
-                    break;
-                }
-            if ( !room ) continue;
-            // Its place among the held notes: a free one, else the one nearest its end -- but not one that has not had
-            // twice its attack yet (20.11.2026): that one is let sound, and the new note is left out.
-            FigureHeld *slot = &m_figHeld[0];
-            for ( FigureHeld &h : m_figHeld )
-            {
-                if ( h.m_note < 0 )
-                {
-                    slot = &h;
-                    break;
-                }
-                if ( h.m_left < slot->m_left ) slot = &h;
-            }
-            if ( slot->m_note >= 0 && slot->m_hold - slot->m_left < 2.0f * m_blk.m_figAttack ) continue;
-            m_auditFigure = i;   // (for the audit's lines: which figure, which of its notes)
-            m_auditStep = static_cast<int>( k );
-            startNote( note, f.m_vel[k],
-                       std::clamp( m_blk.m_figDepth * ( 0.85f + 0.15f * m_figRng.uniform() ), 0.0f, 1.0f ),
-                       FigureSource, 0 );
-            m_auditFigure = m_auditStep = -1;
-            // held for most of a pace (twice its attack at the least), then let go
-            letFigureGo( *slot );
-            slot->m_note = note;
-            slot->m_hold = slot->m_left = figureHold( pace );
-            {   // struck again: the pitch the note before it in this round sounded (the selftest's count)
-                const double hz = frequencyOf( note );
-                if ( f.m_lastHz > 0.0 && std::fabs( 1200.0 * std::log2( hz / f.m_lastHz ) ) < 25.0 )
-                    m_figRepeat.fetch_add( 1, std::memory_order_relaxed );
-                f.m_lastHz = hz;
-            }
-            const int played = m_figPlayed.load( std::memory_order_relaxed );
-            m_figLog[static_cast<size_t>( played & 15 )].store( note, std::memory_order_relaxed );
-            m_figPlayed.store( played + 1, std::memory_order_relaxed );
-            {   // what both conductors sound against it, as the tuning sounds it: the selftest's count (a chord tone
-                // does not count -- a cluster's chord holds seconds of its own)
-                int       all[ClusterBrain::Slots];
-                const int na = conductorsSounding( all );
-                bool      tone = false, rub = false;
-                for ( int c = 0; c < na; ++c )
-                {
-                    tone = tone || centsApart( note, all[c] ) <= 25.0;
-                    rub = rub || rubs( note, all[c] );
-                }
-                if ( rub && !tone ) m_figClash.fetch_add( 1, std::memory_order_relaxed );
-            }
-        }
-        // The loop: as long as the knob says times the figure's own factor -- and as the figure itself at the least.
-        const double period = std::max(
-            every * Ratio[i], ( static_cast<double>( f.m_at[static_cast<size_t>( f.m_count - 1 )] ) + 1.5 ) * pace );
-        if ( f.m_clock >= period )
-        {
-            f.m_clock -= period;
-            f.m_next = 0;
-            f.m_lastHz = -1.0;
-            if ( n >= 2 && m_figRng.uniform() < m_blk.m_figChange )
-            {   // it comes round changed: one note drawn anew, between its neighbours
-                const int k =
-                    std::min( f.m_count - 1, static_cast<int>( m_figRng.uniform() * static_cast<float>( f.m_count ) ) );
-                const size_t s = static_cast<size_t>( k );
-                const int    centre = figureCentre( i );
-                const int    around = k > 0 ? f.m_note[s - 1] : f.m_count > 1 ? f.m_note[1] : centre;
-                // not the note it was, nor either neighbour's pitch (19.11.2026; it was only the note it was), nor a
-                // note of the round that rings when it begins or still sounds when it rings (20.11.2026)
-                int avoid[FigureAvoid];
-                std::fill( std::begin( avoid ), std::end( avoid ), -1 );
-                avoid[0] = f.m_note[s];
-                int a = 1;
-                if ( k > 0 ) avoid[a++] = f.m_note[s - 1];
-                if ( k + 1 < f.m_count ) avoid[a++] = f.m_note[s + 1];
-                const double ring = figureRing( pace );
-                for ( int j = 0; j < f.m_count && a < FigureAvoid; ++j )
-                    if ( j != k && std::abs( j - k ) > 1 &&
-                         std::fabs( static_cast<double>( f.m_at[s] - f.m_at[static_cast<size_t>( j )] ) ) * pace < ring )
-                        avoid[a++] = f.m_note[static_cast<size_t>( j )];
-                const int note = drawFigureNote( around, avoid, k == 0 || k == f.m_count - 1, centre, chord, n );
-                if ( note >= 0 ) f.m_note[s] = note;
-            }
-        }
-    }
-}
-
 void Engine::tickNote( int source, bool on, int note, int onset )
 {
-    if ( source != 1 && source != 2 && source != FigureSource && source != NearSource ) return;
-    // Packed: the key (7 bits), on (1), the source (3), the figure + 1 (3), the time in ms (32 bits, 49 days).
+    if ( source != 1 && source != 2 ) return;
+    // Packed: the key (7 bits), on (1), the source (3), the time in ms (32 bits, 49 days).
     const double       seconds = static_cast<double>( m_renderPos.load( std::memory_order_relaxed ) + onset ) /
                            m_cfg.m_sampleRate;
     const std::uint64_t ms = static_cast<std::uint64_t>( std::max( 0.0, seconds * 1000.0 + 0.5 ) ) & 0xFFFFFFFFull;
-    const std::uint64_t figure =
-        source == FigureSource ? static_cast<std::uint64_t>( std::clamp( m_auditFigure, -1, 6 ) + 1 ) : 0;
     const std::uint64_t v = static_cast<std::uint64_t>( note & 127 ) | ( on ? 128ull : 0ull ) |
-                            ( static_cast<std::uint64_t>( source & 7 ) << 8 ) | ( figure << 11 ) | ( ms << 32 );
+                            ( static_cast<std::uint64_t>( source & 7 ) << 8 ) | ( ms << 32 );
     const int n = m_tickCount.load( std::memory_order_relaxed );
     m_tick[static_cast<size_t>( n & ( TickerSize - 1 ) )].store( v, std::memory_order_relaxed );
     m_tickCount.store( n + 1, std::memory_order_release );
@@ -3182,7 +2620,6 @@ int Engine::recentNotes( TickerNote *out, int most ) const
         t.m_note = static_cast<int>( v & 127 );
         t.m_on = ( v & 128 ) != 0;
         t.m_source = static_cast<int>( ( v >> 8 ) & 7 );
-        t.m_figure = static_cast<int>( ( v >> 11 ) & 7 ) - 1;
         t.m_seconds = static_cast<double>( v >> 32 ) * 0.001;
     }
     return k;
@@ -3209,8 +2646,7 @@ void Engine::stopNote( int note, int source, int channel )
                              source, false, v.m_pinHz > 0.0 ? v.m_pinHz : frequencyOf( note ) );
             if ( m_audit )
                 m_auditSink( AuditNote{ m_auditTime, source, false, note, 0.0f,
-                                        v.m_pinHz > 0.0 ? v.m_pinHz : frequencyOf( note ),
-                                        -1, -1 } );
+                                        v.m_pinHz > 0.0 ? v.m_pinHz : frequencyOf( note ) } );
             tickNote( source, false, note, 0 );
             if ( v.m_pre > 0.0f )
             {   // let go before it sounded: its swell is drawn away
@@ -5732,8 +5168,6 @@ void Engine::stepConductors( double dt )
                          else
                              stopNote( e.m_note, 2 );
                      } );
-    stepFigures( dt );   // the figures (11.11.2026), to the chord as it stands now
-    stepNear( dt );      // the near events (27.11.2026)
     m_brainRoot.store( m_brain.root(), std::memory_order_relaxed );
     if ( m_jamLead.load( std::memory_order_relaxed ) )
     {   // the family jam's leader (plan E3): what both conductors sound, for the plugin to send when it changed
@@ -5960,7 +5394,7 @@ void Engine::renderBlock()
     int   sounding = 0;
     float chordGain = 0.0f;   // the conductor's voices' envelopes (not the foundation's), for the foundation's level
     int   chordVoices = 0;
-    int   by[4] = { 0, 0, 0, 0 };   // played, the conductor (and its foundation), Brain 2, the figures
+    int   by[3] = { 0, 0, 0 };   // played, the conductor (and its foundation), Brain 2
     float srcW = 0.0f, srcD = 0.0f;   // the near room's source: the voices' distance, weighted by loudness
     for ( int i = 0; i < static_cast<int>( m_voices.size() ); ++i )
     {
@@ -5979,8 +5413,6 @@ void Engine::renderBlock()
             v.m_stealing = false;
             m_castNow = v.m_nextCast;
             m_floorRoleNow = v.m_nextFloorRole;
-            m_nearRelNow = v.m_nextNearRelease;
-            m_nearBloomNow = v.m_nextNearBloom;
             if ( v.m_next.m_type == 0 )
                 beginOn( i, v.m_next.m_note, v.m_next.m_velocity, v.m_nextDistance, v.m_nextSource, 0,
                          v.m_next.m_channel );
@@ -5995,9 +5427,6 @@ void Engine::renderBlock()
             cv.m_active = 0;
             continue;
         }
-        if ( v.m_source == FigureSource || v.m_source == NearSource )   // a line: its own envelope, not the pad's
-            v.m_env.setTimes( m_blk.m_figAttack, 1.5f, 0.55f, m_blk.m_figRelease * v.m_nearRelease );
-        else
             v.m_env.setTimes( m_blk.m_attack * v.m_varyAttack, m_blk.m_decay, m_blk.m_sustain, m_blk.m_release );
         // Premonition: before the note its swell -- rising as a reverb does backwards, a quarter of the way an e-fold
         // -- the cloud wide and far; at its start the swell is drawn into the note over 0.15 s.
@@ -6067,13 +5496,6 @@ void Engine::renderBlock()
             }
             continue;
         }
-        if ( v.m_source == NearSource )
-        {   // a near event's slide and its way between the planes (27.11.2026), by the block
-            auto toward = [dtf]( float &x, float to, float rate )
-            { x = x < to ? std::min( to, x + rate * dtf ) : std::max( to, x - rate * dtf ); };
-            toward( v.m_nearBend, v.m_nearBendTo, v.m_nearBendRate );
-            if ( v.m_placeRate > 0.0f ) toward( v.m_place, v.m_placeTo, v.m_placeRate );
-        }
         // Breath: the voice's plane wanders (Noctuary's "the room breathes"); Doppler: coming closer
         // raises it, receding lowers it.
         v.m_distance = std::clamp( v.m_place + 0.35f * m_blk.m_breath * v.m_breathDepth *
@@ -6134,13 +5556,11 @@ void Engine::renderBlock()
         float level =
             VoiceLevel * ( v.m_source == FoundationSource
                                ? ( 0.6f + 0.4f * m_foundation ) * m_foundationMatch * floorLevelOf( v )
-                           : v.m_source == FigureSource || v.m_source == NearSource
-                               ? 1.25f * m_blk.m_figLevel * ( 0.3f + 0.7f * v.m_velocity ) * m_figMatch
                            : v.m_source != 0 ? 0.6f + 0.4f * v.m_velocity
                                              : 0.4f + 0.6f * v.m_velocity );
         cv.m_hz = static_cast<float>(
             v.m_hz * doppler *
-            std::exp2( ( static_cast<double>( mpeBend ) + 0.01 * static_cast<double>( v.m_nearBend ) ) / 12.0 ) );
+            std::exp2( static_cast<double>( mpeBend ) / 12.0 ) );
         const float gl = guest ? m_castGain * m_guests[static_cast<size_t>( v.m_cast - 1 )].m_level : 1.0f;
         const float lm = !guest ? landMakeup
                          : motionUsesLandscape( static_cast<MotionKindE>( std::clamp( m_blk.m_motion, 0, NumMotions - 1 ) ) )
@@ -6154,10 +5574,6 @@ void Engine::renderBlock()
         // MPE's Brightness: the tilt flattened (or steepened) by up to 0.6 and the window opened by up
         // to a half -- the window alone moves little under a falling spectrum.
         cv.m_tilt = std::max( 0.0f, m_blk.m_tilt - 0.6f * expr( MpeTargetE::BRIGHTNESS ) );
-        // A figure's note is rounder than the chord's (Figure Pure): its spectrum falls faster by up to 0.8 of the
-        // tilt -- a line needs its fundamental, not the pad's highs (a struck line in a bell preset raised the presence
-        // by 5.6 dB before this).
-        if ( v.m_source == FigureSource || v.m_source == NearSource ) cv.m_tilt += 0.8f * m_blk.m_figPure;
         cv.m_brightness = std::clamp( m_blk.m_brightness + 0.5f * expr( MpeTargetE::BRIGHTNESS ), 0.0f, 1.0f );
         cv.m_oddEven = m_blk.m_oddEven;
         cv.m_inharmonic = m_blk.m_inharmonicB;
@@ -6224,8 +5640,6 @@ void Engine::renderBlock()
         cv.m_airWidth = m_blk.m_airWidth;
         cv.m_airJitter = m_blk.m_airJitter;
         cv.m_width = m_blk.m_width * std::exp2( 1.5f * expr( MpeTargetE::WIDTH ) );
-        if ( v.m_source == FigureSource || v.m_source == NearSource )
-            cv.m_width *= 1.0f - 0.9f * m_blk.m_figPure;   // a clear line
         cv.m_widthSlope = m_blk.m_widthSlope;
         cv.m_drift = m_blk.m_drift;
         cv.m_driftRate = m_blk.m_driftRate;
@@ -6286,18 +5700,13 @@ void Engine::renderBlock()
                      std::clamp( m_blk.m_motionDepth * ( 1.0f + expr( MpeTargetE::MOTION ) ), 0.0f, 1.0f ) );
         // Form and Vary (plan M4, M6): what the note began with.
         cv.m_brightness = std::clamp( cv.m_brightness * v.m_formBright * v.m_varyBright, 0.0f, 1.0f );
-        if ( v.m_source == NearSource )   // a Sequence's bloom brightens it, the horizon darkens it (27.11.2026)
-            cv.m_brightness = std::clamp(
-                cv.m_brightness + 0.12f * std::log2( v.m_nearBloom ) - 0.15f * v.m_distance, 0.0f, 1.0f );
         cv.m_width *= v.m_varyWidth;
         if ( guest ) m_blk = homeBlk;
         v.m_restart = false;
         v.m_onset = 0;
         v.m_age += dt;
         ++sounding;
-        ++by[v.m_source == FoundationSource ? 1
-             : v.m_source == FigureSource || v.m_source == NearSource ? 3
-                                            : std::clamp( v.m_source, 0, 2 )];   // the foundation is the conductor's
+        ++by[v.m_source == FoundationSource ? 1 : std::clamp( v.m_source, 0, 2 )];   // the foundation is the conductor's
     }
     m_sounding.store( sounding, std::memory_order_relaxed );
     {   // the chord's mean envelope, followed over a few seconds (the foundation's own sustain divided out)
@@ -6305,18 +5714,12 @@ void Engine::renderBlock()
         // sustain: half a voice under a lone note, a little over one voice under five.
         const float target = chordVoices > 0 ? 0.5f * std::sqrt( chordGain ) / std::max( m_blk.m_sustain, 0.2f ) : 0.0f;
         m_foundationMatch += ( std::min( target, 1.5f ) - m_foundationMatch ) * ( 1.0f - std::exp( -dtf / 4.0f ) );
-        // The figures stand against the whole chord (11.11.2026): a note of theirs is as loud as the chord's voices
-        // together times Figure Level -- under a full sustained chord a fixed level left the lines 9 dB under the pad,
-        // over struck notes long faded it made them the loudest thing by far. Not under half a voice: a line over a
-        // chord still arriving is heard.
-        const float chord = chordVoices > 0 ? std::sqrt( chordGain ) : 0.0f;
-        m_figMatch += ( std::clamp( chord, 0.5f, 3.0f ) - m_figMatch ) * ( 1.0f - std::exp( -dtf / 4.0f ) );
     }
     if ( srcW > 1.0e-6f ) m_srcDistance = srcD / srcW;
     if ( m_prevSounding == 0 && sounding > 0 )
         m_phraseStart = true;   // a note into silence: the envelopes' phrase begins
     m_prevSounding = sounding;
-    for ( int s = 0; s < 4; ++s ) m_soundingBy[s].store( by[s], std::memory_order_relaxed );
+    for ( int s = 0; s < 3; ++s ) m_soundingBy[s].store( by[s], std::memory_order_relaxed );
     publishCastPicture();   // the Cast page's picture (27.11.2026)
     // The memory's ghosts: each a released voice sounding on from where it was let go, rising over
     // Bloom, fading by 60 dB over Memory Time, and as it fades widening, drifting, darkening and
@@ -6383,11 +5786,8 @@ void Engine::renderBlock()
         m_viewGain[static_cast<size_t>( i )].store( on ? cv.m_gain : 0.0f, std::memory_order_relaxed );
         m_viewDistance[static_cast<size_t>( i )].store( v.m_distance, std::memory_order_relaxed );
         m_viewTime[static_cast<size_t>( i )].store( cv.m_time, std::memory_order_relaxed );
-        m_viewSource[static_cast<size_t>( i )].store(
-            v.m_source == FoundationSource                                 ? 1
-            : v.m_source == FigureSource || v.m_source == NearSource ? 4
-                                                                     : v.m_source,
-            std::memory_order_relaxed );   // a figure in its own colour (20.11.2026; it was drawn as the conductor's)
+        m_viewSource[static_cast<size_t>( i )].store( v.m_source == FoundationSource ? 1 : v.m_source,
+                                                      std::memory_order_relaxed );
         m_viewNote[static_cast<size_t>( i )].store( on ? v.m_note : -1, std::memory_order_relaxed );
         m_viewPress[static_cast<size_t>( i )].store( v.m_press, std::memory_order_relaxed );
         m_viewSlide[static_cast<size_t>( i )].store( v.m_slide, std::memory_order_relaxed );
