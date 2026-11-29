@@ -38,6 +38,7 @@ sounded up to that much louder or softer than their neighbours. TARGET_DB keeps 
     additiv_presets --played --own-gain --seconds 45 --jobs 16 --names LOUD.txt --out work/presets/levels_played.json
     python Tools/presets/make_presets.py            # the bank, levelled if the levels are there
 """
+import rich_pace   # 29.11.2026: the conductor at Rich's pace
 import json
 import pathlib
 import random
@@ -4789,6 +4790,7 @@ def build():
             name = names[i]
             if name in levels:   # the measured level, brought to the common one (at most 18 dB either way)
                 r.set("master_gain", f(max(-30.0, min(12.0, TARGET_DB - levels[name])), 2))
+            rich_pace.paced(r.p)   # the conductor at Rich's pace (29.11.2026, rich_pace.py)
             bank.append((name, g, " ".join(f"{k}={v}" for k, v in r.p.items()), ";".join(r.rows)))
     all_names = [name for name, *_ in bank]
     assert len(set(all_names)) == len(all_names), "preset names repeat"

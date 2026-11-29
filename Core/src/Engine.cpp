@@ -391,6 +391,8 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     static const float BalanceLo[BalanceMatch::Bands] = { -17.0f, -10.6f, -9.0f, -13.1f, -22.0f, -36.8f };
     static const float BalanceHi[BalanceMatch::Bands] = { -8.3f, -6.2f, -3.6f, -6.4f, -15.3f, -22.5f };
     m_balance.prepare( m_cfg.m_sampleRate );
+    m_midDipDb = 1.0f;   // the mid dip set again for this rate (render)
+    m_midDipState.reset();
     m_tame.prepare( m_cfg.m_sampleRate );
     m_balance.setRanges( BalanceLo, BalanceHi );
     // The sub as the references measure it, from 22.1 Hz (29.11.2026, as Noctuary and the generators): their third
@@ -7193,6 +7195,17 @@ void Engine::renderBlock()
     // The tonal balance (21.10.2026, Balance.h): the same on both ears, so the binaural mode keeps it too.
     m_balance.set( cur( ParamIdE::BALANCE ) );
     m_balance.process( m_nearL.data(), m_nearR.data(), G );
+    {   // the mids taken down after the balance (29.11.2026): -6.0 dB at 775 Hz times Balance
+        const float dip = -6.0f * std::clamp( cur( ParamIdE::BALANCE ), 0.0f, 1.0f );
+        if ( dip != m_midDipDb )
+        {
+            static const ToneBand Dip[1] = { { ToneBandE::BELL, 775.0f, 1.1f } };
+            if ( m_midDipDb > 0.0f ) m_midDip.prepare( m_cfg.m_sampleRate, Dip, 1 );
+            m_midDipDb = dip;
+            m_midDip.setGains( &m_midDipDb );
+        }
+    }
+    m_midDip.process( m_midDipState, m_nearL.data(), m_nearR.data(), G );
     // The highs tamed (25.11.2026, Tame.h): what the Balance's four slow decibels leave over Rich's calm presence and air.
     m_tame.process( m_nearL.data(), m_nearR.data(), G, cur( ParamIdE::TAME ) );
     followFloor( m_nearL.data(), m_nearR.data(), G );   // Floor (Phase 32): how much of the mix is the floor

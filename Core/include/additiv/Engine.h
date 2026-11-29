@@ -1680,6 +1680,11 @@ private:
     BalanceMatch       m_balance;               ///< the tonal balance (balance, Balance.h)
     TameHighs          m_tame;   ///< the highs over Robert Rich's calm recordings taken down (tame, Tame.h)
     TruePeakLimiter    m_limiter;               ///< the output's true-peak limiter, -1 dBTP (after the soft clip)
+    /// The mids taken down after the tonal balance (29.11.2026, as Noctuary's): a bell at 775 Hz, Q 1.1, -6 dB times
+    /// Balance. By ear its mids carried 56 % of the loudness (Vowel Choir) against Robert Rich's 44 %; Noctuary's listening test chose -6 (hoerprobe2911 C).
+    ToneEq             m_midDip;
+    ToneEq::State      m_midDipState;           ///< its filters' memory
+    float              m_midDipDb = 1.0f;       ///< its gain now (1: not set yet)
     // The Subsonic (29.11.2026, Noctuary's): a fourth-order Butterworth high-pass at 25 Hz, two second-order stages
     Svf                m_subHpL[2];             ///< its two stages, left
     Svf                m_subHpR[2];             ///< its two stages, right

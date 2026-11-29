@@ -2,6 +2,11 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **The conductor at Robert Rich's pace, and fewer mids** (29.11.2026, after Noctuary): Chords mode had exchanged a
+  voice every Autoplay "Every", a median 67 s -- a note lived about five minutes. Now Hold 6 .. 10 s and Event Rate and
+  Every 8 / Density s (Tools/presets/rich_pace.py, run by make_presets.py; the defaults the same), and every note holds
+  at least its attack and 4 s more, so it blooms before it goes. After the tonal balance a bell takes 6 dB at 775 Hz,
+  times Balance (by ear the mids had carried 56 % of the loudness against Rich's 44 %).
 - **A subsonic filter, and the sub as it is heard** (29.11.2026, after Noctuary): a fourth-order Butterworth at 25 Hz
   before the ceiling (there had been nothing but the DC blocker; under 16 Hz Vowel Choir now -61 dB of the whole,
   -37 in a render of 27.11.); the tonal balance and the floor measure the sub from 22.1 Hz, as their references do;
