@@ -2,6 +2,11 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **The chord moves again** (29.11.2026; Rene: "hart dominierende, kaum bewegliche Mitten"). Under the harmonic frame
+  an exchange often found no note at all and the chord stood for minutes (Crimson Giant: 4 new notes of the first
+  conductor in three minutes). The family conductor now relaxes where it found nothing -- the rests waived, the frame a
+  leaning above 200 Hz, the register an octave wider -- and tries every voice that may go: 115 in three minutes. Of 41
+  sampled presets 2 still barely move (low, narrow registers).
 - **The figures and the synthetic near events are gone** (29.11.2026; Rene: "Das klingt einfach Mist. Das sollte wieder
   raus"). The figures (11.11.2026: motifs on loops of their own length in front of the chord; out of the bank since
   25.11.2026) and the near events voiced with their sound (27.11.2026: a Phrase, a Sequence) left the instrument with
