@@ -488,7 +488,12 @@ void NearLayer::read( const float *cur, double rootHz )
     np.m_toDelay2 = g( ParamIdE::FORE_DELAY2 );
     np.m_toCosmos = g( ParamIdE::FORE_COSMOS );
     np.m_proximity = g( ParamIdE::FORE_PROXIMITY );
-    np.m_hold = g( ParamIdE::FORE_HOLD ) >= 0.5f;
+    {   // a recording at its own pitch -- a voice on the radio, wind -- has no melody to hold the harmony for (29.11.2026)
+        const auto type = static_cast<ambient::SourceTypeE>( gi( ParamIdE::FORE_TYPE, 0, ambient::NumSourceTypes - 1 ) );
+        const bool recording = type == ambient::SourceTypeE::CLIP || type == ambient::SourceTypeE::TEXTURE ||
+                               type == ambient::SourceTypeE::STRETCH || type == ambient::SourceTypeE::SPECTRAL;
+        np.m_hold = g( ParamIdE::FORE_HOLD ) >= 0.5f && !( recording && g( ParamIdE::FORE_FOLLOW ) < 0.5f );
+    }
     np.m_glide = g( ParamIdE::FORE_GLIDE );
     np.m_steps = static_cast<int>( std::lround( g( ParamIdE::FORE_STEPS ) ) );
     np.m_stepSeconds = g( ParamIdE::FORE_STEP );

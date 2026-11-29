@@ -2,6 +2,9 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **Hold Brain at most twenty seconds** (29.11.2026, evening): a near event held the conductors for as long as it
+  lasted -- Noctuary's Wind on Mars four minutes; now twenty seconds at the most, and a recording at its own pitch (a
+  voice on the radio, wind) holds them not at all.
 - **The near layer's recordings** (29.11.2026, part two): the 89 near presets that play Noctuary's recordings play
   them from its library where it is installed (AMBIENT_LIBRARY, Documents/Noctuary, ProgramData/Noctuary): a folder a
   pool of up to 48, each its first twenty seconds, a file its first two minutes; an event plays one, never the one
