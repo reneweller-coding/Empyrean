@@ -2,6 +2,9 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **The background stands still under the foreground, and a let-go pitch rests** (29.11.2026, Noctuary's M28): while a
+  near Note or Phrase speaks the conductors neither begin nor let go a note, and an exchange that relaxes keeps the
+  rest of the pitch just let go (it had come straight back).
 - **Noctuary's near layer** (29.11.2026; Rene: "wir nehmen dieselben Near-Toene wie in Noctuary" and "Wie bei
   Noctuary"). In the figures' place: Noctuary's scheduler, its voice and its Near Source -- Flute, Bow, Bowl, Chime,
   Ice, Drops, Murmur, Tube, Krell, Beacon, Morse, Dial, Whistler, Additive, FM and the rest -- its filters and its
