@@ -2,6 +2,11 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **Harmonic and in tune, checked over the whole bank** (30.11.2026, night; Noctuary's PLAN_MOTION M32). A random
+  journey (Labyrinths) had struck nine to eleven pitch classes a minute, as did nearly half the bank: the frame now
+  keeps the mode at every step. No interval more than 40 cents off an equal-tempered one (the 7-limit's wolf fifth,
+  the eleventh and thirteenth harmonics); nothing under 32 Hz (Bohlen-Pierce had put the foundation at 20 Hz, a
+  second conductor two octaves down at 18); Bohlen-Pierce only in the Microtonal journeys.
 - **The harmony moves again** (29.11.2026, night): over 200 Hz the conductors may sound the mode's tones beside the
   chord in force (the chord's own still first; Noctuary's M31). Measured against Robert Rich's recordings Lunar Hall's
   harmony had moved 0.6 times a minute (5.6 before the frame of 25.11.2026), now 3.4 .. 4.3; Looping Carousel 1.4 ->

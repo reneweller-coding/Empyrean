@@ -3071,8 +3071,10 @@ int main( int argc, char **argv )
         }
         check(
             // half (29.11.2026; 0.6 before): a pitch rests thirty seconds again after its release, and at a decision
-            // every two seconds one octave of seven pitches cannot take more -- the light still pulls twenty points
-            seen[0] > 100 && seen[1] > 100 && share[1] > 0.5 && share[1] > share[0] + 0.2,
+            // every two seconds one octave of seven pitches cannot take more -- the light pulled twenty points. Since
+            // M32 (30.11.2026) the frame keeps the mode at every step: the light can no longer pull a pitch beside it
+            // into the band, and it pulls 14 points (35 -> 49 %).
+            seen[0] > 100 && seen[1] > 100 && share[1] > 0.45 && share[1] > share[0] + 0.1,
             "conductor: Follow Light puts the notes where the landscape is bright",
             fmt(
                 "fundamentals in the bright band (200 .. 400 Hz): %.0f %% without, %.0f %% following the light (%d / %d voices seen)",

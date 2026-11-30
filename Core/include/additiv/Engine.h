@@ -1248,6 +1248,18 @@ private:
      * @return the note
      */
     static int foundationNote( int root, int low ) { return low + ( ( ( root - low ) % 12 ) + 12 ) % 12; }
+    static constexpr double FoundationMinHz = 32.0;    ///< the foundation never sounds lower (30.11.2026)
+    static constexpr double FoundationMaxHz = 130.0;   ///< nor higher, where a period lower still stands over the floor
+    /**
+     * @brief The foundation's note where it can be heard (30.11.2026): the same degree a period of the scale up while
+     *        it sounds under FoundationMinHz, a period down while it sounds over FoundationMaxHz and the lower one
+     *        still over FoundationMinHz. Keys that walk a scale degree by degree (Bohlen-Pierce, 146 cents a key)
+     *        had put the octave from C2 two and a half octaves lower: Tilted Mode's and Tangled Corridors' foundation
+     *        sounded at 20 .. 22 Hz, "praktisch keinen Bass".
+     * @param[in] f  the note foundationNote() gives
+     * @return the note to hold
+     */
+    int audibleFoundation( int f ) const;
     /** @brief The foundation follows the root, comes and goes with the conductor and Foundation, and comes back when its voice was taken. */
     void updateFoundation();
     // Phase 32: the floor

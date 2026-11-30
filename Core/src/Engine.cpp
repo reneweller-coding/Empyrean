@@ -1542,6 +1542,17 @@ void Engine::readBrainParams()
     m_bp2.m_holdMax = 2.0f * m_bp.m_holdMax;
     m_bp2.m_low = std::clamp( m_bp.m_low + m_blk.m_brain2Interval, 12, 115 );
     m_bp2.m_high = std::clamp( m_bp.m_high + m_blk.m_brain2Interval, m_bp2.m_low, 120 );
+    // Neither conductor plays under FoundationMinHz (30.11.2026): a second conductor two octaves under the first
+    // (Brain 2 Interval -24) put its notes at 18 Hz, where no speaker plays and no ear hears a pitch -- 70 of 497
+    // presets of the bank had their lowest note under 30 Hz a fifth of the time or more (Sombre Cavern, Verdant Fern).
+    auto audibleRegister = [this]( BrainParams &b )
+    {
+        int      &lo = b.m_low <= b.m_high ? b.m_low : b.m_high;
+        const int hi = std::max( b.m_low, b.m_high );
+        while ( lo < hi && frequencyOf( lo ) < FoundationMinHz ) ++lo;
+    };
+    audibleRegister( m_bp );
+    audibleRegister( m_bp2 );
 
     // The foundation: a voice on the root in the octave from C2 up (from Lowest when the register
     // begins lower); the chord is drawn from a fifth above it (an octave of room at the least), so
@@ -1559,7 +1570,7 @@ void Engine::readBrainParams()
     if ( m_foundation > 0.0f && m_bp.m_on )
     {   // the chord from a fifth above it -- from an octave above when the fifth sounds beside it
         const int hi = std::max( m_bp.m_low, m_bp.m_high );
-        const int f = foundationNote( floorRoot(), m_foundationLow );
+        const int f = audibleFoundation( foundationNote( floorRoot(), m_foundationLow ) );
         // (Spread's fifth and octave share the floor's power and stand under 215 Hz -- the chord is not moved up for
         // them: from an octave over the foundation, as it did on 27.11.2026 for the rest of that day, every chord
         // left the band 125 .. 400 Hz 10 to 15 dB under Robert Rich's, "der Basskoerper fehlt")
@@ -1568,11 +1579,28 @@ void Engine::readBrainParams()
     }
 }
 
+int Engine::audibleFoundation( int f ) const
+{
+    const int step = m_snapKeys ? 12 : std::max( m_scale.m_count, 1 );
+    while ( f + step < 128 && frequencyOf( f ) < FoundationMinHz ) f += step;
+    while ( f - step >= 0 && frequencyOf( f ) > FoundationMaxHz && frequencyOf( f - step ) >= FoundationMinHz )
+        f -= step;
+    return f;
+}
+
 void Engine::updateFoundation()
 {
-    const int want = m_bp.m_on && m_foundation > 0.0f ? foundationNote( floorRoot(), m_foundationLow ) : -1;
-    // Beside it (Phase 32): the sub octave (not under C0) and the fifth.
-    holdFloorVoice( m_floorSubNote, want >= 0 && m_floorSub > 0.0f && want >= 24 ? want - 12 : -1, 2 );
+    const int want =
+        m_bp.m_on && m_foundation > 0.0f ? audibleFoundation( foundationNote( floorRoot(), m_foundationLow ) ) : -1;
+    // Beside it (Phase 32): the sub octave and the fifth. The sub a period of the scale under the foundation, and only
+    // where it can be heard (30.11.2026: never under FoundationMinHz -- Tritave Series' sub, a tritave under its
+    // foundation, had sounded at 16 Hz).
+    const int subStep = m_snapKeys ? 12 : std::max( m_scale.m_count, 1 );
+    holdFloorVoice( m_floorSubNote,
+                    want >= subStep && m_floorSub > 0.0f && frequencyOf( want - subStep ) >= FoundationMinHz
+                        ? want - subStep
+                        : -1,
+                    2 );
     // Spread (27.11.2026, plan M15): the fifth and the octave between 95 and 215 Hz, each held only while its share is
     // wanted (stepSpread's hysteresis: a silent floor voice would take a voice from the conductors). While Spread is up
     // the fifth stands where Spread puts it, whatever the Fifth knob does (a modulated knob changes its level, not its

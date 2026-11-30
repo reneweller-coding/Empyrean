@@ -270,7 +270,8 @@ def self_motion(table, params, f):
     m = sum(w * f[k] for k, w in MOTION.items())
     pace = "auto_rate" if get("auto_mode") == 1 else "brain_rate"
     m += 1.0 - norm(table, pace, get(pace))
-    m += 0.25 * get("figures")
+    if "figures" in table:   # the figures went on 29.11.2026; the table no longer has them
+        m += 0.25 * get("figures")
     return m
 
 
@@ -387,15 +388,22 @@ def main():
     def stillness(n):
         return still_score[n]
 
+    # Bohlen-Pierce (scale 9: thirteen steps to the tritave, no octave, no fifth) only where a journey says it is
+    # microtonal (30.11.2026): Labyrinths' third step was Tangled Corridors, and Rene, a random journey on: "kaum
+    # Praesenz und klingt auch nicht harmonisch". Twelve journeys outside the Microtonal group had such a step.
+    def harmonic(n):
+        return TUNINGS[n][0] != 9
+
     journeys = []
     for group in make_presets.GROUPS:
-        names = groups[group]
+        names = groups[group] if group == "Microtonal" else [n for n in groups[group] if harmonic(n)]
         journeys.append((f"{group} - Journey", journey(f"{group} - Journey", chain(points, spread(points, names, 12), cost), moving, "journey")))
         still = sorted(names, key=lambda n: stillness(n))[:12]
         journeys.append((f"{group} - Night", journey(f"{group} - Night", chain(points, still, cost), moving, "night")))
     for title, family in WHOLE_NIGHTS:
         per = math.ceil(24 / len(family))   # the stillest few of every group in the family
-        still = [n for g in family for n in sorted(groups[g], key=lambda n: stillness(n))[:per]][:24]
+        still = [n for g in family for n in sorted([m for m in groups[g] if harmonic(m) or g == "Microtonal"],
+                                                    key=lambda n: stillness(n))[:per]][:24]
         start = min(still, key=lambda n: stillness(n))
         still.remove(start)
         journeys.append((title, journey(title, chain(points, [start] + still, cost), moving, "night")))
