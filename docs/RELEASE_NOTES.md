@@ -2,6 +2,8 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **No chord for twenty minutes** (30.11.2026, afternoon; Noctuary's PLAN_MOTION M36): a piece that stays on one
+  chord (a still or a field piece) lasts three to six minutes at the most.
 - **The conductors' notes lower** (30.11.2026, midday; Noctuary's PLAN_MOTION M35): they had stood round A4 over
   the floor's bass, a quarter of them over the register's top; now round F4, none over C6. A pitch let go under C5
   rests fifteen seconds, a wide register escapes upward only after twenty silent seconds. About a fifth fewer onsets.
