@@ -41,6 +41,7 @@ TABS = {
     "Cosmos": ["Star", "Black Hole", "Merger", "Scintillation", "Spectral Lines", "Wreck"],
     "Tuning": ["Tuning"],
     "Conductor": ["Conductor", "Floor", "MPE", "Quantum Walk"],
+    "Cast": ["Cast"],
     "Chords": ["Chords"],
     "Near": ["Near Events", "Auto", "Place", "Sequence"],
     "Near Source": ["Near Source", "Model", "Envelope & Filter", "Strike"],

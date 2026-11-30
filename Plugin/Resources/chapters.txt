@@ -194,7 +194,7 @@ Free lets notes come and go on their own timers. Chords (Autoplay) keeps the cho
 
 Lowest - Highest is one bar with two ends, the register the conductor chooses from (the bracket over the keys in the picture is the same); Hold Min - Hold Max likewise, the span a Free note is held. The thin line under Step in the header runs down to the next exchange.
 
-A pitch the conductor lets go rests before it may be chosen again -- nine tenths of the rate (Every in Chords, Rate in Free), thirty seconds at the least (four of its decisions where it hurries) and two minutes at the most: a note let go and struck again a few seconds later is not a new note but the same one, and under a slow attack says nothing. The rest is the pitch's, not the key's, so in a scale where neighbouring keys play one pitch the neighbour rests too.
+A pitch the conductor lets go rests before it may be chosen again -- nine tenths of the rate (Every in Chords, Rate in Free), thirty seconds at the least and two minutes at the most, and half of that under C5, where the mode has few pitches over the bass: a note let go and struck again a few seconds later is not a new note but the same one, and under a slow attack says nothing. The rest is the pitch's, not the key's, so in a scale where neighbouring keys play one pitch the neighbour rests too. When nothing in a wide register is free, the conductor waits rather than leaving it: only after twenty silent seconds does it reach an octave above its Highest.
 
 Who plays: in the picture's corner, on this page and on Chords, the last notes (up to twelve) the conductors began, newest on top -- the time on the instrument's clock, who played it in its colour (Conductor in violet, Brain 2 in pale blue) and the key; when the conductor exchanges a voice, the move ("D3 -> F3").
 
@@ -207,6 +207,14 @@ Follow Light lets the conductors choose where the landscape is bright. Every can
 Brain 2 is a second conductor in the background: its root follows the first one's plus Interval, it plays slowly (Rate 2), few notes (Density 2), deep in the space (Depth 2). The two hear each other: neither takes a note that grates against the other's, nor the very pitch the other is sounding -- that would be one note struck twice.
 
 The quantum walk moves the conductor's root on the Tonnetz -- the pitch classes joined by fifths and by major and minor thirds -- not by dice but as a wave: twelve amplitudes that spread along the joins and interfere. Every Look Every seconds it is looked at, and the root moves to the pitch class where it is found, drawn by how much of the wave is there; the wave is then partly collapsed onto it and walks on, so it remembers where it might have gone. Spread: how far it spreads between two looks -- a little, and the root moves to a neighbour on the Tonnetz; much, and the interference decides, so that some roots come up again and again and others hardly ever.
+
+== The cast | Cast | ==
+
+A piece has two sounds: the preset's own (home) and a guest's -- a preset of the bank that stands near it on the map, which the instrument chooses for you when Cast is on. The conductors' notes go to the one or the other: by register (Registers: that share of the notes, the low ones to sound A, the high ones to sound B) or by conductor (the first conductor's to A, the second's to B). Guest Level sets the guests against home.
+
+With Cast Pieces every piece brings a new pair -- B another guest, A staying one time in two or changing sides in the piece's middle -- and within a piece every section (one to three and a half minutes) gives B another guest again, so the colour turns while the chord goes on. Vary makes every note a little different: brighter or darker, wider or narrower, a slower or quicker swell.
+
+Pieces: Form lets a piece set out, rise and recede -- at its edges fewer notes, darker and farther, at its height the preset as it is. Answer lets the second conductor answer the first, shortly after it speaks. Pace is how often anything begins. A piece that stays on one chord lasts three to six minutes at the most. The picture shows who plays what: home and its guests, this piece's two sounds and the conductors' notes as they sound.
 
 == Chords | Chords | ==
 
