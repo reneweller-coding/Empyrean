@@ -1,6 +1,6 @@
 # Release notes
 
-## Next (built 11.11.2026, not released yet)
+## 1.1.0 (30.11.2026): near events, in tune, and lower
 
 - **No chord for twenty minutes** (30.11.2026, afternoon; Noctuary's PLAN_MOTION M36): a piece that stays on one
   chord (a still or a field piece) lasts three to six minutes at the most.
