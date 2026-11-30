@@ -2138,6 +2138,7 @@ private:
     std::atomic<int> m_castVersion{ 0 };                         ///< bumped by setCastGuests()
     int              m_castSeen = 0;                             ///< the version the renderer took
     Rng              m_castRng;            ///< the cast's dice (its own stream: no guests, the instrument as before)
+    int              m_castSection = 0;    ///< the section of the piece the cast's B was drawn for (M34)
     int              m_castA = 0;          ///< this piece's sound A (the first conductor's, under the split)
     int              m_castB = 1;          ///< and B (the second's, over the split)
     int              m_castPiece = -1;     ///< the piece the two were drawn for (the first conductor's pieceCount())

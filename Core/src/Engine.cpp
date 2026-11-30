@@ -2455,12 +2455,14 @@ int Engine::castFor( int note, int source )
     // becomes a guest other than the old B and A, and A stays one time in two or changes sides -- in the piece's
     // middle (27.11.2026), so the two never change together.
     const int  piece = m_brain.pieceCount();
+    const int  section = m_brain.sectionCount();   // M34
     const bool pieces = cur( ParamIdE::CAST_PIECES ) >= 0.5f;
     if ( !pieces || m_castPiece < 0 )
     {
         m_castA = 0;
         m_castB = ready[0];
         m_castPiece = piece;
+        m_castSection = section;
         m_castAWaits = false;
     }
     else if ( piece == m_castPiece && m_castAWaits && m_brain.piecePhase() >= static_cast<double>( m_castAAt ) )
@@ -2477,9 +2479,19 @@ int Engine::castFor( int note, int source )
         else
             m_castA = 0;
     }
+    else if ( piece == m_castPiece && section != m_castSection )
+    {   // a new section of the piece (M34, 30.11.2026): B another guest, A as it is -- the piece's sound turns within
+        // it, as an album's pieces bring in another instrument
+        m_castSection = section;
+        int pick[CastGuests], m = 0;
+        for ( int k = 0; k < n; ++k )
+            if ( ready[k] != m_castB && ready[k] != m_castA ) pick[m++] = ready[k];
+        if ( m > 0 ) m_castB = pick[std::min( m - 1, static_cast<int>( m_castRng.uniform() * m ) )];
+    }
     else if ( piece != m_castPiece )
     {
         m_castPiece = piece;
+        m_castSection = section;
         const int oldB = m_castB;
         int       pick[CastGuests], m = 0;
         // A: one time in two it changes sides, somewhere between 30 and 70 % of the piece (above)

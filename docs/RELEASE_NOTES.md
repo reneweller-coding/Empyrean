@@ -2,6 +2,8 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **Sections** (30.11.2026, morning; Noctuary's PLAN_MOTION M34): a piece goes through sections of one to three
+  and a half minutes, and at each the cast's second sound becomes another guest.
 - **Harmonic and in tune, checked over the whole bank** (30.11.2026, night; Noctuary's PLAN_MOTION M32). A random
   journey (Labyrinths) had struck nine to eleven pitch classes a minute, as did nearly half the bank: the frame now
   keeps the mode at every step. No interval more than 40 cents off an equal-tempered one (the 7-limit's wolf fifth,
