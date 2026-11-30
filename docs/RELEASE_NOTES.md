@@ -2,6 +2,9 @@
 
 ## Next (built 11.11.2026, not released yet)
 
+- **The conductors' notes lower** (30.11.2026, midday; Noctuary's PLAN_MOTION M35): they had stood round A4 over
+  the floor's bass, a quarter of them over the register's top; now round F4, none over C6. A pitch let go under C5
+  rests fifteen seconds, a wide register escapes upward only after twenty silent seconds. About a fifth fewer onsets.
 - **Sections** (30.11.2026, morning; Noctuary's PLAN_MOTION M34): a piece goes through sections of one to three
   and a half minutes, and at each the cast's second sound becomes another guest.
 - **Harmonic and in tune, checked over the whole bank** (30.11.2026, night; Noctuary's PLAN_MOTION M32). A random

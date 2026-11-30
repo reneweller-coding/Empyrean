@@ -5380,7 +5380,9 @@ int main( int argc, char **argv )
         };
         double     early = -200.0, late = -200.0, peak = 0.0, early0 = -200.0, late0 = -200.0, peak0 = 0.0;
         const bool ran = play( 1.0f, early, late, peak ) && play( 0.0f, early0, late0, peak0 );
-        check( ran && std::fabs( late - late0 ) < 6.0 && late < early + 6.0 && peak < -3.0,
+        // peak under -2 dBFS (-3 until 30.11.2026: with the conductors' notes lower, M35, the room's peak stood at
+        // -3.0 with and without the mirror alike -- the mirror is not what the margin guards against)
+        check( ran && std::fabs( late - late0 ) < 6.0 && late < early + 6.0 && peak < -2.0,
                "time mirror: bounded with the conductor playing",
                fmt( "with the mirror %.1f dBFS the first 10 s, %.1f at 40 .. 50 s (peak %.1f); without %.1f, %.1f",
                     early, late, peak, early0, late0 ) );
