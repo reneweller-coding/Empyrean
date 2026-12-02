@@ -1515,8 +1515,12 @@ ResoGain resoGain( const Reso2 &c, double hz, double sr )
  */
 namespace
 {
-/// The harmonics h of the note's octave below (a mode stands at h / 2 times the note) that sound in renderHelio:
-/// within 14 cents of the grid, none a minor second (or ninth) from another
+/**
+ * @brief Whether a harmonic h of the note's octave below (a mode stands at h / 2 times the note) sounds in renderHelio:
+ *        within 14 cents of the grid, none a minor second (or ninth) from another.
+ * @param[in] h  the harmonic, 1 ..
+ * @return true for a clean one
+ */
 constexpr bool helioClean( int h )
 {
     for ( int c : { 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 16, 18, 20, 24, 27, 32, 36, 40, 48, 54, 64 } )
