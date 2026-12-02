@@ -577,6 +577,12 @@ die Frage, ob sich die neuen deutlich unterscheiden: Weg 2 -- die zu nahen Grupp
   Median −19,4 LUFS (−34,0 .. −1,9); die 301 über −12 LUFS noch einmal bei ihrer eigenen Verstärkung (11 min). 42
   bleiben an der Decke von +12 dB, bis zu 5,2 dB unter dem gemeinsamen Pegel (in der Bank davor 14). Beschreibung (14 s
   Akkord, 25 min) für Karte, Suche, Reisen; die 16384 alten Zeilen Byte für Byte wie zuvor.
+- **Gepegelt in den Presets** (wie Zodiacals Himmel): zwölf Presets ihrer Gruppen je 45 s mit dem Klang und ohne (er
+  hat eigene Würfel, der Rest bleibt Sample für Sample; die Verstärkung des Masters je halbe Sekunde angepasst). Bei den
+  ersten Pegeln lagen die Meteore 28 .. 33 dB unter dem Ganzen (in ihrer eigenen Oktave im Median 13 .. 34), die Ringe
+  21 .. 36, der Pulsar 16 .. 25, Primordial 7 .. 12 (es führt seine Oktave). Meteore +12 dB, Ringe +8, Pulsar +4:
+  danach 16 .. 21, 14 .. 28 und 13 .. 21 dB unter dem Ganzen, in der eigenen Oktave meist hörbar (Median −2 .. −22 dB);
+  das Ganze rührt sich um höchstens 0,4 dB, die gemessenen Pegel bleiben gültig.
 - **Offen:** der Suchtest (66) findet Hollow Voices nicht -- nicht durch diese Phase: die alte Bank wurde am
   11./12.11. beschrieben, seither klingt sie (Nahschicht, tiefere Noten, 29./30.11.) anders, Hollow Voices 6 dB leiser
   (−22,6 gegen −16,4 LUFS beim Akkord). Abhilfe: die 16384 alten neu beschreiben (~2 h auf der Karte), nach Absprache.

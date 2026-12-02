@@ -4607,6 +4607,12 @@ void Engine::renderThroat( float *L, float *R, int n )
 
 // ---- Phase 38 (02.12.2026): four sounds of space the instrument had no means for -- the pulsar, the meteors' radio
 // echoes, the primordial sound, the ring particles. Each on the CPU, into the planes before the effects, on its own dice.
+//
+// Levelled in their presets, not by the selftest alone (02.12.2026, as Zodiacal's sky): twelve presets of their groups
+// rendered 45 s with the sound and without (its dice its own, so the rest stays sample for sample; the master's gain
+// fitted per half second), the sound against the whole -- at the first levels the meteors 28 .. 33 dB under it (in
+// their own octave 13 .. 34), the rings 21 .. 36, the pulsar 16 .. 25, the primordial sound 7 .. 12 (it leads its
+// octave). Meteors +12 dB, rings +8, the pulsar +4; the primordial sound as it was.
 
 namespace
 {
@@ -4615,8 +4621,8 @@ constexpr double PulsarTop = 4000.0;         ///< Hz: where a pulse's dispersed 
 constexpr double PulsarBottom = 120.0;       ///< ... and where it ends
 constexpr double PulsarSweepLeast = 0.003;   ///< s: a sweep at Dispersion 0 (a click) ...
 constexpr double PulsarSweepMost = 1.2;      ///< ... and how much longer at 1 (with Dispersion squared)
-constexpr float  PulsarLevel = 0.9f;         ///< the pulses against a voice (VoiceLevel)
-constexpr float  MeteorLevel = 0.35f;        ///< a meteor's echo against a voice
+constexpr float  PulsarLevel = 1.4f;         ///< the pulses against a voice (VoiceLevel)
+constexpr float  MeteorLevel = 1.4f;         ///< a meteor's echo against a voice
 constexpr double MeteorCentre = 84.0;        ///< MIDI: the echoes' register at Register 0 (C6)
 constexpr float  PrimordialLevel = 0.45f;    ///< the primordial sound against a voice
 /// The acoustic peaks of the microwave background's power spectrum (multipoles about 220, 537, 813, 1120, 1450, 1790)
@@ -4624,7 +4630,7 @@ constexpr float  PrimordialLevel = 0.45f;    ///< the primordial sound against a
 constexpr double PrimRatio[6] = { 1.0, 2.44, 3.70, 5.09, 6.59, 8.14 };
 constexpr double PrimHeight[6] = { 1.0, 0.68, 0.66, 0.46, 0.37, 0.26 };   ///< (see PrimRatio)
 constexpr double PrimPlateau = 0.4;        ///< the Sachs-Wolfe plateau under the first peak, against it
-constexpr float  RingLevel = 0.5f;         ///< a collision against a voice
+constexpr float  RingLevel = 1.25f;        ///< a collision against a voice
 /// The first modes of a small ice grain, inharmonic, as ratios to its lowest, their shares of a collision, and how
 /// much shorter each rings than the lowest
 constexpr float RingRatio[4] = { 1.0f, 1.55f, 2.08f, 2.6f };
