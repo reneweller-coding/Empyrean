@@ -477,6 +477,19 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     for ( Throat &th : m_throats ) th = Throat{};
     m_throatKey[0] = m_throatKey[1] = -1.0f;
     m_throatClock = 0.0;
+    for ( PulsarSweep &p : m_pulses ) p = PulsarSweep{};   // the four sounds of space (Phase 38)
+    m_pulsarPhase = 0.0;
+    m_pulsarScint = 0.0f;
+    for ( MeteorEcho &m : m_meteors ) m = MeteorEcho{};
+    m_meteorWait = 3.0f;
+    m_meteorShower = 0.0f;
+    for ( PrimordialBand &b : m_primBands ) b = PrimordialBand{};
+    for ( auto &z : m_primLow ) z[0] = z[1] = 0.0f;
+    m_primClock = 0.0;
+    m_primLevel = 0.0f;
+    m_clumpsSet = false;
+    for ( RingHit &h : m_hits ) h = RingHit{};
+    m_ringWait = 0.0;
     m_mergerEnv = 0.0f;
     m_journalClock = 30.0f;
     m_pose = HeadsetPose{};
@@ -597,6 +610,8 @@ void Engine::beginPiece( double controlRate )
     for ( Voice &v : m_voices ) v.m_env.setSampleRate( controlRate );
     m_rng.seed( m_cfg.m_seed );
     m_eventRng.seed( m_cfg.m_seed ^ 0x5EAC0DEu );
+    m_skyRng.seed( m_cfg.m_seed ^ 0x5C1E5u );   // the four sounds of space (Phase 38): their own dice
+    m_pulsarPan = 0.5f * m_skyRng.bipolar();
     m_side.seed( m_cfg.m_seed ^ 0xA5A5A5A55A5A5A5Aull );
     m_tide.init( m_side );
     std::fill( std::begin( m_specKey ), std::end( m_specKey ), -1.0f );
@@ -4590,6 +4605,412 @@ void Engine::renderThroat( float *L, float *R, int n )
     }
 }
 
+// ---- Phase 38 (02.12.2026): four sounds of space the instrument had no means for -- the pulsar, the meteors' radio
+// echoes, the primordial sound, the ring particles. Each on the CPU, into the planes before the effects, on its own dice.
+
+namespace
+{
+
+constexpr double PulsarTop = 4000.0;         ///< Hz: where a pulse's dispersed sweep begins ...
+constexpr double PulsarBottom = 120.0;       ///< ... and where it ends
+constexpr double PulsarSweepLeast = 0.003;   ///< s: a sweep at Dispersion 0 (a click) ...
+constexpr double PulsarSweepMost = 1.2;      ///< ... and how much longer at 1 (with Dispersion squared)
+constexpr float  PulsarLevel = 0.9f;         ///< the pulses against a voice (VoiceLevel)
+constexpr float  MeteorLevel = 0.35f;        ///< a meteor's echo against a voice
+constexpr double MeteorCentre = 84.0;        ///< MIDI: the echoes' register at Register 0 (C6)
+constexpr float  PrimordialLevel = 0.45f;    ///< the primordial sound against a voice
+/// The acoustic peaks of the microwave background's power spectrum (multipoles about 220, 537, 813, 1120, 1450, 1790)
+/// as ratios to the first, and their heights (the square roots of D_l: 5700, 2600, 2500, 1200, 800, 380 uK^2)
+constexpr double PrimRatio[6] = { 1.0, 2.44, 3.70, 5.09, 6.59, 8.14 };
+constexpr double PrimHeight[6] = { 1.0, 0.68, 0.66, 0.46, 0.37, 0.26 };   ///< (see PrimRatio)
+constexpr double PrimPlateau = 0.4;        ///< the Sachs-Wolfe plateau under the first peak, against it
+constexpr float  RingLevel = 0.5f;         ///< a collision against a voice
+/// The first modes of a small ice grain, inharmonic, as ratios to its lowest, their shares of a collision, and how
+/// much shorter each rings than the lowest
+constexpr float RingRatio[4] = { 1.0f, 1.55f, 2.08f, 2.6f };
+constexpr float RingShare[4] = { 1.0f, 0.55f, 0.35f, 0.25f };   ///< (see RingRatio)
+
+/**
+ * @brief An RBJ band pass (its peak at 0 dB) and the gain that brings white noise through it to `height` of its own
+ *        level: the band's share of the noise's power is about pi f / (Q fs).
+ * @param[in]  f       its centre, Hz
+ * @param[in]  q       its Q
+ * @param[in]  fs      the sample rate
+ * @param[in]  height  the level wanted, against the noise's
+ * @param[out] b0      the band pass's b0 (b2 is -b0, b1 is 0)
+ * @param[out] a1      its a1
+ * @param[out] a2      its a2
+ * @return the gain
+ */
+float bandFor( double f, double q, double fs, double height, float &b0, float &a1, float &a2 )
+{
+    if ( f >= 0.45 * fs || f <= 10.0 )
+    {
+        b0 = a1 = a2 = 0.0f;
+        return 0.0f;
+    }
+    const double w = 2.0 * 3.14159265358979 * f / fs, alpha = std::sin( w ) / ( 2.0 * q );
+    b0 = static_cast<float>( alpha / ( 1.0 + alpha ) );
+    a1 = static_cast<float>( -2.0 * std::cos( w ) / ( 1.0 + alpha ) );
+    a2 = static_cast<float>( ( 1.0 - alpha ) / ( 1.0 + alpha ) );
+    return static_cast<float>( height / std::sqrt( 3.14159265358979 * f / ( q * fs ) ) );
+}
+
+}   // namespace
+
+int Engine::chordNoteNear( double around )
+{
+    int       chord[ClusterBrain::Slots], more[ClusterBrain::Slots];
+    float     vels[ClusterBrain::Slots];
+    int       n = m_brain.soundingNotes( chord, vels );
+    const int n2 = m_blk.m_brain2 ? m_brain2.soundingNotes( more, vels ) : 0;
+    for ( int k = 0; k < n2 && n < ClusterBrain::Slots; ++k ) chord[n++] = more[k];
+    const int pc = n > 0 ? ( ( chord[m_skyRng.below( n )] % 12 ) + 12 ) % 12 : ( ( m_rootPc % 12 ) + 12 ) % 12;
+    const int base = static_cast<int>( std::floor( around ) );
+    int       note = base - ( ( base - pc ) % 12 + 12 ) % 12;   // the pitch class at or under the register ...
+    if ( around - note > 6.0 ) note += 12;                       // ... or over it, whichever is nearer
+    return std::clamp( note, 0, 127 );
+}
+
+void Engine::renderPulsar( float *L, float *R, int n )
+{
+    const float level = std::clamp( cur( ParamIdE::PULSAR ), 0.0f, 1.0f );
+    bool        any = false;
+    for ( const PulsarSweep &p : m_pulses ) any = any || p.m_on;
+    if ( level <= 0.0f && !any ) return;
+    const double fs = static_cast<double>( m_cfg.m_sampleRate ), dt = n / fs;
+    double       period = std::clamp( static_cast<double>( cur( ParamIdE::PULSAR_PERIOD ) ), 0.02, 4.0 );
+    if ( cur( ParamIdE::PULSAR_TUNE ) >= 0.5f )
+    {   // the octave of the root (the one from C2) nearest the beam's rate: a fast pulsar hums on the chord
+        const double root = frequencyOf( 36 + ( ( m_rootPc % 12 ) + 12 ) % 12 );
+        period = 1.0 / ( root * std::exp2( std::round( std::log2( 1.0 / ( period * root ) ) ) ) );
+    }
+    const double dm = std::clamp( static_cast<double>( cur( ParamIdE::PULSAR_DM ) ), 0.0, 1.0 );
+    const double len = PulsarSweepLeast + PulsarSweepMost * dm * dm;
+    const float  nulling = std::clamp( cur( ParamIdE::PULSAR_NULLING ), 0.0f, 1.0f );
+    // the interstellar scintillation: the pulses' level wanders over some seconds
+    m_pulsarScint += static_cast<float>( -m_pulsarScint * dt / 6.0 +
+                                         std::sqrt( 2.0 * dt / 6.0 ) * 1.7320508 * m_skyRng.bipolar() );
+    const float scint = std::exp( 0.5f * std::clamp( m_pulsarScint, -2.0f, 2.0f ) );
+    // sweeps that overlap add their powers: each the softer
+    const float  k = static_cast<float>( PulsarLevel * VoiceLevel / std::sqrt( std::max( 1.0, len / period ) ) );
+    const double top2 = 1.0 / ( PulsarTop * PulsarTop ), span2 = 1.0 / ( PulsarBottom * PulsarBottom ) - top2;
+    for ( int s = 0; s < n; ++s )
+    {
+        if ( level > 0.0f && ( m_pulsarPhase += 1.0 / ( period * fs ) ) >= 1.0 )
+        {
+            m_pulsarPhase -= 1.0;
+            if ( m_skyRng.uniform() >= 0.5f * nulling )   // a pulse the beam leaves out now and then
+            {
+                PulsarSweep *slot = &m_pulses[0];
+                for ( PulsarSweep &p : m_pulses )
+                {
+                    if ( !p.m_on )
+                    {
+                        slot = &p;
+                        break;
+                    }
+                    if ( p.m_t > slot->m_t ) slot = &p;   // all sounding: the oldest gives way
+                }
+                const float jitter = std::exp( 0.6f * nulling * ( m_skyRng.bipolar() + m_skyRng.bipolar() ) );
+                *slot = PulsarSweep{ true, 0.0, len, 0.0, level * jitter * scint };
+            }
+        }
+        float v = 0.0f;
+        for ( PulsarSweep &p : m_pulses )
+        {
+            if ( !p.m_on ) continue;
+            if ( p.m_t >= p.m_len )
+            {
+                p.m_on = false;
+                continue;
+            }
+            // t(f) = len (f^-2 - top^-2) / (bottom^-2 - top^-2): the highs first, the lows drawn out
+            const double u = p.m_t / p.m_len, q = top2 + u * span2, f = 1.0 / std::sqrt( q );
+            p.m_phase += 2.0 * 3.14159265358979 * f / fs;
+            if ( p.m_phase > 6.283185307179586 ) p.m_phase -= 6.283185307179586;
+            // a millisecond in, its last tenth out; f^0.3 so the lows, where it lingers, do not drown the rest
+            const double env = std::min( 1.0, p.m_t * 1000.0 ) * std::min( 1.0, ( 1.0 - u ) * 10.0 ) *
+                               std::pow( q * 1.0e6, -0.15 );
+            v += p.m_amp * static_cast<float>( env * std::sin( p.m_phase ) );
+            p.m_t += 1.0 / fs;
+        }
+        v *= k;
+        L[s] += v * ( 1.0f - m_pulsarPan ) * 0.5f;
+        R[s] += v * ( 1.0f + m_pulsarPan ) * 0.5f;
+    }
+}
+
+void Engine::renderMeteors( float *L, float *R, int n )
+{
+    const float level = std::clamp( cur( ParamIdE::METEORS ), 0.0f, 1.0f );
+    bool        any = false;
+    for ( const MeteorEcho &m : m_meteors ) any = any || m.m_on;
+    if ( level <= 0.0f && !any ) return;
+    const double fs = static_cast<double>( m_cfg.m_sampleRate ), dt = n / fs;
+    if ( level > 0.0f )
+    {
+        // a shower comes in swells: a slow walk of unit spread, Shower deep, its mean rate kept (e^(a x - a^2 / 2))
+        const float shower = 1.2f * std::clamp( cur( ParamIdE::METEOR_SHOWER ), 0.0f, 1.0f );
+        m_meteorShower += static_cast<float>( -m_meteorShower * dt / 40.0 +
+                                              std::sqrt( 2.0 * dt / 40.0 ) * 1.7320508 * m_skyRng.bipolar() );
+        const float rate = std::max( 0.1f, cur( ParamIdE::METEOR_RATE ) ) *
+                           std::exp( shower * std::clamp( m_meteorShower, -2.5f, 2.5f ) - 0.5f * shower * shower );
+        if ( ( m_meteorWait -= static_cast<float>( dt ) ) <= 0.0f )
+        {
+            m_meteorWait = -60.0f / rate * std::log( std::max( 1.0e-6f, m_skyRng.uniform() ) );
+            MeteorEcho *slot = &m_meteors[0];
+            for ( MeteorEcho &m : m_meteors )
+            {
+                if ( !m.m_on )
+                {
+                    slot = &m;
+                    break;
+                }
+                if ( m.m_t > slot->m_t ) slot = &m;
+            }
+            // its carrier a note of the chord, within an octave of the register; the head's Doppler falling onto it;
+            // a share of them overdense -- a trail that holds, ripples as it forms, drifts with the wind
+            const float  trail = std::clamp( cur( ParamIdE::METEOR_TRAIL ), 0.0f, 1.0f );
+            const double around =
+                MeteorCentre + 12.0 * cur( ParamIdE::METEOR_PITCH ) + 12.0 * ( m_skyRng.uniform() - 0.5 );
+            const bool over = m_skyRng.uniform() < trail;
+            MeteorEcho m;
+            m.m_on = true;
+            m.m_f = frequencyOf( chordNoteNear( around ) );
+            m.m_head = 0.04 + 0.25 * m_skyRng.uniform();
+            m.m_doppler = 0.02 + 0.08 * m_skyRng.uniform();
+            m.m_hold = over ? 0.5 + ( 1.5 + 6.0 * trail ) * m_skyRng.uniform() : 0.0;
+            m.m_tau = over ? 0.4 + 0.8 * m_skyRng.uniform() : 0.06 + 0.3 * m_skyRng.uniform();
+            m.m_drift = over ? 0.003 * m_skyRng.bipolar() : 0.0;   // five cents at most
+            m.m_amp = level * ( 0.35f + 0.65f * m_skyRng.uniform() );
+            m.m_pan = 0.7f * m_skyRng.bipolar();
+            *slot = m;
+        }
+    }
+    const float k = MeteorLevel * VoiceLevel;
+    for ( int s = 0; s < n; ++s )
+    {
+        float l = 0.0f, r = 0.0f;
+        for ( MeteorEcho &m : m_meteors )
+        {
+            if ( !m.m_on ) continue;
+            double f = m.m_f, a;
+            if ( m.m_t < m.m_head )
+            {   // the head echo: its Doppler falling onto the carrier, growing as it nears
+                const double u = m.m_t / m.m_head;
+                f *= 1.0 + m.m_doppler * ( 1.0 - u ) * ( 1.0 - u );
+                a = std::min( 1.0, m.m_t * 200.0 ) * ( 0.3 + 0.7 * u );
+            }
+            else
+            {
+                const double t = m.m_t - m.m_head;
+                if ( t < m.m_hold )
+                {   // an overdense trail: Fresnel's ripple as it forms, a slow fading, the wind's drift
+                    a = 1.0 + 0.4 * std::exp( -t / 0.25 ) * std::cos( 2.0 * 3.14159265358979 * 6.0 * std::sqrt( t ) ) +
+                        0.15 * std::sin( 2.0 * 3.14159265358979 * 0.7 * t );
+                    f *= 1.0 + m.m_drift * t / m.m_hold;
+                }
+                else
+                {
+                    const double after = t - m.m_hold;
+                    if ( after > 6.0 * m.m_tau )
+                    {
+                        m.m_on = false;
+                        continue;
+                    }
+                    a = std::exp( -after / m.m_tau );
+                    if ( m.m_hold > 0.0 ) f *= 1.0 + m.m_drift;
+                }
+            }
+            m.m_phase += 2.0 * 3.14159265358979 * f / fs;
+            if ( m.m_phase > 6.283185307179586 ) m.m_phase -= 6.283185307179586;
+            const float v = m.m_amp * static_cast<float>( a * std::sin( m.m_phase ) );
+            l += v * ( 1.0f - m.m_pan ) * 0.5f;
+            r += v * ( 1.0f + m.m_pan ) * 0.5f;
+            m.m_t += 1.0 / fs;
+        }
+        L[s] += k * l;
+        R[s] += k * r;
+    }
+}
+
+void Engine::renderPrimordial( float *L, float *R, int n )
+{
+    const float  level = std::clamp( cur( ParamIdE::PRIMORDIAL ), 0.0f, 1.0f );
+    const double fs = static_cast<double>( m_cfg.m_sampleRate ), dt = n / fs;
+    // the level glides (half a second): switched off, it does not break off
+    m_primLevel += ( level - m_primLevel ) * static_cast<float>( 1.0 - std::exp( -dt / 0.5 ) );
+    if ( level <= 0.0f && m_primLevel < 1.0e-4f )
+    {
+        m_primLevel = 0.0f;
+        return;
+    }
+    // Two layers half an epoch apart, each falling from Expansion's two octaves over the root (the octave from C3)
+    // onto it and fading in and out as it falls (sin^2): the roar sinks for ever and never jumps.
+    const double epoch = std::clamp( static_cast<double>( cur( ParamIdE::PRIMORDIAL_TIME ) ), 20.0, 600.0 );
+    const double fall = std::clamp( static_cast<double>( cur( ParamIdE::PRIMORDIAL_FALL ) ), 0.0, 1.0 );
+    const double peaks = std::clamp( static_cast<double>( cur( ParamIdE::PRIMORDIAL_PEAKS ) ), 0.0, 1.0 );
+    const double q = 1.0 + 9.0 * peaks * peaks;
+    const double root = frequencyOf( 48 + ( ( m_rootPc % 12 ) + 12 ) % 12 );
+    m_primClock = std::fmod( m_primClock + dt / epoch, 1.0 );
+    float w[2], low[2], lowGain[2];
+    for ( int layer = 0; layer < 2; ++layer )
+    {
+        const double u = std::fmod( m_primClock + 0.5 * layer, 1.0 );
+        const double s = std::sin( 3.14159265358979 * u );
+        w[layer] = static_cast<float>( s * s );
+        const double f1 = root * std::exp2( 2.0 * fall * ( 1.0 - u ) );
+        for ( int b = 0; b < 6; ++b )
+        {
+            PrimordialBand &band = m_primBands[static_cast<size_t>( 6 * layer + b )];
+            band.m_gain = bandFor( f1 * PrimRatio[b], q, fs, PrimHeight[b], band.m_b0, band.m_a1, band.m_a2 );
+        }
+        // the plateau: a one-pole low pass at half the first peak, its noise brought to PrimPlateau
+        const double a = std::exp( -2.0 * 3.14159265358979 * 0.5 * f1 / fs );
+        low[layer] = static_cast<float>( a );
+        lowGain[layer] = static_cast<float>( PrimPlateau / std::sqrt( ( 1.0 - a ) / ( 1.0 + a ) ) * ( 1.0 - a ) );
+    }
+    double norm = 0.0;
+    for ( double h : PrimHeight ) norm += h * h;
+    norm = std::sqrt( norm + PrimPlateau * PrimPlateau );
+    const float k = static_cast<float>( PrimordialLevel * VoiceLevel / norm * 1.7320508 );   // the noise's 1 / RMS
+    for ( int s = 0; s < n; ++s )
+    {
+        float out[2] = {};
+        for ( int c = 0; c < 2; ++c )
+        {
+            const float x = m_skyRng.bipolar();   // each ear its own noise: the roar is wide
+            for ( int layer = 0; layer < 2; ++layer )
+            {
+                float y = 0.0f;
+                for ( int b = 0; b < 6; ++b )
+                {
+                    PrimordialBand &band = m_primBands[static_cast<size_t>( 6 * layer + b )];
+                    if ( band.m_gain <= 0.0f ) continue;
+                    float      *z = band.m_z[c];
+                    const float o = band.m_b0 * x + z[0];
+                    z[0] = -band.m_a1 * o + z[1];
+                    z[1] = -band.m_b0 * x - band.m_a2 * o;
+                    y += band.m_gain * o;
+                }
+                m_primLow[layer][c] = low[layer] * m_primLow[layer][c] + lowGain[layer] * x;
+                out[c] += w[layer] * ( y + m_primLow[layer][c] );
+            }
+        }
+        L[s] += k * m_primLevel * out[0];
+        R[s] += k * m_primLevel * out[1];
+    }
+}
+
+void Engine::renderRings( float *L, float *R, float *farL, float *farR, int n )
+{
+    const float level = std::clamp( cur( ParamIdE::RINGS ), 0.0f, 1.0f );
+    bool        any = false;
+    for ( const RingHit &h : m_hits ) any = any || h.m_on;
+    if ( level <= 0.0f && !any ) return;
+    const double fs = static_cast<double>( m_cfg.m_sampleRate ), dt = n / fs;
+    if ( !m_clumpsSet )
+    {   // the ring's clumps: each at its radius, somewhere round
+        for ( RingClump &c : m_clumps )
+            c = RingClump{ 6.283185307179586 * m_skyRng.uniform(), m_skyRng.uniform(), 0.3f + 0.7f * m_skyRng.uniform() };
+        m_clumpsSet = true;
+    }
+    // Kepler's shear: the outer edge once round in 150 s at Shear 0 and 15 s at 1; the inner edge eight times faster
+    const double shear = std::clamp( static_cast<double>( cur( ParamIdE::RING_SHEAR ) ), 0.0, 1.0 );
+    const double outer = 6.283185307179586 / ( 150.0 - 135.0 * shear );
+    for ( RingClump &c : m_clumps )
+        c.m_angle = std::fmod( c.m_angle + outer * std::pow( 0.25 + 0.75 * c.m_radius, -1.5 ) * dt, 6.283185307179586 );
+    if ( level > 0.0f )
+    {
+        const double density = std::max( 0.5, static_cast<double>( cur( ParamIdE::RING_DENSITY ) ) );
+        const float  clumps = std::clamp( cur( ParamIdE::RING_CLUMPS ), 0.0f, 1.0f );
+        const float  size = std::clamp( cur( ParamIdE::RING_SIZE ), 0.0f, 1.0f );
+        float        total = 0.0f;
+        for ( const RingClump &c : m_clumps ) total += c.m_weight;
+        m_ringWait -= dt;
+        for ( int guard = 0; m_ringWait <= 0.0 && guard < 64; ++guard )
+        {
+            m_ringWait += -std::log( std::max( 1.0e-6, static_cast<double>( m_skyRng.uniform() ) ) ) / density;
+            // in a clump (Clumps of them) or anywhere round; its place heard: the side by the sine, behind farther
+            double angle = 6.283185307179586 * m_skyRng.uniform();
+            if ( m_skyRng.uniform() < clumps )
+            {
+                float pick = m_skyRng.uniform() * total;
+                for ( const RingClump &c : m_clumps )
+                    if ( ( pick -= c.m_weight ) <= 0.0f )
+                    {
+                        angle = c.m_angle + 0.15 * m_skyRng.bipolar();
+                        break;
+                    }
+            }
+            RingHit *slot = &m_hits[0];
+            for ( RingHit &h : m_hits )
+            {
+                if ( !h.m_on )
+                {
+                    slot = &h;
+                    break;
+                }
+                if ( h.m_left < slot->m_left ) slot = &h;   // all ringing: the nearest to its end gives way
+            }
+            // its grain's lowest mode a note of the chord: high for small grains (C7 at Size 0, C5 at 1)
+            const double f0 = frequencyOf( chordNoteNear( 96.0 - 24.0 * size + 6.0 * m_skyRng.bipolar() ) );
+            const float  amp = level * std::exp( 0.5f * ( m_skyRng.bipolar() + m_skyRng.bipolar() ) );
+            const double ring = 0.12 * ( 0.6 + 0.8 * m_skyRng.uniform() );   // s: T60 of the lowest mode
+            RingHit      h;
+            h.m_on = true;
+            for ( int m = 0; m < 4; ++m )
+            {
+                const double f = f0 * RingRatio[m];
+                const double r =
+                    f < 0.45 * fs ? std::exp( -6.907755 / ( ring * std::pow( RingRatio[m], -0.7 ) * fs ) ) : 0.0;
+                h.m_cr[m] = static_cast<float>( r * std::cos( 2.0 * 3.14159265358979 * f / fs ) );
+                h.m_ci[m] = static_cast<float>( r * std::sin( 2.0 * 3.14159265358979 * f / fs ) );
+                h.m_re[m] = amp * RingShare[m] * ( m_skyRng.uniform() < 0.5f ? -1.0f : 1.0f );
+                h.m_im[m] = 0.0f;
+            }
+            const double behind = 0.5 - 0.5 * std::cos( angle );
+            h.m_pan = static_cast<float>( 0.9 * std::sin( angle ) );
+            h.m_near = static_cast<float>( 1.0 - 0.7 * behind );
+            h.m_far = static_cast<float>( 0.7 * behind );
+            h.m_left = static_cast<int>( ring * fs );
+            *slot = h;
+        }
+    }
+    const float k = RingLevel * VoiceLevel;
+    for ( int s = 0; s < n; ++s )
+    {
+        float nl = 0.0f, nr = 0.0f, fl = 0.0f, fr = 0.0f;
+        for ( RingHit &h : m_hits )
+        {
+            if ( !h.m_on ) continue;
+            if ( --h.m_left < 0 )
+            {
+                h.m_on = false;
+                continue;
+            }
+            float y = 0.0f;
+            for ( int m = 0; m < 4; ++m )
+            {   // each mode a complex one-pole turning and dying; heard its imaginary part (from zero: no click)
+                const float re = h.m_re[m] * h.m_cr[m] - h.m_im[m] * h.m_ci[m];
+                h.m_im[m] = h.m_re[m] * h.m_ci[m] + h.m_im[m] * h.m_cr[m];
+                h.m_re[m] = re;
+                y += h.m_im[m];
+            }
+            const float l = y * ( 1.0f - h.m_pan ) * 0.5f, r = y * ( 1.0f + h.m_pan ) * 0.5f;
+            nl += h.m_near * l;
+            nr += h.m_near * r;
+            fl += h.m_far * l;
+            fr += h.m_far * r;
+        }
+        L[s] += k * nl;
+        R[s] += k * nr;
+        farL[s] += k * fl;
+        farR[s] += k * fr;
+    }
+}
+
 void Engine::stepNight( float dt )
 {
     auto glide = [dt]( float &v, float want, float tau )
@@ -6544,6 +6965,10 @@ void Engine::renderBlock()
     renderWreck( m_nearL.data(), m_nearR.data(), G );     // the wreck (Phase 34), into the near plane as the voices
     renderMagneto( m_nearL.data(), m_nearR.data(), G );   // the magnetosphere and the throats (Phase 35), likewise
     renderThroat( m_nearL.data(), m_nearR.data(), G );
+    renderPulsar( m_nearL.data(), m_nearR.data(), G );   // the four sounds of space (Phase 38), likewise
+    renderMeteors( m_nearL.data(), m_nearR.data(), G );
+    renderPrimordial( m_nearL.data(), m_nearR.data(), G );
+    renderRings( m_nearL.data(), m_nearR.data(), m_farL.data(), m_farR.data(), G );
     // The near layer (29.11.2026): Noctuary's voices, on the CPU, into the planes as the card's voices are; their Dry
     // share waits for the end of the effects, their sends for the second echo and the far hall.
     for ( std::vector<float> *b : { &m_nearDryL, &m_nearDryR, &m_nearSendL, &m_nearSendR, &m_nearHallL, &m_nearHallR } )

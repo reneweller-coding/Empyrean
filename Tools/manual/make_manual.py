@@ -39,6 +39,7 @@ TABS = {
     "Weather": ["Wind", "Chimes", "Rain", "Leaves", "Surf"],
     "Night": ["Aeolian Harp", "Thunder", "Singing Ice", "Night Chorus", "Night", "Magnetosphere"],
     "Cosmos": ["Star", "Black Hole", "Merger", "Scintillation", "Spectral Lines", "Wreck"],
+    "Sky": ["Pulsar", "Meteors", "Primordial", "Ring Particles"],
     "Tuning": ["Tuning"],
     "Conductor": ["Conductor", "Floor", "MPE", "Quantum Walk"],
     "Cast": ["Cast"],

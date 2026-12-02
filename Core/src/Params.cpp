@@ -617,6 +617,26 @@ const std::array<ParamDesc, NumParams> Table = { {
     F( ParamIdE::FORE_COSMOS, "fore_cosmos", "To Hall", "Near Events", 0.f, 1.f, 0.f, 1.f, "" ),
     F( ParamIdE::FORE_GAIN, "fore_gain", "Gain", "Near Events", -24.f, 36.f, 0.f, 1.f, "dB" ),
     B( ParamIdE::FORE_NIGHT, "fore_night", "Night", "Near Events", true ),
+    // Phase 38 (02.12.2026): four sounds of space
+    F( ParamIdE::PULSAR, "pulsar", "Pulsar", "Pulsar", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::PULSAR_PERIOD, "pulsar_period", "Period", "Pulsar", 0.02f, 4.f, 0.5f, 0.3f, "s" ),
+    F( ParamIdE::PULSAR_DM, "pulsar_dm", "Dispersion", "Pulsar", 0.f, 1.f, 0.3f, 1.f, "" ),
+    F( ParamIdE::PULSAR_NULLING, "pulsar_nulling", "Nulling", "Pulsar", 0.f, 1.f, 0.2f, 1.f, "" ),
+    B( ParamIdE::PULSAR_TUNE, "pulsar_tune", "Tuned", "Pulsar", true ),
+    F( ParamIdE::METEORS, "meteors", "Meteors", "Meteors", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::METEOR_RATE, "meteor_rate", "Rate", "Meteors", 0.5f, 60.f, 6.f, 0.5f, "/min" ),
+    F( ParamIdE::METEOR_TRAIL, "meteor_trail", "Trails", "Meteors", 0.f, 1.f, 0.4f, 1.f, "" ),
+    F( ParamIdE::METEOR_PITCH, "meteor_pitch", "Register", "Meteors", -2.f, 1.f, 0.f, 1.f, "oct" ),
+    F( ParamIdE::METEOR_SHOWER, "meteor_shower", "Shower", "Meteors", 0.f, 1.f, 0.3f, 1.f, "" ),
+    F( ParamIdE::PRIMORDIAL, "primordial", "Primordial", "Primordial", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::PRIMORDIAL_FALL, "primordial_fall", "Expansion", "Primordial", 0.f, 1.f, 0.5f, 1.f, "" ),
+    F( ParamIdE::PRIMORDIAL_TIME, "primordial_time", "Epoch", "Primordial", 20.f, 600.f, 120.f, 0.5f, "s" ),
+    F( ParamIdE::PRIMORDIAL_PEAKS, "primordial_peaks", "Peaks", "Primordial", 0.f, 1.f, 0.5f, 1.f, "" ),
+    F( ParamIdE::RINGS, "rings", "Ring Particles", "Ring Particles", 0.f, 1.f, 0.f, 1.f, "" ),
+    F( ParamIdE::RING_DENSITY, "ring_density", "Collisions", "Ring Particles", 2.f, 400.f, 40.f, 0.4f, "/s" ),
+    F( ParamIdE::RING_SIZE, "ring_size", "Grain Size", "Ring Particles", 0.f, 1.f, 0.5f, 1.f, "" ),
+    F( ParamIdE::RING_SHEAR, "ring_shear", "Shear", "Ring Particles", 0.f, 1.f, 0.5f, 1.f, "" ),
+    F( ParamIdE::RING_CLUMPS, "ring_clumps", "Clumps", "Ring Particles", 0.f, 1.f, 0.5f, 1.f, "" ),
 } };
 
 }   // namespace

@@ -1,5 +1,20 @@
 # Release notes
 
+## Next (not released yet)
+
+- **Space: 3072 new presets in three sections** (02.12.2026): Worlds & Moons (Coronal Rain to Binary Suns), Ships &
+  Voyages (Station Nights to Starship Wakes) and Deep Time (First Light to Last Stars) -- 48 groups, 19456 presets in
+  all. Four new sound generators play in them: a **Pulsar** (dispersed pulses sweeping past, humming on the chord when
+  fast, ticking when slow), **Meteors** (radio echoes of meteors: the head echo's Doppler, then the trail), the
+  **Primordial** sound (noise through the acoustic peaks of the cosmic microwave background, sinking as the universe
+  expands) and **Ring Particles** (ice grains of a planetary ring colliding in clumps that circle the listener). They
+  have a page of their own, Sky (after Cosmos).
+- **Six Voyages and three whole nights** (02.12.2026): Through the Solar System, A Sun's Life, A Giant's Death, The
+  Long Mission, Deep Time and Under the Night Sky tell a story group by group; 636 journeys in all.
+- **The browser shows every section** (02.12.2026): it had listed only the first ten.
+- **Near melodies as a change, not a constant** (02.12.2026; Noctuary's PLAN_MOTION M37): a near Sequence or Phrase
+  plays for 32 seconds at the most, then the near layer rests at least three times as long.
+
 ## 1.1.0 (30.11.2026): near events, in tune, and lower
 
 - **No chord for twenty minutes** (30.11.2026, afternoon; Noctuary's PLAN_MOTION M36): a piece that stays on one

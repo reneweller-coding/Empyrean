@@ -16,12 +16,13 @@ namespace
 {
 
 /** @brief The bank's sections, as the menu sections them. */
-const char *const Sections[16] = { "Sounds",           "Living Systems",    "Sleep Concerts",
+const char *const Sections[additiv::NumPresetGroups / 16] = { "Sounds",           "Living Systems",    "Sleep Concerts",
                                    "Visions",          "Swarms & Currents", "Halls & Orbits",
                                    "Harmonic Lives",   "Dreams & Phantoms", "Weather & Growth",
                                    "Rooms & Topology", "Night & Illusions", "Chorus & Mirrors",
                                    "Deep Floors",      "Stars & Gravity",   "Light & Depth",
-                                   "Plasma & Voice" };
+                                   "Plasma & Voice",   "Worlds & Moons",    "Ships & Voyages",
+                                   "Deep Time" };
 /** @brief The traits' ends. */
 const char *const TraitLow[4] = { "darker", "stiller", "narrower", "purer" };
 const char *const TraitHigh[4] = { "brighter", "more moving", "wider", "airier" };   ///< and their other ends
@@ -391,7 +392,7 @@ void PresetBrowser::open()
     m_categories.push_back( { "Never again", 6, 0 } );
     m_categories.push_back( { "Recently played", 2, 0 } );
     m_categories.push_back( { "Yours", 3, 0 } );
-    for ( int s = 0; s < 10; ++s )
+    for ( int s = 0; s < additiv::NumPresetGroups / 16; ++s )   // every section (it stopped at ten until 02.12.2026)
     {
         m_categories.push_back( { Sections[s], 4, s } );
         for ( int g = s * 16; g < ( s + 1 ) * 16 && g < additiv::NumPresetGroups; ++g )

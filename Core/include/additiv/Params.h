@@ -496,6 +496,26 @@ enum class ParamIdE : int
     FORE_COSMOS,         ///< 0 .. 1: Noctuary's send into its Cosmos; here into the far plane's hall (added)
     FORE_GAIN,           ///< dB: the foreground's own gain
     FORE_NIGHT,          ///< switch: the night guard -- a fade-in and a level per near preset (NearNight.inc)
+    // Phase 38 (02.12.2026): four sounds of space (Engine::renderPulsar, renderMeteors, renderPrimordial, renderRings)
+    PULSAR,              ///< 0 .. 1: a pulsar's beam sweeping past, every pulse dispersed by the plasma on its way
+    PULSAR_PERIOD,       ///< s: its turn, 0.02 .. 4
+    PULSAR_DM,           ///< 0 .. 1: its dispersion -- a pulse a click (0) .. a falling sweep of 1.2 s (1)
+    PULSAR_NULLING,      ///< 0 .. 1: pulses left out, the others' levels jittering
+    PULSAR_TUNE,         ///< switch: its rate an octave of the root, so a fast pulsar hums on the chord
+    METEORS,             ///< 0 .. 1: meteors' radio echoes -- the head's Doppler, the trail on a note of the chord
+    METEOR_RATE,         ///< /min: meteors
+    METEOR_TRAIL,        ///< 0 .. 1: the overdense trails' share and length (they hold, ripple, drift)
+    METEOR_PITCH,        ///< oct: the echoes' register against C6
+    METEOR_SHOWER,       ///< 0 .. 1: how far the rate swells and ebbs (a shower)
+    PRIMORDIAL,          ///< 0 .. 1: the primordial sound -- noise through the microwave background's acoustic peaks
+    PRIMORDIAL_FALL,     ///< 0 .. 1: how far it sinks as space expands (two octaves onto the root at 1)
+    PRIMORDIAL_TIME,     ///< s: one fall, 20 .. 600
+    PRIMORDIAL_PEAKS,    ///< 0 .. 1: the peaks' sharpness, a broad roar (0) .. singing (1)
+    RINGS,               ///< 0 .. 1: a ring's ice grains colliding as their clumps orbit round the listener
+    RING_DENSITY,        ///< /s: collisions
+    RING_SIZE,           ///< 0 .. 1: the grains' size (their register: C7 small .. C5 large)
+    RING_SHEAR,          ///< 0 .. 1: how fast the clumps orbit (the inner ones faster, as Kepler has it)
+    RING_CLUMPS,         ///< 0 .. 1: how many of the collisions are in the clumps (the rest anywhere round)
     COUNT       ///< number of parameters
 };
 

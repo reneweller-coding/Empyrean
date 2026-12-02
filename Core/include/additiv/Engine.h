@@ -1725,6 +1725,56 @@ private:
      */
     void renderThroat( float *L, float *R, int n );
     /**
+     * @brief The pulsar, sample by sample (Phase 38), added to the near plane before the effects: a beam sweeping past
+     *        every Period, each pulse arriving dispersed by the plasma on its way -- its highs first, its lows later,
+     *        t(f) = T (f^-2 - top^-2) / (bottom^-2 - top^-2), a falling sweep T long (Dispersion) --, some pulses left
+     *        out and the others' levels jittering (Nulling), all of them twinkling slowly (scintillation); Tuned puts
+     *        its rate on an octave of the root, so a fast pulsar hums on the chord.
+     * @param[in,out] L  left
+     * @param[in,out] R  right
+     * @param[in]     n  samples
+     */
+    void renderPulsar( float *L, float *R, int n );
+    /**
+     * @brief Meteors as a radio hears their echoes (Phase 38), added to the near plane: a Poisson stream at Rate a
+     *        minute swelling with the shower; each a head echo whose Doppler falls onto its carrier -- a note of the
+     *        chord in the register -- and then the trail on the carrier: underdense it dies in a tenth of a second or
+     *        so, overdense (Trails) it holds for seconds, ripples as it forms (Fresnel), fades and drifts with the wind.
+     * @param[in,out] L  left
+     * @param[in,out] R  right
+     * @param[in]     n  samples
+     */
+    void renderMeteors( float *L, float *R, int n );
+    /**
+     * @brief The primordial sound (Phase 38), added to the near plane: noise through the acoustic peaks of the
+     *        microwave background's power spectrum -- six band passes at 1, 2.44, 3.70, 5.09, 6.59, 8.14 times the first
+     *        peak, as high as the spectrum's, over the Sachs-Wolfe plateau --, the first on the root (the octave from
+     *        C3); as space expands it sinks, two layers half an epoch apart each falling and fading in and out.
+     * @param[in,out] L  left
+     * @param[in,out] R  right
+     * @param[in]     n  samples
+     */
+    void renderPrimordial( float *L, float *R, int n );
+    /**
+     * @brief A ring's ice grains colliding (Phase 38), into the near and the far plane: clumps orbit the listener,
+     *        the inner ones faster (Kepler's shear), and the collisions -- a Poisson stream, Clumps of them in the
+     *        clumps -- ring in four inharmonic modes of a grain, its lowest a note of the chord (Grain Size its register),
+     *        heard where they are: the side by the sine of their place, behind farther off.
+     * @param[in,out] L     left, near
+     * @param[in,out] R     right, near
+     * @param[in,out] farL  left, far
+     * @param[in,out] farR  right, far
+     * @param[in]     n     samples
+     */
+    void renderRings( float *L, float *R, float *farL, float *farR, int n );
+    /**
+     * @brief A note of the chord near a register (Phase 38): one of the pitch classes the conductors sound (the root's
+     *        where they sound none), drawn on the sounds' own dice, in the octave nearest `around`.
+     * @param[in] around  the register, MIDI
+     * @return the note
+     */
+    int chordNoteNear( double around );
+    /**
      * @brief The headset, one block (Phase 30): the head's turn held off the binaural cloud and the thunder, the hands
      *        in the wind, the halo, the wave room and the physarum's food (after stepRooms, so its places are known).
      * @param[in] dt  the block's length, seconds
@@ -1980,6 +2030,76 @@ private:
     float                     m_throatKey[2] = { -1.0f, -1.0f };   ///< what the tracts were shaped for: length, vowel
     double                    m_throatClock = 0.0;                 ///< s, for the vowels' drift and the vibrato
     bool                      m_throatOdd = false;                 ///< the half-rate tract steps every other sample
+    // Phase 38: the pulsar, the meteors' echoes, the primordial sound, the ring particles
+    /** @brief One pulse of the pulsar: its dispersed sweep. */
+    struct PulsarSweep
+    {
+        bool   m_on = false;    ///< sounding
+        double m_t = 0.0;       ///< s into it
+        double m_len = 0.1;     ///< s from its top to its bottom (the dispersion)
+        double m_phase = 0.0;   ///< radians
+        float  m_amp = 0.0f;    ///< its loudness
+    };
+    std::array<PulsarSweep, 48> m_pulses{};         ///< the pulses sounding
+    double                      m_pulsarPhase = 0.0;   ///< the beam's turn, 0 .. 1: a pulse at each wrap
+    float                       m_pulsarScint = 0.0f;  ///< a slow walk on the pulses' level (the scintillation)
+    float                       m_pulsarPan = 0.0f;    ///< its place, -1 .. 1 (a point)
+    /** @brief One meteor's radio echo: the head's Doppler, then the trail on its carrier. */
+    struct MeteorEcho
+    {
+        bool   m_on = false;       ///< sounding
+        double m_t = 0.0;          ///< s since it began
+        double m_f = 1000.0;       ///< Hz: its carrier (a note of the chord)
+        double m_head = 0.1;       ///< s: the head echo, falling onto the carrier
+        double m_doppler = 0.05;   ///< where the head begins, over the carrier, a share of it
+        double m_hold = 0.0;       ///< s: an overdense trail's plateau (0: underdense)
+        double m_tau = 0.2;        ///< s: the trail's decay
+        double m_drift = 0.0;      ///< the trail's drift with the wind over its plateau, a share of the carrier
+        double m_phase = 0.0;      ///< radians
+        float  m_amp = 0.0f;       ///< its loudness
+        float  m_pan = 0.0f;       ///< -1 .. 1
+    };
+    std::array<MeteorEcho, 16> m_meteors{};         ///< the echoes sounding
+    float                      m_meteorWait = 3.0f;    ///< s until the next meteor
+    float                      m_meteorShower = 0.0f;  ///< the shower's swell (a slow walk of unit spread)
+    /** @brief One of the primordial sound's band passes (an acoustic peak), for both ears. */
+    struct PrimordialBand
+    {
+        float m_b0 = 0.0f;       ///< its b0 (b2 is -b0, b1 is 0)
+        float m_a1 = 0.0f;       ///< its a1
+        float m_a2 = 0.0f;       ///< its a2
+        float m_z[2][2] = {};    ///< its state, left and right
+        float m_gain = 0.0f;     ///< the peak's height, levelled for its width
+    };
+    std::array<PrimordialBand, 12> m_primBands{};   ///< the first layer's six peaks, then the second's
+    float                          m_primLow[2][2] = {};   ///< the plateau's low pass, per layer and ear
+    double                         m_primClock = 0.0;      ///< 0 .. 1: the first layer's place in its fall
+    float                          m_primLevel = 0.0f;     ///< its level, gliding
+    /** @brief A clump of the ring: where it is in its orbit, how far out, how many collisions it holds. */
+    struct RingClump
+    {
+        double m_angle = 0.0;     ///< radians round the listener (0 in front)
+        double m_radius = 0.5;    ///< 0 the ring's inner edge .. 1 its outer
+        float  m_weight = 1.0f;   ///< its share of the collisions in clumps
+    };
+    std::array<RingClump, 10> m_clumps{};          ///< the clumps
+    bool                      m_clumpsSet = false;  ///< placed (at the first collision)
+    /** @brief One collision of two ice grains: four modes ringing out. */
+    struct RingHit
+    {
+        bool  m_on = false;    ///< ringing
+        float m_re[4] = {};    ///< the modes' state, real ...
+        float m_im[4] = {};    ///< ... and imaginary (heard)
+        float m_cr[4] = {};    ///< their turn per sample, real ...
+        float m_ci[4] = {};    ///< ... and imaginary (with the decay)
+        float m_near = 0.0f;   ///< its share in the near plane ...
+        float m_far = 0.0f;    ///< ... and in the far plane
+        float m_pan = 0.0f;    ///< -1 .. 1
+        int   m_left = 0;      ///< samples until it is let go
+    };
+    std::array<RingHit, 48> m_hits{};       ///< the collisions ringing
+    double                  m_ringWait = 0.0;   ///< s until the next collision
+    Rng                     m_skyRng;           ///< the four sounds' dice: their own, so none moves another's
     std::mutex                m_poseLock;                          ///< guards m_posePending
     HeadsetPose               m_posePending;                       ///< the pose as it arrived
     HeadsetPose               m_pose;                              ///< the pose this block works with

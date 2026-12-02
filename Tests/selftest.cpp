@@ -779,7 +779,7 @@ int main( int argc, char **argv )
         const bool unique = std::adjacent_find( names.begin(), names.end() ) == names.end();
         bool       full = true;
         for ( int g = 0; g < NumPresetGroups; ++g ) full = full && perGroup[g] == 64;
-        check( numPresets() == 16384 && full && unique && bad == 0 && outOfRange == 0 && rowsLost == 0,
+        check( numPresets() == NumPresetGroups * 64 && full && unique && bad == 0 && outOfRange == 0 && rowsLost == 0,
                "presets: the factory bank",
                fmt( "%d presets, %s, %d unreadable, %d out of range, %d with lost rows", numPresets(),
                     unique ? "names unique" : "NAMES REPEAT", bad, outOfRange, rowsLost ) );
@@ -6398,6 +6398,188 @@ int main( int argc, char **argv )
                     kind, cistern > 0 ? nearGuardOf( cistern ).m_gainDb : 0.0f, same ? "yes" : "NO", 100.0 * share,
                     clips, groupsOff, silent ? "bit for bit" : "DIFFERS", evz, ev, nt, over,
                     library ? "installed" : "not installed (skipped)", pool, clipEvents, clipOver ) );
+    }
+
+    // 131 .. 134. The four sounds of space (Phase 38, 02.12.2026): each alone, on C in 12-TET, the conductor off -- so
+    //      a note of the chord is a C.
+    auto skyEngine = [&]( std::unique_ptr<Engine> &held, std::initializer_list<std::pair<ParamIdE, float>> set,
+                          std::uint64_t seed )
+    {
+        held = std::make_unique<Engine>();   // on the heap: main's frame holds enough of them
+        quietEffects( *held );
+        held->setParam( ParamIdE::ROOT_NOTE, 0.0f );
+        held->setParam( ParamIdE::SCALE, 0.0f );
+        for ( const auto &kv : set ) held->setParam( kv.first, kv.second );
+        return openOffline( *held, false, seed );
+    };
+    // a band's level: the Goertzel powers over +-cents round hz, averaged (one bin of a noise jumps by 5 dB)
+    auto bandDb = [&]( const std::vector<float> &a, size_t from, size_t to, double hz, double cents )
+    {
+        double sum = 0.0;
+        int    count = 0;
+        for ( double c = -cents; c <= cents + 1e-9; c += cents / 4.0, ++count )
+            sum += std::pow( 10.0, toneDb( a, from, to, hz * std::exp2( c / 1200.0 ) ) / 10.0 );
+        return 10.0 * std::log10( std::max( sum / count, 1e-30 ) );
+    };
+    // the loudest pitch, on a grid of sixths of an octave from lo, in 50 ms windows: how often it falls and rises
+    auto glides = [&]( const std::vector<float> &a, double lo, int steps, double &down, double &up )
+    {
+        std::vector<int> peak;
+        for ( size_t s = 0; s + 2400 <= a.size() / 2; s += 2400 )
+        {
+            if ( rmsDb( a, s, s + 2400 ) < -80.0 )
+            {
+                peak.push_back( -1 );
+                continue;
+            }
+            int    best = 0;
+            double most = -1e9;
+            for ( int k = 0; k <= steps; ++k )
+            {
+                const double db = toneDb( a, s, s + 2400, lo * std::exp2( k / 6.0 ) );
+                if ( db > most )
+                {
+                    most = db;
+                    best = k;
+                }
+            }
+            peak.push_back( best );
+        }
+        int fall = 0, rise = 0, n = 0;
+        for ( size_t k = 1; k < peak.size(); ++k )
+        {
+            if ( peak[k] < 0 || peak[k - 1] < 0 ) continue;
+            ++n;
+            if ( peak[k] < peak[k - 1] ) ++fall;
+            if ( peak[k] > peak[k - 1] ) ++rise;
+        }
+        down = n > 0 ? static_cast<double>( fall ) / n : 0.0;
+        up = n > 0 ? static_cast<double>( rise ) / n : 0.0;
+        return n;
+    };
+
+    // 131. Pulsar: tuned, a fast one hums on C (40 a second -> 32.7 Hz, C1: its harmonics stand 12 dB over the
+    //      gaps between them); a slow one's dispersed pulses fall.
+    if ( wanted( 131, "Pulsar (Phase 38)" ) )
+    {
+        std::unique_ptr<Engine> hum, slow;
+        double                  lines = 0.0, down = 0.0, up = 0.0;
+        int                     steps = 0;
+        if ( skyEngine( hum, { { ParamIdE::PULSAR, 1.0f }, { ParamIdE::PULSAR_PERIOD, 0.025f }, { ParamIdE::PULSAR_DM, 0.0f },
+                               { ParamIdE::PULSAR_NULLING, 0.0f }, { ParamIdE::PULSAR_TUNE, 1.0f } },
+                         131 ) )
+        {
+            const std::vector<float> a = render( *hum, 4.0 );
+            const size_t             from = static_cast<size_t>( Rate ), to = a.size() / 2;
+            for ( int k = 3; k <= 8; ++k )
+                lines += ( toneDb( a, from, to, 32.703 * k ) - toneDb( a, from, to, 32.703 * ( k + 0.5 ) ) ) / 6.0;
+        }
+        if ( skyEngine( slow, { { ParamIdE::PULSAR, 1.0f }, { ParamIdE::PULSAR_PERIOD, 1.5f }, { ParamIdE::PULSAR_DM, 0.8f },
+                                { ParamIdE::PULSAR_NULLING, 0.0f }, { ParamIdE::PULSAR_TUNE, 0.0f } },
+                          131 ) )
+            steps = glides( render( *slow, 20.0 ), 150.0, 30, down, up );
+        check( lines > 12.0 && steps > 20 && down > 2.0 * up, "pulsar: a fast one hums on the root, a slow one's pulses fall",
+               fmt( "harmonics of 32.7 Hz %+.1f dB over the gaps; slow: the loudest pitch falls in %.0f %% of %d steps, "
+                    "rises in %.0f %%",
+                    lines, 100.0 * down, steps, 100.0 * up ) );
+    }
+
+    // 132. Meteors: 30 a minute, underdense (a dense trail's ping hides the next onset: 9 counted of 20 with Trails
+    //      0.3), about as many pings heard in 40 s (10 .. 40), on Cs: the Cs round C6 stand 15 dB over the F sharps.
+    if ( wanted( 132, "Meteors (Phase 38)" ) )
+    {
+        std::unique_ptr<Engine> held;
+        int                     pings = 0;
+        double                  onC = -200.0, onFs = -200.0;
+        if ( skyEngine( held, { { ParamIdE::METEORS, 1.0f }, { ParamIdE::METEOR_RATE, 30.0f }, { ParamIdE::METEOR_TRAIL, 0.0f },
+                                { ParamIdE::METEOR_PITCH, 0.0f }, { ParamIdE::METEOR_SHOWER, 0.0f } },
+                          132 ) )
+        {
+            const std::vector<float> a = render( *held, 40.0 );
+            double                   was = -200.0;
+            for ( size_t s = 0; s + 4800 <= a.size() / 2; s += 4800 )
+            {
+                const double db = rmsDb( a, s, s + 4800 );
+                if ( db > was + 15.0 && db > -70.0 ) ++pings;
+                was = db;
+            }
+            const size_t to = a.size() / 2;
+            double       c = 0.0, fs = 0.0;
+            for ( double hz : { 523.25, 1046.50, 2093.00 } ) c += std::pow( 10.0, bandDb( a, 0, to, hz, 10.0 ) / 10.0 );
+            for ( double hz : { 739.99, 1479.98, 2959.96 } ) fs += std::pow( 10.0, bandDb( a, 0, to, hz, 10.0 ) / 10.0 );
+            onC = 10.0 * std::log10( std::max( c, 1e-30 ) );
+            onFs = 10.0 * std::log10( std::max( fs, 1e-30 ) );
+        }
+        check( pings >= 10 && pings <= 40 && onC > onFs + 15.0, "meteors: pings at their rate, on the chord's notes",
+               fmt( "%d pings in 40 s (30 a minute set); the Cs %+.1f dB over the F sharps", pings, onC - onFs ) );
+    }
+
+    // 133. Primordial: still (Expansion 0) and sharp (Peaks 1), its second acoustic peak (2.44 x C3) stands 10 dB over
+    //      the trough between the first two (1.8 x C3); at level 0 it is silent.
+    if ( wanted( 133, "Primordial sound (Phase 38)" ) )
+    {
+        std::unique_ptr<Engine> held, off;
+        double                  peak = -200.0, trough = -200.0, level = -200.0, silent = 0.0;
+        if ( skyEngine( held, { { ParamIdE::PRIMORDIAL, 1.0f }, { ParamIdE::PRIMORDIAL_FALL, 0.0f },
+                                { ParamIdE::PRIMORDIAL_PEAKS, 1.0f }, { ParamIdE::PRIMORDIAL_TIME, 120.0f } },
+                          133 ) )
+        {
+            const std::vector<float> a = render( *held, 10.0 );
+            const size_t             from = 2 * static_cast<size_t>( Rate ), to = a.size() / 2;
+            peak = bandDb( a, from, to, 130.81 * 2.44, 20.0 );
+            trough = bandDb( a, from, to, 130.81 * 1.8, 20.0 );
+            level = rmsDb( a, from, to );
+        }
+        if ( skyEngine( off, { { ParamIdE::PRIMORDIAL, 0.0f } }, 133 ) )
+        {
+            const std::vector<float> b = render( *off, 2.0 );
+            for ( float x : b ) silent = std::max( silent, static_cast<double>( std::fabs( x ) ) );
+        }
+        check( peak > trough + 10.0 && level > -45.0 && silent == 0.0, "primordial sound: its acoustic peaks, silent at 0",
+               fmt( "second peak %+.1f dB over the trough; %.1f dBFS; level 0: %s", peak - trough, level,
+                    silent == 0.0 ? "silent" : "NOT SILENT" ) );
+    }
+
+    // 134. Ring particles: their collisions on the chord's notes (C6 12 dB over F sharp 6) and moving round -- the
+    //      balance of the ears over half-second windows spreads, both ways.
+    if ( wanted( 134, "Ring particles (Phase 38)" ) )
+    {
+        std::unique_ptr<Engine> held;
+        double                  onC = -200.0, onFs = -200.0, spread = 0.0, level = -200.0;
+        int                     left = 0, right = 0;
+        if ( skyEngine( held, { { ParamIdE::RINGS, 1.0f }, { ParamIdE::RING_DENSITY, 80.0f }, { ParamIdE::RING_SIZE, 0.5f },
+                                { ParamIdE::RING_SHEAR, 1.0f }, { ParamIdE::RING_CLUMPS, 1.0f } },
+                          134 ) )
+        {
+            const std::vector<float> a = render( *held, 30.0 );
+            const size_t             to = a.size() / 2;
+            onC = bandDb( a, 0, to, 1046.50, 10.0 );
+            onFs = bandDb( a, 0, to, 1479.98, 10.0 );
+            level = rmsDb( a, 0, to );
+            std::vector<double> bal;
+            for ( size_t s = 0; s + 24000 <= to; s += 24000 )
+            {
+                double pl = 0.0, pr = 0.0;
+                for ( size_t i = s; i < s + 24000; ++i )
+                {
+                    pl += static_cast<double>( a[2 * i] ) * a[2 * i];
+                    pr += static_cast<double>( a[2 * i + 1] ) * a[2 * i + 1];
+                }
+                if ( pl + pr <= 1e-20 ) continue;
+                const double b = ( pl - pr ) / ( pl + pr );
+                bal.push_back( b );
+                left += b > 0.2;
+                right += b < -0.2;
+            }
+            double mean = 0.0;
+            for ( double b : bal ) mean += b / std::max<size_t>( 1, bal.size() );
+            for ( double b : bal ) spread += ( b - mean ) * ( b - mean ) / std::max<size_t>( 1, bal.size() );
+            spread = std::sqrt( spread );
+        }
+        check( onC > onFs + 12.0 && level > -60.0 && spread > 0.15 && left > 0 && right > 0,
+               "ring particles: on the chord's notes, circling",
+               fmt( "C6 %+.1f dB over F sharp 6, %.1f dBFS; the ears' balance spreads %.2f (%d windows left, %d right)",
+                    onC - onFs, level, spread, left, right ) );
     }
 
     finishTest();

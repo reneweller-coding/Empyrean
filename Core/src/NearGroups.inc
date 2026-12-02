@@ -258,4 +258,52 @@ static const char *const NearGroupPacks[] = {
     "Star Rite",   // Cosmic Chant
     "Far Relay",   // Ionosphere
     "Void Station",   // Voices of the Void
+    "Planetary",   // Coronal Rain
+    "Weather Station",   // Venus Clouds
+    "Cosmic Procession",   // Earthrise
+    "Field Absence",   // Lunar Seas
+    "Desert Ember",   // Martian Winds
+    "Weather Station",   // Dust Devils
+    "Weather Station",   // Jovian Storms
+    "Far Relay",   // Io Torus
+    "Glass Vitrine",   // Ring Systems
+    "Arctic Loop",   // Ice Moons
+    "Arctic Loop",   // Ice Geysers
+    "Harbour Rain",   // Methane Rain
+    "Northern Dark",   // Ice Giant Winds
+    "Arctic Loop",   // Kuiper Drift
+    "Desert Ember",   // Twilight Worlds
+    "Planetary",   // Binary Suns
+    "Void Station",   // Station Nights
+    "Planetary",   // Orbital Dawns
+    "Void Station",   // Spacewalks
+    "Planetary",   // Solar Sails
+    "Far Relay",   // Singing Tethers
+    "Long Transit",   // Generation Ships
+    "Sleep Concert",   // Cryosleep
+    "Far Relay",   // Long Probes
+    "Shortwave Dark",   // Heliopause
+    "Arctic Loop",   // Oort Cloud
+    "Signal Algorithm",   // First Contact
+    "Gentle Systems",   // Ark Gardens
+    "Pulsar Field",   // Pulsar Beacons
+    "Shortwave Dark",   // Radio Dishes
+    "Machine Depths",   // Ion Drives
+    "Long Transit",   // Starship Wakes
+    "Cosmic Procession",   // First Light
+    "Star Rite",   // Star Nurseries
+    "Planetary",   // Dust Disks
+    "Long Transit",   // Comet Tails
+    "Far Relay",   // Meteor Showers
+    "Deep Earth",   // Starquakes
+    "Pulsar Field",   // Magnetars
+    "Cosmic Procession",   // Supernova Remnants
+    "Planetary",   // Planetary Nebulae
+    "Signal Algorithm",   // Quasar Jets
+    "Cosmic Procession",   // Galactic Core
+    "Northern Dark",   // Dark Matter
+    "Atom Space",   // Cosmic Web
+    "Planetary",   // Lagrange Points
+    "Hull Rumble",   // Asteroid Belts
+    "Cosmic Procession",   // Last Stars
 };

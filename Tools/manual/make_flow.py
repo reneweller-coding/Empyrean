@@ -102,7 +102,7 @@ ins = [("The conductor: Free or Chords, a chord in just intonation that changes 
        ("Played notes, each on its exact sample, and MPE: every note its own bend, pressure and slide", ROOT_GOLD),
        ("Modulation: LFOs, envelopes, macros, the Beat, what the instrument hears, a reservoir of 2048 neurons -- "
         "sixteen rows", ENVELOPE),
-       ("The sound: 16384 presets on a measured map; glides, morphs and journeys from one into the next", MOTION),
+       ("The sound: 19456 presets on a measured map; glides, morphs and journeys from one into the next", MOTION),
        ("The family jam, the headset's pose and hands, the real night where you are (the sun's height)", SPACE)]
 x = 20
 for t, c in ins:

@@ -236,7 +236,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
     m_prevPreset.setTooltip( "The preset before (passing over those marked never again)" );
     m_nextPreset.setTooltip( "The preset after (passing over those marked never again)" );
     m_presetName.setTooltip(
-        "The preset playing: click to browse the bank (256 groups of 64: the sounds, the living systems, the sleep concerts, the visions, the swarms and currents, the halls and orbits)" );
+        "The preset playing: click to browse the bank (304 groups of 64: the sounds, the living systems, the sleep concerts, the visions, the swarms and currents, the halls and orbits, ... the stars, the worlds and moons, the ships and voyages, deep time)" );
     // Through the bank, past the presets the player never wants again (20.11.2026).
     m_prevPreset.onClick = [this] { loadPreset( m_proc.stepPreset( m_proc.currentPreset(), -1 ) ); };
     m_nextPreset.onClick = [this] { loadPreset( m_proc.stepPreset( m_proc.currentPreset(), 1 ) ); };
@@ -489,6 +489,23 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
                         IdsT{ ParamIdE::WRECK, ParamIdE::WRECK_SHAPE, ParamIdE::WRECK_SIZE, ParamIdE::WRECK_HITS,
                               ParamIdE::WRECK_SNAP, ParamIdE::WRECK_DECAY },
                         IdsT{ ParamIdE::WRECK } } } );
+    // Phase 38 (02.12.2026): four sounds of space, on a page of their own (on Cosmos they made it scroll)
+    page( "Sky", { { "Pulsar", F::MOTION,
+                        IdsT{ ParamIdE::PULSAR, ParamIdE::PULSAR_PERIOD, ParamIdE::PULSAR_DM, ParamIdE::PULSAR_NULLING,
+                              ParamIdE::PULSAR_TUNE },
+                        IdsT{ ParamIdE::PULSAR } },
+                      { "Meteors", F::FILTER,
+                        IdsT{ ParamIdE::METEORS, ParamIdE::METEOR_RATE, ParamIdE::METEOR_TRAIL, ParamIdE::METEOR_PITCH,
+                              ParamIdE::METEOR_SHOWER },
+                        IdsT{ ParamIdE::METEORS } },
+                      { "Primordial", F::SOURCE,
+                        IdsT{ ParamIdE::PRIMORDIAL, ParamIdE::PRIMORDIAL_FALL, ParamIdE::PRIMORDIAL_TIME,
+                              ParamIdE::PRIMORDIAL_PEAKS },
+                        IdsT{ ParamIdE::PRIMORDIAL } },
+                      { "Ring Particles", F::SPACE,
+                        IdsT{ ParamIdE::RINGS, ParamIdE::RING_DENSITY, ParamIdE::RING_SIZE, ParamIdE::RING_SHEAR,
+                              ParamIdE::RING_CLUMPS },
+                        IdsT{ ParamIdE::RINGS } } } );
     {   // the tuning, with its picture: the octave over the root, the scale, the voices and Self-Tune's pull
         auto *tp = new TuningPage( m_proc, m_actions, &m_live );
         m_describe.push_back( [tp] { return tp->describe(); } );
@@ -653,7 +670,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
             { "", { at( "Focus" ) } },
             { "Sound",
               { at( "Cloud & Filter" ), at( "Motion" ), at( "Harmonics" ), at( "Dreams" ), at( "Weather" ),
-                at( "Night" ), at( "Cosmos" ), at( "Near" ), at( "Near Source" ) } },
+                at( "Night" ), at( "Cosmos" ), at( "Sky" ), at( "Near" ), at( "Near Source" ) } },
             { "Harmony", { at( "Tuning" ), at( "Conductor" ), at( "Cast" ), at( "Chords" ) } },
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
             { "Modulation", { at( "Modulation" ) } },
@@ -1227,7 +1244,7 @@ void AdditivEditor::startTour()
         { &m_play, "Play",
           "The conductor plays by itself: chords in just intonation that change one voice at a time. Space starts and stops it in the standalone; play the keys over it." } );
     s.push_back(
-        { &m_presetName, "16384 presets",
+        { &m_presetName, "19456 presets",
           "Click the name to browse them: by name and group, by how they sound (darker, brighter, stiller, more moving ...), by your stars and the ones played lately. Hold a row's play mark to listen." } );
     s.push_back(
         { &m_cloud, "The partials themselves",
@@ -1900,6 +1917,9 @@ void AdditivEditor::showPresets()
         if ( g == additiv::FirstSpaceGroup ) bank.addSectionHeader( "Stars & Gravity" );
         if ( g == additiv::FirstLightGroup ) bank.addSectionHeader( "Light & Depth" );
         if ( g == additiv::FirstVoiceGroup ) bank.addSectionHeader( "Plasma & Voice" );
+        if ( g == additiv::FirstWorldGroup ) bank.addSectionHeader( "Worlds & Moons" );
+        if ( g == additiv::FirstVoyageGroup ) bank.addSectionHeader( "Ships & Voyages" );
+        if ( g == additiv::FirstDeepTimeGroup ) bank.addSectionHeader( "Deep Time" );
         juce::PopupMenu group;
         for ( int i = 0; i < 64; ++i )
         {

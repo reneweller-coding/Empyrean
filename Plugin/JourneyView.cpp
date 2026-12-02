@@ -343,6 +343,9 @@ void JourneyView::choosePreset( int slot )
         if ( g == additiv::FirstSpaceGroup ) bank.addSectionHeader( "Stars & Gravity" );
         if ( g == additiv::FirstLightGroup ) bank.addSectionHeader( "Light & Depth" );
         if ( g == additiv::FirstVoiceGroup ) bank.addSectionHeader( "Plasma & Voice" );
+        if ( g == additiv::FirstWorldGroup ) bank.addSectionHeader( "Worlds & Moons" );
+        if ( g == additiv::FirstVoyageGroup ) bank.addSectionHeader( "Ships & Voyages" );
+        if ( g == additiv::FirstDeepTimeGroup ) bank.addSectionHeader( "Deep Time" );
         juce::PopupMenu group;
         for ( int i = 0; i < 64; ++i )
         {

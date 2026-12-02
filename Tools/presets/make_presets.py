@@ -91,7 +91,13 @@ GROUPS = ["Sleep Concert", "Choirs", "Glass", "Bells", "Strings", "Organs", "Air
           "Twinkling Stars", "Turbulent Light", "Hydrogen Choirs", "Balmer Bells", "Zeeman Fields", "Dark Lines", "Nebula Glow", "Derelict Hulls",
           "Orbital Tanks", "Broken Trusses", "Perforated Plates", "Thermal Snaps", "Deep Channels", "Ocean Crossings", "Whale Roads", "Lost Signals",
           "Whistler Nights", "Sferic Storms", "Dawn Choruses", "Radio Auroras", "Plasma Hiss", "VLF Receivers", "Monk Drones", "Kargyraa Halls",
-          "Giant Throats", "Vowel Tides", "Abyssal Choirs", "Overtone Caves", "Throat & Thunder", "Cosmic Chant", "Ionosphere", "Voices of the Void"]
+          "Giant Throats", "Vowel Tides", "Abyssal Choirs", "Overtone Caves", "Throat & Thunder", "Cosmic Chant", "Ionosphere", "Voices of the Void",
+          "Coronal Rain", "Venus Clouds", "Earthrise", "Lunar Seas", "Martian Winds", "Dust Devils", "Jovian Storms", "Io Torus",
+          "Ring Systems", "Ice Moons", "Ice Geysers", "Methane Rain", "Ice Giant Winds", "Kuiper Drift", "Twilight Worlds", "Binary Suns",
+          "Station Nights", "Orbital Dawns", "Spacewalks", "Solar Sails", "Singing Tethers", "Generation Ships", "Cryosleep", "Long Probes",
+          "Heliopause", "Oort Cloud", "First Contact", "Ark Gardens", "Pulsar Beacons", "Radio Dishes", "Ion Drives", "Starship Wakes",
+          "First Light", "Star Nurseries", "Dust Disks", "Comet Tails", "Meteor Showers", "Starquakes", "Magnetars", "Supernova Remnants",
+          "Planetary Nebulae", "Quasar Jets", "Galactic Core", "Dark Matter", "Cosmic Web", "Lagrange Points", "Asteroid Belts", "Last Stars"]
 
 NAMES = {
     "Sleep Concert": (["Somnolent", "Nocturnal", "Drowsy", "Hushed", "Lunar", "Slow", "Velvet", "Deep"],
@@ -666,6 +672,103 @@ NAMES = {
                             "Whispering-Void", "Shadow-Voiced"],
                            ["Void", "Emptiness", "Nothing", "Abyss Voice", "Silence", "Nowhere", "Hollow Sky",
                             "Outer Dark"]),
+    # Phase 38 (02.12.2026): worlds and moons, ships and voyages, deep time and cataclysms
+    "Coronal Rain": (["Coronal", "Plasma-Lit", "Field-Bound", "Sunward", "Fiery-Veiled", "Searing", "Corona-Dripping", "Prominent"],
+                     ["Rain", "Loop", "Drizzle", "Arch", "Downpour", "Filament", "Flare Loop", "Spicule"]),
+    "Venus Clouds": (["Venusian", "Sulphur", "Veiled", "Crushing", "Acid-Lit", "Super-Rotating", "Hothouse", "Cytherean"],
+                     ["Cloud Deck", "Pressure", "Overcast", "Haze", "Canopy", "Sky Sea", "Shroud", "Gloom"]),
+    "Earthrise": (["Ascending", "Ocean-Lit", "Lunar-Horizon", "Moon-Watched", "Far-Away", "Cradle-Bright", "Silent-Climbing", "Pale-Glowing"],
+                  ["Earthrise", "Homeworld", "Blue Marble", "Earthlight", "Crescent Earth", "Home Glow", "Terminator", "Rise"]),
+    "Lunar Seas": (["Lunar", "Basin-Dark", "Regolith", "Airless", "Grey-Powdered", "Hushed", "Selenic", "Impact-Still"],
+                   ["Sea", "Mare Floor", "Basalt Plain", "Dust Field", "Tranquility", "Crater", "Highland", "Rille"]),
+    "Martian Winds": (["Martian", "Rust", "Ochre", "Rarefied", "Red-Dust", "Arean", "Iron-Red", "Grit-Swept"],
+                      ["Wind", "Gust", "Dune", "Breeze", "Sandfall", "Haboob", "Plain", "Canyon Air"]),
+    "Dust Devils": (["Careening", "Spinning-Sand", "Writhing", "Churning", "Gyrating", "Looping", "Rising-Grit", "Swerving"],
+                    ["Dust Devil", "Whirlwind", "Funnel", "Twister", "Column", "Eddy", "Spiral", "Vortex Track"]),
+    "Jovian Storms": (["Jovian", "Striped", "Thundering", "Great-Crimson", "Ammonia-Decked", "Zonal", "Gas-Giant", "Cyclone-Eyed"],
+                      ["Storm", "Red Spot", "Cloud Band", "Belt", "Lightning Deck", "Tempest", "Oval", "Squall Line"]),
+    "Io Torus": (["Ionic", "Volcanic-Lit", "Encircling", "Sulphur-Lit", "Current-Linked", "Crackling", "Moon-Bound", "Jupiter-Loud"],
+                 ["Torus", "Flux Tube", "Radio Burst", "Plasma Ring", "Io Wake", "Decameter Song", "Aurora Footprint", "Sodium Cloud"]),
+    "Ring Systems": (["Encircled", "Shepherded", "Icy-Bright", "Cassini", "Woven", "Saturnian", "Parted", "Sunlit-Ice"],
+                     ["Ring", "Ringlet", "Division", "Ring Plane", "Spoke", "Braid", "Gap", "Ring Shadow"]),
+    "Ice Moons": (["Europan", "Frozen-Over", "Subsurface", "Frost-Bound", "Cryovolcanic", "Buried-Water", "Glacial", "Lid-Sealed"],
+                  ["Ice Moon", "Under-Sea", "Ice Shell", "Hidden Ocean", "Crust", "Lineae", "Brine", "Moon Sea"]),
+    "Ice Geysers": (["Erupting", "Hissing", "Bursting", "Rift-Lined", "Gushing", "Cryo", "Spouting", "Sublimating"],
+                    ["Geyser", "Plume", "Vent", "Jet", "Fountain", "Ice Spray", "Fissure", "Tiger Stripe"]),
+    "Methane Rain": (["Titanian", "Methane", "Dim-Orange", "Slow-Settling", "Hydrocarbon", "Kraken", "Smog-Lit", "Pitch-Dark"],
+                     ["Rain", "Lake", "Drizzle", "Shoreline", "Mare Rain", "Haze Fall", "Lakeshore", "Downfall"]),
+    "Ice Giant Winds": (["Neptunian", "Uranian", "Supersonic", "Azure", "Cold-Cyan", "Methane-Tinted", "Vortex-Eyed", "Far-Flung"],
+                        ["Wind", "Jet Stream", "Dark Spot", "Blue Gale", "Polar Wind", "Scooter", "Gale", "Storm Belt"]),
+    "Kuiper Drift": (["Kuiper", "Trans-Neptunian", "Rime-Dark", "Distant", "Faint", "Lonesome", "Scattered", "Cold-Classical"],
+                     ["Drift", "Belt", "Icy Body", "Plutoid", "Frost World", "Relic", "Outpost", "Far Ice"]),
+    "Twilight Worlds": (["Tidal-Locked", "Amber-Lit", "Split-Lit", "Gloam-Bound", "Ember-Sided", "Eyeball", "Penumbral", "Ever-Evening"],
+                        ["World", "Terminator Line", "Dusk Belt", "Twilight Zone", "Day Side", "Night Side", "Sunset Ring", "Half World"]),
+    "Binary Suns": (["Binary", "Twofold", "Mirrored", "Coupled", "Circumbinary", "Dual-Lit", "Occulting", "Companion"],
+                    ["Suns", "Sunset", "Dawn Pair", "Twin Star", "Double Shadow", "Pair", "Eclipse", "Duet"]),
+    "Station Nights": (["Orbital", "Station", "Late-Shift", "Low-Orbit", "Docked", "Pressurised", "Airlocked", "Quiet-Running"],
+                       ["Night", "Module", "Hum", "Bay", "Corridor", "Watch", "Habitat", "Deck"]),
+    "Orbital Dawns": (["Orbit-Bound", "Sixteenth", "Ninety-Minute", "Racing", "Brief", "Gleaming", "Rim-Lit", "Quick-Rising"],
+                      ["Dawn", "Sunrise", "Daybreak", "Limb Glow", "Morning", "Glint", "Light Arc", "Day Line"]),
+    "Spacewalks": (["Tethered", "Adrift", "Suited", "Zero-G", "Untethered", "Outboard", "Helmeted", "Slow-Turning"],
+                   ["Spacewalk", "EVA", "Float", "Drift", "Handhold", "Airlock Exit", "Excursion", "Visor View"]),
+    "Solar Sails": (["Sunlit", "Beam-Driven", "Gossamer", "Mirrored", "Photon", "Unfurled", "Silvered", "Sun-Pushed"],
+                    ["Sail", "Light Sail", "Membrane", "Sailcraft", "Spinnaker", "Reflector", "Wing", "Kite"]),
+    "Singing Tethers": (["Humming", "Taut", "Spun-Out", "Plasma-Strung", "Long-Strung", "Conducting", "Thrumming", "Swaying"],
+                        ["Tether", "Cable", "Strand", "Line", "Wire", "Space Rope", "Lanyard", "Filament Line"]),
+    "Generation Ships": (["Generational", "Ancient", "Century", "Patient", "Ancestral", "Slow-Sailing", "Vaulted", "Inherited"],
+                         ["Ship", "Ark", "Voyage", "Hold", "Keel Hall", "Deck Garden", "Long Hall", "Hull Choir"]),
+    "Cryosleep": (["Frozen", "Dormant-Crew", "Suspended", "Cold-Resting", "Vault-Held", "Chilled", "Hibernating", "Glass-Lidded"],
+                  ["Sleep", "Pod", "Berth", "Dream", "Stasis", "Slumber", "Cradle Pod", "Long Sleep"]),
+    "Long Probes": (["Wandering", "Far-Calling", "Long-Range", "Trailblazing", "Gold-Plated", "Outbound", "Plutonium-Warm", "Lonely"],
+                    ["Probe", "Voyager", "Carrier", "Signal", "Envoy", "Pioneer", "Messenger", "Record"]),
+    "Heliopause": (["Outermost", "Termination", "Bow-Pressed", "Solar-Wind", "Threshold", "Enveloped", "Interstellar", "Pressure-Held"],
+                   ["Heliopause", "Shock", "Boundary", "Edge", "Front", "Sheath", "Bubble", "Frontier"]),
+    "Oort Cloud": (["Oort", "Snowball-Home", "Far-Frozen", "Deep-Cold", "Dim-Lit", "Light-Year", "Lingering", "Sphere-Wide"],
+                   ["Cloud", "Shell", "Comet Nest", "Reservoir", "Outer Halo", "Ice Field", "Haven", "Fringe"]),
+    "First Contact": (["Responding", "Unknown", "Ordered", "Prime", "Repeating", "Listening", "Alien", "Coded"],
+                      ["Contact", "Message", "Signal Pattern", "Greeting", "Reply", "Hail", "Sequence", "Beacon"]),
+    "Ark Gardens": (["Hydroponic", "Leaf-Lit", "Shipboard", "Grown", "Lamplit", "Terraced", "Misted", "Cultivated"],
+                    ["Garden", "Grove", "Orchard", "Greenhouse", "Seedbank", "Arboretum", "Meadow Deck", "Herb Bay"]),
+    "Pulsar Beacons": (["Neutron-Lit", "Millisecond", "Sweeping", "Spinning-Neutron", "Timed", "Blinking", "Periodic", "Precise"],
+                       ["Pulsar", "Beacon", "Lighthouse", "Pulse", "Strobe", "Clock Star", "Flash", "Metronome"]),
+    "Radio Dishes": (["Parabolic", "Gridded", "Hydrogen-Tuned", "Night-Pointing", "Deep-Field", "Wideband", "Patient", "Sky-Facing"],
+                     ["Dish", "Array", "Antenna", "Receiver", "Ear", "Telescope", "Feed Horn", "Baseline"]),
+    "Ion Drives": (["Xenon", "Blue-Hazed", "Steady", "Gentle-Push", "Grid-Charged", "Hall-Effect", "Constant", "Cobalt"],
+                   ["Drive", "Thruster", "Exhaust", "Thrust", "Engine", "Plume Glow", "Burn", "Ion Stream"]),
+    "Starship Wakes": (["Lensed", "Current-Riding", "Superluminal", "Creasing", "Prow-Parted", "Space-Bending", "Streamlined", "Vanishing"],
+                       ["Wake", "Slipstream", "Bow Wave", "Fold", "Trail", "Warp Echo", "Contrail", "Passage"]),
+    "First Light": (["Primordial", "Awakening", "Reionizing", "First-Born", "Earliest", "Infant", "Igniting", "Ancient"],
+                    ["Light", "Glow", "Dawn", "Spark", "Kindling", "Cosmic Morning", "Beginning", "Ember"]),
+    "Star Nurseries": (["Nascent", "Newborn", "Towering", "Embryonic", "Swaddled", "Sheltered", "Star-Forming", "Dusty"],
+                       ["Nursery", "Pillar", "Cradle Cloud", "Protostar", "Cocoon", "Birthplace", "Globule", "Womb"]),
+    "Dust Disks": (["Protoplanetary", "Gathering", "Grooved", "Gravel", "Coalescing", "Orbiting", "Clumping", "Settling"],
+                   ["Disk", "Pebble Ring", "Debris", "Annulus", "Dust Belt", "Planetesimal", "Gap Ring", "Seed World"]),
+    "Comet Tails": (["Long-Haired", "Blue-Plumed", "Sungrazing", "Outgassing", "Long-Period", "Bright-Headed", "Flowing", "Returning"],
+                    ["Tail", "Coma", "Comet", "Streamer", "Nucleus", "Ion Tail", "Dust Tail", "Visitor"]),
+    "Meteor Showers": (["Geminid", "Perseid", "Leonid", "Falling", "Flashing", "Midnight", "Nightlong", "Burning"],
+                       ["Meteors", "Shower", "Streak", "Fireball", "Shooting Star", "Radiant", "Bolide", "Trail Light"]),
+    "Starquakes": (["Quaking", "Splintered", "Crust-Breaking", "Stuttering", "Trembling", "Shuddering", "Neutron", "Seismic"],
+                   ["Starquake", "Glitch", "Tremor", "Mantle Crack", "Shock", "Quake", "Fracture", "Aftershock"]),
+    "Magnetars": (["Overcharged", "Erupting", "Ultra-Strong", "Twisted", "Soft-Gamma", "Furious", "Strained", "Flashing"],
+                  ["Magnetar", "Flare", "Field", "Star Core", "Burst", "Repeater", "Torsion", "Pulse Star"]),
+    "Supernova Remnants": (["Exploded", "Expanding", "Blasted", "Scattered", "Crab", "Shattered", "Glowing", "Ejected"],
+                           ["Remnant", "Shell", "Shockfront", "Filament Web", "Afterglow Cloud", "Bubble Shell", "Debris Cloud", "Echo Light"]),
+    "Planetary Nebulae": (["Ring", "Shed", "Fluorescent", "Hourglass", "Cat-Eye", "Butterfly", "Dying-Lit", "Ionised"],
+                          ["Nebula", "Shell Glow", "Halo", "Envelope", "Bubble", "Veil", "Lantern", "Mantle"]),
+    "Quasar Jets": (["Relativistic", "Focused", "Fierce", "Collimated", "Radiant", "Superluminous", "Accretion-Fed", "Distant-Bright"],
+                    ["Jet", "Quasar", "Beam", "Lobe", "Blazar", "Core", "Knot", "Searchlight"]),
+    "Galactic Core": (["Galactic", "Innermost", "Crowded", "Swollen", "Teeming", "Swirling", "Dense-Starred", "Inward-Bound"],
+                      ["Core", "Bulge", "Centre", "Heart", "Nucleus Field", "Star Swarm", "Hub", "Bar"]),
+    "Dark Matter": (["Unseen", "Dark", "Invisible", "Lightless", "Enfolding", "Shadowed", "Concealed", "Silent"],
+                    ["Matter", "Halo Mass", "Scaffold", "Pull", "Weight", "Hidden Field", "Substrate", "Undercurrent"]),
+    "Cosmic Web": (["Fibrous", "Knitted", "Interlaced", "Gossamer", "Netted", "Cosmic-Woven", "Laced", "Clustered"],
+                   ["Web", "Filament", "Thread", "Node", "Strand Web", "Wall", "Void Edge", "Lattice"]),
+    "Lagrange Points": (["Level", "Poised", "Lagrangian", "Equilibrial", "Floating", "Halo-Orbit", "Co-Orbital", "Unmoving"],
+                        ["Point", "Balance", "Hover", "Station", "Trojans", "Saddle", "Rest", "Haven Point"]),
+    "Asteroid Belts": (["Tumbling", "Stony", "Ringed", "Loose-Packed", "Kirkwood", "Spinning", "Metallic", "Cratered"],
+                       ["Asteroid", "Belt", "Rubble Pile", "Boulder", "Fragment", "Rock", "Moonlet", "Gap Belt"]),
+    "Last Stars": (["Ultimate", "Fading", "Closing", "Dimming", "Cooling", "Lingering-Crimson", "Long-Lived", "Evening"],
+                   ["Stars", "Cinder Star", "Red Dwarf", "Remnant Glow", "Last Light", "Final Glow", "Dusk Star", "Black Dwarf"]),
 }
 
 
@@ -4620,6 +4723,550 @@ RECIPES = RECIPES + [v_whistlers, v_sferics, v_dawn, v_auroras, v_hiss, v_receiv
                      v_vowels, v_abyssal, v_caves, v_throat_thunder, v_cosmic, v_ionosphere, v_void]
 
 
+# ---- Phase 38 (02.12.2026; Rene: "Ideen fuer mehr (Weltraum-orientierte) neue coole Presets, die bislang noch nicht
+# abgedeckt sind ... massig"): three sections of sixteen groups more, each a place or a time of space no group had --
+# the worlds and moons of a solar system, the ships and voyages, deep time and its cataclysms. No new means: each
+# recipe puts the instrument's own (stars, holes, lines, wrecks, the deep channel, the magnetosphere, rain, wind, ice,
+# thunder, orbits, halos, grains, avalanches, blooms, seasons, the horizon) together as the place sounds.
+
+def set_pulsar(r, level=(0.2, 0.45), period=(0.02, 0.06), dm=(0.1, 0.4), nulling=(0.1, 0.4), tune=True):
+    """The pulsar (Engine::renderPulsar): its level, its turn, its dispersion, its nulling, tuned to the root or not."""
+    r.set("pulsar", f(r.u(*level), 2))
+    r.set("pulsar_period", f(r.lg(*period), 3))
+    r.set("pulsar_dm", f(r.u(*dm), 2))
+    r.set("pulsar_nulling", f(r.u(*nulling), 2))
+    r.set("pulsar_tune", 1 if tune else 0)
+
+
+def set_meteors(r, level=(0.3, 0.6), rate=(2, 12), trail=(0.2, 0.6), pitch=(-1.0, 0.5), shower=(0.2, 0.7)):
+    """Meteors' radio echoes (Engine::renderMeteors): level, a minute, the dense trails, register, the shower."""
+    r.set("meteors", f(r.u(*level), 2))
+    r.set("meteor_rate", f(r.lg(*rate), 1))
+    r.set("meteor_trail", f(r.u(*trail), 2))
+    r.set("meteor_pitch", f(r.u(*pitch), 2))
+    r.set("meteor_shower", f(r.u(*shower), 2))
+
+
+def set_primordial(r, level=(0.3, 0.6), fall=(0.2, 0.8), time=(60, 300), peaks=(0.2, 0.7)):
+    """The primordial sound (Engine::renderPrimordial): level, how far it sinks, an epoch, the peaks' sharpness."""
+    r.set("primordial", f(r.u(*level), 2))
+    r.set("primordial_fall", f(r.u(*fall), 2))
+    r.set("primordial_time", f(r.lg(*time), 0))
+    r.set("primordial_peaks", f(r.u(*peaks), 2))
+
+
+def set_rings(r, level=(0.3, 0.6), density=(10, 120), size=(0.2, 0.8), shear=(0.2, 0.8), clumps=(0.4, 0.9)):
+    """The ring particles (Engine::renderRings): level, collisions a second, the grains' size, the shear, the clumps."""
+    r.set("rings", f(r.u(*level), 2))
+    r.set("ring_density", f(r.lg(*density), 1))
+    r.set("ring_size", f(r.u(*size), 2))
+    r.set("ring_shear", f(r.u(*shear), 2))
+    r.set("ring_clumps", f(r.u(*clumps), 2))
+
+
+P36_POOLS = {
+    "pulsar": [("lfo3", "pulsar", (0.1, 0.25)), ("lfo2", "pulsar_nulling", (0.1, 0.3))],
+    "meteors": [("lfo3", "meteor_rate", (0.1, 0.3)), ("night", "meteors", (0.1, 0.3))],
+    "primordial": [("lfo3", "primordial_peaks", (0.1, 0.3)), ("lfo2", "primordial", (0.1, 0.2))],
+    "rings": [("lfo3", "ring_density", (0.1, 0.3)), ("lfo2", "ring_clumps", (0.1, 0.3))],
+}
+
+
+def p36_rows(r, kinds, count, via_p=0.2):
+    """Rows onto the four new sounds' knobs, their sources set slowly."""
+    taken = {tuple(row.split(":")[0].split(">")) for row in r.rows}
+    for _ in range(count):
+        if len(r.rows) >= 16:
+            return
+        src, target, (lo, hi) = r.pick(*P36_POOLS[r.pick(*kinds)])
+        if (src, target) in taken:
+            continue
+        taken.add((src, target))
+        if src == "lfo2":
+            setup(r, "wander")
+        elif src == "lfo3":
+            setup(r, "tide")
+        via = r.pick(*SLEEP_VIAS) if r.rng.random() < via_p else None
+        r.row(src, target, round(r.u(lo, hi), 3), via)
+
+
+#: Each modulation kind -> the rows function of its phase (space_rows dispatches; the floor's takes no kinds).
+ROWS_OF = {}
+for _pools, _rows in ((P16_POOLS, p16_rows), (P17_POOLS, p17_rows), (P26_POOLS, p26_rows), (P27_POOLS, p27_rows),
+                      (P28_POOLS, p28_rows), (P29_POOLS, p29_rows), (P30_POOLS, p30_rows), (P31_POOLS, p31_rows),
+                      (P33_POOLS, p33_rows), (P34_POOLS, p34_rows), (P35_POOLS, p35_rows), (P36_POOLS, p36_rows)):
+    for _kind in _pools:
+        ROWS_OF.setdefault(_kind, _rows)
+for _kind in ("breath", "tide", "wander", "calm"):
+    ROWS_OF[_kind] = sleep_rows
+ROWS_OF["comb"] = vision_rows
+
+
+def space_rows(r, kinds, count):
+    """Up to `count` rows onto the knobs of the kinds given, each through its own phase's pool and setup."""
+    for _ in range(count):
+        if len(r.rows) >= 16:
+            return
+        kind = r.pick(*kinds)
+        if kind == "floor":
+            p32_rows(r, 1)
+        else:
+            ROWS_OF[kind](r, [kind], 1)
+
+
+WORLD = ("Deep Space", "Dark Drones", "Strings", "Choirs", "Organs", "Glass", "Shimmer", "Sleep Concert")
+
+
+def far(r, lo, hi):
+    """The far plane's share, set outright (a place far off, or one with no air to carry it near)."""
+    r.set("far_level", f(r.u(lo, hi), 2))
+
+
+# -- the worlds and moons
+
+
+def w_coronal_rain(r):
+    based(r, *SPACE)
+    set_star(r, "Sun", level=(0.35, 0.65), spin=(0.15, 0.45))
+    set_rain(r, "Water", level=(0.2, 0.45), rate=(120, 600), showers=(0.4, 0.9), tune=(0.5, 0.9))
+    if r.rng.random() < 0.5:
+        set_magneto(r, level=(0.15, 0.3), whistlers=(0, 0), dawn=(0.0, 0.1), hiss=(0.1, 0.3))
+    space_rows(r, ["star", "rain"], 2)
+
+
+def w_venus(r):
+    # not the floor's pressure (it stood next to Pressure Drones): the clouds' super-rotation as a halo, their wind,
+    # their lightning far off
+    based(r, *WORLD)
+    set_wind(r, wind=(0.45, 0.75), gusts=(0.2, 0.5))
+    set_halo(r, level=(0.3, 0.6), speed=(6, 20))
+    if r.rng.random() < 0.6:
+        set_thunder(r, level=(0.2, 0.45), distance=(3.0, 6.0), rumble=(0.5, 0.9))
+    space_rows(r, ["wind", "halo", "thunder"], 2)
+
+
+def w_earthrise(r):
+    based(r, *CALM)
+    set_star(r, "Sun", level=(0.2, 0.4), spin=(0.05, 0.2), pitch=(-2.0, -1.0))
+    set_horizon(r, amount=(0.4, 0.75), height=(2.5, 4.0))
+    if r.rng.random() < 0.5:
+        set_night(r, arc=(0.5, 0.9))
+    space_rows(r, ["star", "horizon"], 2)
+
+
+def w_lunar_seas(r):
+    based(r, "Deep Space", "Strings", "Sleep Concert", "Glass", "Shimmer")
+    set_wreck(r, "Plate", level=(0.15, 0.35), size=(-1.0, 0.5), hits=(1, 5), snap=(0.05, 0.25), decay=(3, 10))
+    set_grains(r, share=(0.15, 0.4), length=(0.03, 0.1), density=(0.02, 0.06))
+    far(r, 0.15, 0.4)   # no air: what sounds, sounds close
+    space_rows(r, ["wreck", "grain"], 1)
+
+
+def w_martian_winds(r):
+    based(r, *CALM)
+    set_wind(r, wind=(0.3, 0.6), gusts=(0.4, 0.8))
+    set_grains(r, share=(0.2, 0.5), length=(0.02, 0.06), density=(0.04, 0.12))
+    if r.rng.random() < 0.35:
+        set_harp(r, level=(0.2, 0.4), wind=(0.3, 0.6))
+    space_rows(r, ["wind", "grain"], 2)
+
+
+def w_dust_devils(r):
+    based(r, *SPACE)
+    set_turb(r, amount=(0.5, 0.9), settle=(3, 15))
+    set_wind(r, wind=(0.3, 0.55), gusts=(0.5, 0.9))
+    set_halo(r, level=(0.3, 0.6), speed=(6, 16))
+    space_rows(r, ["turb", "halo", "wind"], 2)
+
+
+def w_jovian_storms(r):
+    based(r, "Dark Drones", "Deep Space", "Organs", "Strings")
+    set_thunder(r, level=(0.35, 0.7), distance=(1.5, 4.5), rumble=(0.5, 0.9))
+    set_turb(r, amount=(0.3, 0.7))
+    if r.rng.random() < 0.6:
+        set_magneto(r, level=(0.2, 0.4), whistlers=(2, 8), hiss=(0.0, 0.2))
+    space_rows(r, ["thunder", "turb", "magneto"], 2)
+
+
+def w_io_torus(r):
+    # Jupiter's decametric bursts as the pulsar's, fast and broken (it stood next to Ionosphere with lines alone)
+    based(r, *SPACE)
+    set_magneto(r, level=(0.3, 0.5), whistlers=(0.5, 2), dawn=(0.1, 0.3), gyro=(1500, 4000), hiss=(0.1, 0.3))
+    set_pulsar(r, level=(0.25, 0.45), period=(0.02, 0.05), dm=(0.3, 0.6), nulling=(0.4, 0.8))
+    space_rows(r, ["pulsar", "magneto"], 2)
+
+
+def w_ring_systems(r):
+    based(r, "Glass", "Shimmer", "Bells", "Strings", "Choirs")
+    set_rings(r, level=(0.35, 0.65))
+    set_orbit(r)
+    if r.rng.random() < 0.4:
+        set_halo(r, level=(0.2, 0.45))
+    space_rows(r, ["rings", "orbit"], 2)
+
+
+def w_ice_moons(r):
+    based(r, "Glass", "Deep Space", "Strings", "Shimmer", "Dark Drones")
+    set_ice(r, level=(0.35, 0.7), thickness=(0.1, 0.3), cold=(0.4, 0.8))
+    set_sofar(r, wet=(0.3, 0.6))
+    space_rows(r, ["ice", "sofar"], 2)
+
+
+def w_ice_geysers(r):
+    based(r, *SPACE)
+    set_avalanche(r, depth=(0.5, 0.85), rate=(0.1, 0.4), glow=(0.5, 1.0))
+    set_ice(r, level=(0.25, 0.5))
+    set_grains(r, share=(0.3, 0.6), length=(0.02, 0.08), density=(0.05, 0.15))
+    space_rows(r, ["avalanche", "ice", "grain"], 2)
+
+
+def w_methane_rain(r):
+    based(r, *CALM)
+    set_rain(r, "Water", level=(0.3, 0.55), rate=(80, 500), showers=(0.5, 0.9), tune=(0.2, 0.6))
+    set_surf(r, "Sand", level=(0.15, 0.35), swell=(10, 16), distance=(0.6, 0.9))
+    low_register(r)
+    space_rows(r, ["rain", "surf"], 2)
+
+
+def w_ice_giant_winds(r):
+    # their dark rings under the gale (they stood next to the gongs with the turbulence)
+    based(r, "Deep Space", "Dark Drones", "Strings", "Choirs", "Organs")
+    set_wind(r, wind=(0.5, 0.8), gusts=(0.3, 0.7))
+    set_rings(r, level=(0.25, 0.45), density=(8, 40), size=(0.5, 0.9), shear=(0.1, 0.4))
+    if r.rng.random() < 0.5:
+        set_streams(r, "Registers", depth=(0.3, 0.6), rate=(0.3, 1.5))
+    space_rows(r, ["wind", "rings"], 2)
+
+
+def w_kuiper(r):
+    based(r, *CALM)
+    sleepy(r)
+    set_ice(r, level=(0.2, 0.4), thickness=(0.05, 0.2), cold=(0.6, 0.9))
+    if r.rng.random() < 0.4:
+        set_rings(r, level=(0.2, 0.35), density=(2, 8), size=(0.3, 0.6), shear=(0.0, 0.2))
+    set_redshift(r, amount=(0.3, 0.6), time=(30, 100))
+    far(r, 0.8, 1.0)
+    space_rows(r, ["ice", "redshift", "tide"], 2)
+
+
+def w_twilight_worlds(r):
+    based(r, *CALM)
+    set_star(r, "Red Giant", level=(0.3, 0.5), spin=(0.03, 0.15), pitch=(-2.0, 0.0))
+    set_seasons(r, depth=(0.3, 0.6), year=(300, 600))
+    set_horizon(r, amount=(0.4, 0.7))
+    space_rows(r, ["star", "season"], 2)
+
+
+def w_binary_suns(r):
+    based(r, *SPACE)
+    set_star(r, r.pick("Sun", "Red Giant", "White Dwarf"), level=(0.35, 0.65))
+    set_streams(r, r.pick("Odd & Even", "Members"), depth=(0.4, 0.8), rate=(0.3, 2.0))
+    space_rows(r, ["star", "streams"], 2)
+
+
+# -- the ships and voyages
+
+
+def v_station_nights(r):
+    based(r, "Organs", "Dark Drones", "Deep Space", "Strings")
+    set_wreck(r, "Tank", level=(0.2, 0.4), size=(-1.5, 0.0), hits=(0.5, 3), snap=(0.05, 0.25), decay=(5, 15))
+    set_floor(r, pedal=(0.4, 0.8))
+    set_magneto(r, level=(0.1, 0.25), whistlers=(0, 0), dawn=(0.0, 0.05), hiss=(0.1, 0.3))
+    space_rows(r, ["wreck", "floor"], 2)
+
+
+def v_orbital_dawns(r):
+    based(r, *SPACE)
+    set_seasons(r, depth=(0.5, 0.9), year=(90, 180))
+    set_horizon(r, amount=(0.5, 0.9))
+    if r.rng.random() < 0.4:
+        set_bloom(r, level=(0.2, 0.4), decay=(8, 20))
+    space_rows(r, ["season", "horizon"], 2)
+
+
+def v_spacewalks(r):
+    based(r, *CALM)
+    set_magneto(r, level=(0.12, 0.25), whistlers=(0, 0), dawn=(0.0, 0.05), hiss=(0.08, 0.2))
+    set_wreck(r, "Truss", level=(0.12, 0.3), hits=(0.5, 3), snap=(0.0, 0.15), decay=(3, 10))
+    far(r, 0.2, 0.5)
+    space_rows(r, ["breath", "wreck"], 2)
+
+
+def v_solar_sails(r):
+    based(r, "Shimmer", "Glass", "Strings", "Choirs", "Sleep Concert")
+    set_horizon(r, amount=(0.5, 0.9), height=(2.5, 4.0))
+    set_bloom(r, level=(0.2, 0.45), glide=(0.0, 0.6))
+    if r.rng.random() < 0.5:
+        set_star(r, "Sun", level=(0.2, 0.4))
+    space_rows(r, ["horizon", "bloom", "star"], 2)
+
+
+def v_tethers(r):
+    based(r, "Strings", "Glass", "Shimmer", "Deep Space")
+    set_harp(r, level=(0.4, 0.75), gauge=(0.1, 0.5), wind=(0.3, 0.6))
+    set_magneto(r, level=(0.2, 0.4), whistlers=(1, 4), hiss=(0.0, 0.15))
+    space_rows(r, ["harp", "magneto"], 2)
+
+
+def v_generation_ships(r):
+    # navigating by the pulsars, as the Pioneer plaque's map does: a slow beacon over the hull (no growing hall: it
+    # stood next to Growing Halls)
+    based(r, "Organs", "Choirs", "Strings", "Dark Drones")
+    set_hall(r, level=(0.3, 0.5), decay=(15, 40))
+    set_wreck(r, "Hull", level=(0.15, 0.35), hits=(0.5, 3), snap=(0.05, 0.2), decay=(8, 20))
+    set_pulsar(r, level=(0.12, 0.28), period=(1.0, 3.0), dm=(0.4, 0.8), nulling=(0.1, 0.3))
+    space_rows(r, ["wreck", "pulsar", "hall"], 2)
+
+
+def v_cryosleep(r):
+    based(r, *CALM)
+    sleepy(r)
+    set_ice(r, level=(0.15, 0.35), cold=(0.5, 0.8))
+    set_wreck(r, "Tank", level=(0.1, 0.25), hits=(0.3, 1.5), snap=(0.0, 0.1), decay=(8, 20))
+    space_rows(r, ["breath", "tide"], 2)
+
+
+def v_long_probes(r):
+    based(r, *SPACE)
+    set_redshift(r, amount=(0.4, 0.8), time=(30, 120))
+    set_magneto(r, level=(0.15, 0.35), whistlers=(0, 0), dawn=(0.0, 0.1), hiss=(0.1, 0.3))
+    set_lines(r, lines=(0.3, 0.6), heat=(0.1, 0.3))
+    if r.rng.random() < 0.4:
+        set_pulsar(r, level=(0.1, 0.25), period=(0.8, 2.5), dm=(0.5, 0.9))
+    far(r, 0.7, 1.0)
+    space_rows(r, ["redshift", "lines"], 2)
+
+
+def v_heliopause(r):
+    based(r, "Deep Space", "Dark Drones", "Choirs", "Strings")
+    set_magneto(r, level=(0.35, 0.65), whistlers=(1, 3), dawn=(0.1, 0.3), hiss=(0.2, 0.45))
+    set_turb(r, amount=(0.3, 0.6))
+    if r.rng.random() < 0.5:
+        set_redshift(r, amount=(0.3, 0.6))
+    space_rows(r, ["magneto", "turb"], 2)
+
+
+def v_oort(r):
+    based(r, *CALM)
+    sleepy(r)
+    set_ice(r, level=(0.2, 0.4), thickness=(0.05, 0.15), cold=(0.6, 0.9))
+    set_grains(r, share=(0.15, 0.35), length=(0.03, 0.1), density=(0.01, 0.04))
+    far(r, 0.85, 1.0)
+    space_rows(r, ["tide", "wander", "ice"], 2)
+
+
+def v_first_contact(r):
+    based(r, *SPACE)
+    set_lines(r, lines=(0.5, 0.9), zeeman=(0.5, 3.0))
+    set_premonition(r, depth=(0.5, 0.9))
+    if r.rng.random() < 0.5:
+        set_phantom(r, r.pick("Echo", "Chord"), level=(0.2, 0.4))
+    space_rows(r, ["lines", "premonition"], 2)
+
+
+def v_ark_gardens(r):
+    based(r, "Strings", "Choirs", "Glass", "Sleep Concert", "Shimmer")
+    set_chorus(r, r.pick("Meadow", "Treetops", "Summer Night"), level=(0.2, 0.45))
+    set_wreck(r, "Hull", level=(0.12, 0.3), hits=(0.3, 2), snap=(0.0, 0.1), decay=(8, 20))
+    space_rows(r, ["chorus", "wreck"], 2)
+
+
+def v_pulsar_beacons(r):
+    based(r, *SPACE)
+    if r.rng.random() < 0.5:   # a fast one humming on the root ...
+        set_pulsar(r, level=(0.25, 0.45), period=(0.02, 0.06), dm=(0.1, 0.45))
+    else:                      # ... or a slow one, its dispersed pulses a clock in the dark
+        set_pulsar(r, level=(0.18, 0.35), period=(0.4, 2.5), dm=(0.3, 0.9))
+    if r.rng.random() < 0.4:
+        set_star(r, "White Dwarf", level=(0.2, 0.4), spin=(0.8, 1.0))
+    space_rows(r, ["pulsar", "star"], 2)
+
+
+def v_radio_dishes(r):
+    # what a dish hears at night: hydrogen's line, the meteors' pings, now and then a pulsar
+    based(r, *SPACE)
+    set_lines(r, lines=(0.4, 0.8), heat=(0.1, 0.4))
+    set_meteors(r, level=(0.25, 0.5), rate=(2, 8), trail=(0.3, 0.7))
+    if r.rng.random() < 0.4:
+        set_pulsar(r, level=(0.12, 0.25), period=(0.5, 2.0), dm=(0.4, 0.8))
+    set_scint(r, depth=(0.3, 0.6))
+    space_rows(r, ["lines", "meteors", "scint"], 2)
+
+
+def v_ion_drives(r):
+    based(r, "Dark Drones", "Organs", "Deep Space", "Strings")
+    set_floor(r, pressure=(0.3, 0.7))
+    set_comb(r, depth=(0.2, 0.45), sweep=(0.01, 0.05))
+    set_magneto(r, level=(0.1, 0.25), whistlers=(0, 0), gyro=(3000, 6000), hiss=(0.1, 0.25))
+    space_rows(r, ["floor", "comb"], 2)
+
+
+def v_starship_wakes(r):
+    based(r, *SPACE)
+    set_redshift(r, amount=(0.5, 0.9), time=(8, 40))
+    set_bloom(r, level=(0.2, 0.45), glide=(-0.3, 0.3))
+    set_comb(r, depth=(0.2, 0.5), sweep=(0.05, 0.2), direction=-1)
+    space_rows(r, ["redshift", "bloom", "comb"], 2)
+
+
+# -- deep time and cataclysms
+
+
+def t_first_light(r):
+    # the primordial sound sinking as space expands, hydrogen's lines over it (it stood next to Hydrogen Choirs)
+    based(r, "Choirs", "Strings", "Shimmer", "Glass", "Sleep Concert")
+    set_primordial(r, level=(0.35, 0.6), fall=(0.5, 0.9), time=(120, 400), peaks=(0.3, 0.7))
+    set_lines(r, lines=(0.3, 0.6), heat=(0.1, 0.4))
+    space_rows(r, ["primordial", "lines"], 2)
+
+
+def t_star_nurseries(r):
+    based(r, *SPACE)
+    set_hole(r, level=(0.2, 0.4), fall=(30, 90))
+    set_grains(r, share=(0.3, 0.6), length=(0.03, 0.1), density=(0.04, 0.12))
+    set_bloom(r, level=(0.2, 0.45))
+    space_rows(r, ["hole", "bloom", "grain"], 2)
+
+
+def t_dust_disks(r):
+    based(r, *SPACE)
+    set_rings(r, level=(0.3, 0.55), density=(80, 300), size=(0.0, 0.3), shear=(0.4, 0.9))
+    set_orbit(r, pull=(0.2, 0.5))
+    if r.rng.random() < 0.5:
+        set_grains(r, share=(0.3, 0.7), length=(0.02, 0.08), density=(0.05, 0.15))
+    space_rows(r, ["rings", "orbit"], 2)
+
+
+def t_comet_tails(r):
+    based(r, *SPACE)
+    set_redshift(r, amount=(0.3, 0.7), time=(20, 80))
+    set_grains(r, share=(0.3, 0.7), length=(0.02, 0.08), density=(0.05, 0.15))
+    set_magneto(r, level=(0.2, 0.35), whistlers=(0, 0), dawn=(0.0, 0.1), hiss=(0.1, 0.3))
+    if r.rng.random() < 0.4:   # the meteors its dust becomes
+        set_meteors(r, level=(0.2, 0.4), rate=(1, 4), trail=(0.2, 0.5))
+    space_rows(r, ["redshift", "grain", "magneto"], 2)
+
+
+def t_meteor_showers(r):
+    based(r, *CALM)
+    set_meteors(r, level=(0.35, 0.65), rate=(6, 30), trail=(0.2, 0.7), shower=(0.5, 0.9))
+    if r.rng.random() < 0.3:
+        set_rain(r, "Stone", level=(0.1, 0.25), rate=(40, 200), showers=(0.6, 0.95), tune=(0.5, 1.0))
+    set_scint(r, depth=(0.3, 0.6))
+    space_rows(r, ["meteors", "scint"], 2)
+
+
+def t_starquakes(r):
+    based(r, "Dark Drones", "Deep Space", "Bells", "Organs")
+    set_avalanche(r, depth=(0.6, 0.9), rate=(0.05, 0.2), glow=(0.4, 0.9))
+    set_star(r, "White Dwarf", level=(0.25, 0.5))
+    if r.rng.random() < 0.4:
+        set_thunder(r, level=(0.15, 0.35), distance=(3.0, 6.0), rumble=(0.6, 0.9))
+    space_rows(r, ["avalanche", "star"], 2)
+
+
+def t_magnetars(r):
+    # a slow pulsar, its pulses drawn out and broken, in a magnetosphere that never rests
+    based(r, *SPACE)
+    set_pulsar(r, level=(0.2, 0.4), period=(2.0, 4.0), dm=(0.5, 1.0), nulling=(0.3, 0.7), tune=False)
+    set_magneto(r, level=(0.35, 0.6), whistlers=(3, 10), gyro=(4000, 6000), hiss=(0.1, 0.3))
+    space_rows(r, ["pulsar", "magneto"], 2)
+
+
+def t_supernova_remnants(r):
+    based(r, *SPACE)
+    set_bloom(r, level=(0.35, 0.65), size=(1.2, 1.8), decay=(10, 20))
+    set_redshift(r, amount=(0.3, 0.7))
+    if r.rng.random() < 0.5:   # the pulsar at its heart, as in the Crab
+        set_pulsar(r, level=(0.15, 0.3), period=(0.02, 0.05), dm=(0.1, 0.3))
+    if r.rng.random() < 0.5:
+        set_lines(r, lines=(0.3, 0.6), absorb=(0.2, 0.5))
+    space_rows(r, ["bloom", "redshift"], 2)
+
+
+def t_planetary_nebulae(r):
+    based(r, "Glass", "Shimmer", "Choirs", "Strings", "Deep Space")
+    set_star(r, "White Dwarf", level=(0.25, 0.45))
+    set_lines(r, lines=(0.5, 0.9), heat=(0.3, 0.6))
+    set_halo(r, level=(0.25, 0.5))
+    space_rows(r, ["lines", "halo", "star"], 2)
+
+
+def t_quasar_jets(r):
+    based(r, *SPACE)
+    set_hole(r, level=(0.35, 0.65), fall=(10, 40))
+    set_comb(r, depth=(0.3, 0.6), sweep=(0.05, 0.2), direction=1)
+    set_magneto(r, level=(0.2, 0.4), whistlers=(0.5, 3), hiss=(0.1, 0.3))
+    space_rows(r, ["hole", "comb"], 2)
+
+
+def t_galactic_core(r):
+    based(r, "Dark Drones", "Deep Space", "Choirs", "Organs")
+    set_hole(r, level=(0.3, 0.6), fall=(60, 180))
+    set_orbit(r, pull=(0.3, 0.6))
+    if r.rng.random() < 0.3:   # the pulsars crowding round the centre
+        set_pulsar(r, level=(0.1, 0.22), period=(0.3, 1.5), dm=(0.6, 1.0), tune=False)
+    if r.rng.random() < 0.5:
+        set_star(r, "Red Giant", level=(0.2, 0.4))
+    space_rows(r, ["hole", "orbit"], 2)
+
+
+def t_dark_matter(r):
+    # the wells the primordial sound rang in, broad and low under a sub floor (it stood next to Orbits)
+    based(r, *CALM)
+    set_floor(r, sub=(0.4, 0.8))
+    set_primordial(r, level=(0.3, 0.5), fall=(0.0, 0.3), time=(200, 600), peaks=(0.0, 0.3))
+    space_rows(r, ["primordial", "floor"], 2)
+
+
+def t_cosmic_web(r):
+    based(r, *SPACE)
+    set_talbot(r, r.pick(0, 1), depth=(0.3, 0.7))
+    set_quantum(r, amount=(0.5, 0.9))
+    if r.rng.random() < 0.5:   # the acoustic peaks its threads were drawn from, singing
+        set_primordial(r, level=(0.2, 0.4), fall=(0.1, 0.4), peaks=(0.5, 0.9))
+    if r.rng.random() < 0.5:
+        set_scint(r, depth=(0.2, 0.5))
+    space_rows(r, ["talbot", "quantum"], 2)
+
+
+def t_lagrange(r):
+    based(r, *CALM)
+    set_orbit(r, pull=(0.05, 0.2), spring=(0.2, 0.5), wander=(0.005, 0.03))
+    set_halo(r, level=(0.2, 0.4), speed=(20, 40))
+    if r.rng.random() < 0.4:   # the Trojans gathered there
+        set_rings(r, level=(0.2, 0.35), density=(3, 12), size=(0.4, 0.8), shear=(0.0, 0.2))
+    space_rows(r, ["orbit", "halo", "tide"], 2)
+
+
+def t_asteroid_belts(r):
+    based(r, *SPACE)
+    set_rings(r, level=(0.3, 0.55), density=(5, 30), size=(0.6, 1.0), shear=(0.1, 0.5))
+    if r.rng.random() < 0.5:
+        set_wreck(r, r.pick("Plate", "Truss"), level=(0.15, 0.3), hits=(2, 10), snap=(0.1, 0.4), decay=(3, 12))
+    set_orbit(r)
+    space_rows(r, ["rings", "orbit"], 2)
+
+
+def t_last_stars(r):
+    based(r, *CALM)
+    sleepy(r)
+    set_star(r, "Red Giant", level=(0.2, 0.4), age=(0.85, 1.0), spin=(0.02, 0.1))
+    set_redshift(r, amount=(0.4, 0.8), time=(60, 120))   # its range ends at 120 s
+    space_rows(r, ["tide", "breath", "redshift"], 2)
+
+
+RECIPES = RECIPES + [w_coronal_rain, w_venus, w_earthrise, w_lunar_seas, w_martian_winds, w_dust_devils,
+                     w_jovian_storms, w_io_torus, w_ring_systems, w_ice_moons, w_ice_geysers, w_methane_rain,
+                     w_ice_giant_winds, w_kuiper, w_twilight_worlds, w_binary_suns,
+                     v_station_nights, v_orbital_dawns, v_spacewalks, v_solar_sails, v_tethers, v_generation_ships,
+                     v_cryosleep, v_long_probes, v_heliopause, v_oort, v_first_contact, v_ark_gardens,
+                     v_pulsar_beacons, v_radio_dishes, v_ion_drives, v_starship_wakes,
+                     t_first_light, t_star_nurseries, t_dust_disks, t_comet_tails, t_meteor_showers, t_starquakes,
+                     t_magnetars, t_supernova_remnants, t_planetary_nebulae, t_quasar_jets, t_galactic_core,
+                     t_dark_matter, t_cosmic_web, t_lagrange, t_asteroid_belts, t_last_stars]
+
+
 def foundation(r):
     """The conductor's floor (Foundation, 14.10.2026): most presets hold their root low under the chord;
     a few float, and none whose register has no bass. Drawn last: what the preset had stays as it was
@@ -4715,7 +5362,10 @@ LOOP_MEMORY = {"Ghosts & Memory", "Memory Palaces", "Night Memories", "Dreaming 
                "Choirs", "Endless Ritardando", "Night Arcs", "Nocturnes", "Lake Nights", "Inside the Cloud"}
 #: ... and the drones and the halls, more seldom.
 LOOP_DRONE = FIGURE_DRONE | {"Resonant Halls", "Cathedral Years", "Eroded Halls", "Growing Halls", "Halo Chapels",
-                             "Chapel Air"}
+                             "Chapel Air",
+                             # Phase 38 (02.12.2026): the still places of space
+                             "Earthrise", "Kuiper Drift", "Generation Ships", "Cryosleep", "Oort Cloud", "Dark Matter",
+                             "Lagrange Points", "Last Stars"}
 
 
 #: Per preset, the share of the loop's drawn Mix it keeps (work/presets/loop_trim.json, remeasure_loop.py): where the

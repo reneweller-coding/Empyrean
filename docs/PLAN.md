@@ -529,6 +529,58 @@ bringen in einer Wolke nichts, mitschwingende Resonanz ist der modale Hall schon
 - **13e Presets:** 1024 Visions in 16 Gruppen; 899 der 3072 bekamen Phase 13 (nach allem anderen gezogen).
   `additiv_presets --names` misst nur die geänderten und neuen (1923).
 
+## Phase 38: Welten und Monde, Schiffe und Reisen, die Tiefe der Zeit (gebaut, 02.12.2026)
+
+Rene: „Hättest du vielleicht auch noch Ideen für mehr (Weltraum-orientierte) neue coole Presets, die bislang noch nicht
+abgedeckt sind? Dann füge gerne noch massig welche hinzu und auch gerne mehr (Weltraum-orientierte) Journeys.“ Und auf
+die Frage, ob sich die neuen deutlich unterscheiden: Weg 2 -- die zu nahen Gruppen umbauen und neue Klangerzeuger.
+
+- **38a Vier neue Klänge (CPU, `Engine::renderPulsar`, `renderMeteors`, `renderPrimordial`, `renderRings`)**, in die
+  nahe Ebene vor den Effekten (die Ringe auch in die ferne), auf eigenem Würfel (`m_skyRng`):
+  - **Pulsar:** der Strahl streicht alle Period Sekunden vorbei (20 ms .. 4 s); jeder Puls kommt dispergiert an,
+    t(f) = T (f^-2 - top^-2) / (bottom^-2 - top^-2) von 4 kHz bis 120 Hz, T = 3 ms + 1,2 s · Dispersion²; Nulling
+    lässt Pulse aus und lässt die übrigen schwanken, alle funkeln langsam (Szintillation). Tuned legt die Rate auf
+    eine Oktave des Grundtons: ein schneller Pulsar brummt auf dem Akkord, ein langsamer tickt.
+  - **Meteors:** Meteore, wie ein Radio ihre Echos hört -- das Kopfecho, dessen Doppler auf den Träger fällt (einen Ton
+    des Akkords um C6, Register), dann die Spur: unterdicht nach einer Zehntelsekunde fort, überdicht (Trails) Sekunden
+    lang, mit Fresnels Kräuseln beim Entstehen und ein paar Cent Drift im Höhenwind; Rate je Minute, Shower lässt sie
+    an- und abschwellen.
+  - **Primordial:** Rauschen durch die akustischen Spitzen des Mikrowellenhintergrunds (1, 2,44, 3,70, 5,09, 6,59,
+    8,14 mal die erste, so hoch wie im gemessenen Spektrum) über dem Sachs-Wolfe-Plateau, die erste auf dem Grundton
+    (Oktave ab C3); Expansion lässt es bis zwei Oktaven auf ihn sinken, zwei Schichten eine halbe Epoche versetzt
+    (sin²), so sinkt es ohne Sprung; Peaks: breites Rauschen .. singende Formanten.
+  - **Ring Particles:** Eiskörner eines Rings kollidieren (Collisions je Sekunde), jede vier Moden eines Korns
+    (1 : 1,55 : 2,08 : 2,6), die tiefste ein Ton des Akkords (Grain Size: C7 .. C5); Clumps davon in Klumpen, die um
+    den Hörer kreisen -- die inneren achtmal so schnell (Kepler), Shear wie schnell --, jede Kollision dort gehört, wo
+    sie ist (Seite nach dem Sinus, hinten ferner).
+  - Eigene Seite Sky nach Cosmos (auf Cosmos ließen sie die Seite bei 1280 × 860 um 10 px scrollen), Hilfetexte; Selbsttest 131 .. 134 (der Pulsar brummt mit den Harmonischen von 32,7 Hz 43,1 dB über
+    den Lücken, ein langsamer fällt in 48 % der 189 Schritte und steigt in keinem; 11 Meteore in 40 s bei 30/min, die Cs
+    68,8 dB über den Fis; die zweite Spitze 21,9 dB über der Senke; die Ringe C6 31,6 dB über Fis6, die Balance der
+    Ohren streut 0,40).
+- **38b Drei Abschnitte, 48 Gruppen, 3072 Presets** (`make_presets.py` Phase 38; die 16384 davor Byte für Byte gleich,
+  `rich_pace.py` formatiert wie die Bank): Worlds & Moons (Coronal Rain .. Binary Suns), Ships & Voyages
+  (Station Nights .. Starship Wakes), Deep Time (First Light .. Last Stars). `space_rows` verteilt die Zeilen auf die
+  Pools ihrer Phase. **Gemessen, wie weit sie von der Bank liegen** (alle Regler normiert): zuerst Median 0,93 zum
+  nächsten alten Preset (zwischen alten Gruppen 0,83); sechs Gruppen standen zu nah (Io Torus an Ionosphere, First
+  Light, Venus Clouds, Dark Matter, Generation Ships, Ice Giant Winds) und wurden umgebaut, die neuen Klänge kamen in
+  die Gruppen, wo sie hingehören: danach 0,97, und 86 % der neuen Presets (2639) nutzen eine Kombination von Bausteinen,
+  die es in der Bank nicht gab (vorher 72 %).
+- **38c Reisen:** je Gruppe Journey und Night, drei Ganze Nächte (Worlds & Moons, Ships & Voyages, Deep Time) und sechs
+  **Voyages**, die eine Geschichte Gruppe für Gruppe erzählen (je ein Preset, das nächste zum vorigen): Through the Solar
+  System, A Sun's Life, A Giant's Death, The Long Mission, Deep Time, Under the Night Sky. 636 Reisen.
+- **Gefunden:** der Browser zeigte nur die ersten zehn Abschnitte (`s < 10`); jetzt alle neunzehn.
+- **Namen:** 101 der neuen Presets wiederholten ein Wort ihres Substantivs („Mare Mare Floor“, „Lighthouse
+  Lighthouse“, „Loop-Bound Flare Loop“); in 44 Gruppen die Adjektive ersetzt, die ein Wort oder dessen erste fünf
+  Buchstaben mit einem Substantiv teilen (gegen alle 19456 Namen geprüft), 1232 Presets heißen anders. Die Klänge bleiben: die Namen ziehen
+  keine Würfel, Messung und Beschreibung wurden umgeschrieben, nicht wiederholt.
+- **Gemessen [M]:** Pegel wie gespielt (45 s, 6 Engines statt 16, damit der Rechner bedienbar bleibt; 1,9 h): bei 0 dB
+  Median −19,4 LUFS (−34,0 .. −1,9); die 301 über −12 LUFS noch einmal bei ihrer eigenen Verstärkung (11 min). 42
+  bleiben an der Decke von +12 dB, bis zu 5,2 dB unter dem gemeinsamen Pegel (in der Bank davor 14). Beschreibung (14 s
+  Akkord, 25 min) für Karte, Suche, Reisen; die 16384 alten Zeilen Byte für Byte wie zuvor.
+- **Offen:** der Suchtest (66) findet Hollow Voices nicht -- nicht durch diese Phase: die alte Bank wurde am
+  11./12.11. beschrieben, seither klingt sie (Nahschicht, tiefere Noten, 29./30.11.) anders, Hollow Voices 6 dB leiser
+  (−22,6 gegen −16,4 LUFS beim Akkord). Abhilfe: die 16384 alten neu beschreiben (~2 h auf der Karte), nach Absprache.
+
 ## Phase 37: Panik, Figuren, ein klarerer Raum (gebaut, 11.11.2026)
 
 Wünsche des Nutzers: „klingt noch sehr oft eher nach Rauschen als nach echter gestalteter Musik“, „weiträumiger und
