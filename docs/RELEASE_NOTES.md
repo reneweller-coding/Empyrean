@@ -1,6 +1,6 @@
 # Release notes
 
-## Next (not released yet)
+## 1.2.0 (03.12.2026): the sounds of space
 
 - **Space: 3072 new presets in three sections** (02.12.2026): Worlds & Moons (Coronal Rain to Binary Suns), Ships &
   Voyages (Station Nights to Starship Wakes) and Deep Time (First Light to Last Stars) -- 48 groups, 19456 presets in
@@ -8,7 +8,12 @@
   fast, ticking when slow), **Meteors** (radio echoes of meteors: the head echo's Doppler, then the trail), the
   **Primordial** sound (noise through the acoustic peaks of the cosmic microwave background, sinking as the universe
   expands) and **Ring Particles** (ice grains of a planetary ring colliding in clumps that circle the listener). They
-  have a page of their own, Sky (after Cosmos).
+  have a page of their own, Sky (after Cosmos). Each was levelled in its own presets (each played with it and without),
+  so it stays some 13 to 28 dB under the whole and is heard in its own octave.
+- **Search, map and journeys hear the bank as it sounds now** (03.12.2026): the 16384 older presets were described
+  again as the engine plays them since the frame, Tame, Key Dark and the near layer -- a little darker and about 2 dB
+  quieter on average than in November -- and the search, the map, the journeys, the nudges and the nights were made
+  anew from that.
 - **Six Voyages and three whole nights** (02.12.2026): Through the Solar System, A Sun's Life, A Giant's Death, The
   Long Mission, Deep Time and Under the Night Sky tell a story group by group; 636 journeys in all.
 - **The browser shows every section** (02.12.2026): it had listed only the first ten.
