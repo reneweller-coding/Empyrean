@@ -3241,15 +3241,12 @@ int main( int argc, char **argv )
     // 66. Search by example: a preset measured as the bank was measured is found, nearest first.
     if ( wanted( 66, "Search by example" ) )
     {
-        // 101, not 100 (25.11.2026): Pale Choir lost its figures (now gone altogether) and Find.inc still describes them;
-        // the frame, Tame and Key Dark out likewise, until the bank is described again with them.
+        // Hollow Voices (101). The bank described again on 02.12.2026 as the engine plays now (the frame, Tame, Key Dark,
+        // the near layer): described on 11./12.11., it had come to sound darker and 6 dB quieter and was found 62nd.
         const int   index = 101;
         float       values[NumParams];
         std::string mod;
         presetValues( index, values, &mod );
-        values[static_cast<int>( ParamIdE::BRAIN_FRAME )] = 0.0f;
-        values[static_cast<int>( ParamIdE::TAME )] = 0.0f;
-        values[static_cast<int>( ParamIdE::KEY_DARK )] = 0.0f;
         Description d;
         double      db = 0.0;
         int         found[5] = { -1, -1, -1, -1, -1 };

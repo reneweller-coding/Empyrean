@@ -583,9 +583,14 @@ die Frage, ob sich die neuen deutlich unterscheiden: Weg 2 -- die zu nahen Grupp
   21 .. 36, der Pulsar 16 .. 25, Primordial 7 .. 12 (es führt seine Oktave). Meteore +12 dB, Ringe +8, Pulsar +4:
   danach 16 .. 21, 14 .. 28 und 13 .. 21 dB unter dem Ganzen, in der eigenen Oktave meist hörbar (Median −2 .. −22 dB);
   das Ganze rührt sich um höchstens 0,4 dB, die gemessenen Pegel bleiben gültig.
-- **Offen:** der Suchtest (66) findet Hollow Voices nicht -- nicht durch diese Phase: die alte Bank wurde am
-  11./12.11. beschrieben, seither klingt sie (Nahschicht, tiefere Noten, 29./30.11.) anders, Hollow Voices 6 dB leiser
-  (−22,6 gegen −16,4 LUFS beim Akkord). Abhilfe: die 16384 alten neu beschreiben (~2 h auf der Karte), nach Absprache.
+- **Die alte Bank neu beschrieben** (02./03.12.): der Suchtest (66) fand Hollow Voices nicht mehr (62.) -- nicht durch
+  diese Phase: die 16384 alten waren am 11./12.11. beschrieben, seither klingen sie (Rahmen, Tame, Key Dark,
+  Nahschicht, tiefere Noten, 25.-30.11.) anders, Hollow Voices 6 dB leiser (−22,6 gegen −16,4 LUFS beim Akkord). Nachts
+  neu beschrieben (`work/presets/redescribe_0212.py`, 64 Häppchen zu 256, nach jedem gespeichert, jedes allein auf der
+  Karte über Kaleidoscopes `heavy.py`): im Mittel Helligkeit −0,32, Pegel −2,1 dB, Bewegung, Breite, Rauschen kaum
+  verändert; die 3072 aus Phase 38 unverändert. Suche, Karte, Reisen, Nudges, Nachttabellen daraus neu; Test 66 ohne
+  das Abschalten von Rahmen, Tame und Key Dark. Vorsicht: `additiv_presets --describe` liest nur sein eigenes
+  Zeilenformat -- ein von Python eingerücktes `descriptors.json` verwirft es ganz (hier aus der Sicherung ergänzt).
 
 ## Phase 37: Panik, Figuren, ein klarerer Raum (gebaut, 11.11.2026)
 
