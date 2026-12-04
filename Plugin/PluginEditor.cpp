@@ -14,6 +14,7 @@
 #include "SourcesView.h"
 #include "SpaceView.h"
 #include "CastView.h"
+#include "NotesView.h"
 #include "NearView.h"
 #include "TuningView.h"
 
@@ -512,37 +513,53 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
         m_tabs.addTab( "Tuning", additivui::skin().m_panel,
                        new ScrollPage( tp, [tp]( int w ) { return tp->heightFor( w ); } ), true );
     }
-    page( "Conductor",
-          { { "Conductor",
-              F::MOTION,
-              IdsT{ ParamIdE::BRAIN_ON, ParamIdE::AUTO_MODE, ParamIdE::BRAIN_RATE, ParamIdE::AUTO_RATE,
-                    ParamIdE::BRAIN_DENSITY, ParamIdE::BRAIN_HOLD_MIN, ParamIdE::BRAIN_HOLD_MAX },
-              IdsT{ ParamIdE::BRAIN_ON },
-              { { ParamIdE::BRAIN_HOLD_MIN, ParamIdE::BRAIN_HOLD_MAX } } },
-            { "Register",
-              F::MOTION,
-              IdsT{ ParamIdE::BRAIN_LOW, ParamIdE::BRAIN_HIGH },
-              {},
-              { { ParamIdE::BRAIN_LOW, ParamIdE::BRAIN_HIGH } } },
-            { "Floor", F::ENVELOPE,
-              IdsT{ ParamIdE::BRAIN_FOUNDATION, ParamIdE::FLOOR, ParamIdE::PEDAL, ParamIdE::PRESSURE,
-                    ParamIdE::PRESSURE_RATE },
-              IdsT{ ParamIdE::BRAIN_FOUNDATION } },
-            { "Sub & Fifth", F::ENVELOPE, IdsT{ ParamIdE::FLOOR_SUB, ParamIdE::FLOOR_FIFTH, ParamIdE::FLOOR_BREATH } },
-            { "Harmony", F::MOTION,
-              IdsT{ ParamIdE::BRAIN_CONSONANCE, ParamIdE::BRAIN_WANDER, ParamIdE::AUTO_LEAD, ParamIdE::AUTO_TENSION,
-                    ParamIdE::AUTO_ROOT_MOVE, ParamIdE::BRAIN_TIMBRE, ParamIdE::BRAIN_CASCADE, ParamIdE::BRAIN_LIGHT,
-                    ParamIdE::AUTO_STEP } },
-            { "Brain 2", F::ENVELOPE,
-              IdsT{ ParamIdE::BRAIN2_ON, ParamIdE::BRAIN2_INTERVAL, ParamIdE::BRAIN2_DENSITY, ParamIdE::BRAIN2_RATE,
-                    ParamIdE::BRAIN2_DEPTH },
-              IdsT{ ParamIdE::BRAIN2_ON } },
-            { "MPE", F::FILTER,
-              IdsT{ ParamIdE::MPE_ON, ParamIdE::MPE_BEND, ParamIdE::MPE_PRESS, ParamIdE::MPE_PRESS_DEPTH,
-                    ParamIdE::MPE_SLIDE, ParamIdE::MPE_SLIDE_DEPTH },
-              IdsT{ ParamIdE::MPE_ON } },
-            { "Quantum Walk", F::ENVELOPE, IdsT{ ParamIdE::QUANTUM, ParamIdE::QUANTUM_TIME, ParamIdE::QUANTUM_SPREAD },
-              IdsT{ ParamIdE::QUANTUM } } } );
+    // The conductor's pages as Noctuary's (04.12.2026, Rene: "Die Cast- und Conductor-Tabs sehen noch sehr
+    // unterschiedlich aus ... die Noten-Ansicht von Noctuary"): Conductor -- the conductor, its register and floor --
+    // and Autoplay -- the harmony it walks, the second conductor, the quantum walk --, each with the notes as they
+    // happen below (the roll, its notes named). Until then one page, and it scrolled by a row at 1280 x 860; MPE went
+    // to the Tuning page (by the envelope, where Noctuary has its expression, Cloud & Filter scrolled by 48 px).
+    {
+        auto *cp = new NotesPage(
+            m_proc, m_actions,
+            { { "Conductor",
+                F::MOTION,
+                IdsT{ ParamIdE::BRAIN_ON, ParamIdE::AUTO_MODE, ParamIdE::BRAIN_RATE, ParamIdE::AUTO_RATE,
+                      ParamIdE::BRAIN_DENSITY, ParamIdE::BRAIN_HOLD_MIN, ParamIdE::BRAIN_HOLD_MAX },
+                IdsT{ ParamIdE::BRAIN_ON },
+                { { ParamIdE::BRAIN_HOLD_MIN, ParamIdE::BRAIN_HOLD_MAX } } },
+              { "Register",
+                F::MOTION,
+                IdsT{ ParamIdE::BRAIN_LOW, ParamIdE::BRAIN_HIGH },
+                {},
+                { { ParamIdE::BRAIN_LOW, ParamIdE::BRAIN_HIGH } } },
+              { "Sub & Fifth", F::ENVELOPE, IdsT{ ParamIdE::FLOOR_SUB, ParamIdE::FLOOR_FIFTH, ParamIdE::FLOOR_BREATH } },
+              { "Floor", F::ENVELOPE,
+                IdsT{ ParamIdE::BRAIN_FOUNDATION, ParamIdE::FLOOR, ParamIdE::PEDAL, ParamIdE::PRESSURE,
+                      ParamIdE::PRESSURE_RATE },
+                IdsT{ ParamIdE::BRAIN_FOUNDATION } } },
+            { NotesView::WhoE::ALL }, &m_live );
+        m_describe.push_back( [cp] { return cp->describe(); } );
+        m_tabs.addTab( "Conductor", additivui::skin().m_panel,
+                       new ScrollPage( cp, [cp]( int w ) { return cp->heightFor( w ); } ), true );
+    }
+    {
+        auto *ap = new NotesPage(
+            m_proc, m_actions,
+            { { "Harmony", F::MOTION,
+                IdsT{ ParamIdE::BRAIN_CONSONANCE, ParamIdE::BRAIN_WANDER, ParamIdE::AUTO_LEAD, ParamIdE::AUTO_TENSION,
+                      ParamIdE::AUTO_ROOT_MOVE, ParamIdE::BRAIN_TIMBRE, ParamIdE::BRAIN_CASCADE, ParamIdE::BRAIN_LIGHT,
+                      ParamIdE::AUTO_STEP } },
+              { "Brain 2", F::ENVELOPE,
+                IdsT{ ParamIdE::BRAIN2_ON, ParamIdE::BRAIN2_INTERVAL, ParamIdE::BRAIN2_DENSITY, ParamIdE::BRAIN2_RATE,
+                      ParamIdE::BRAIN2_DEPTH },
+                IdsT{ ParamIdE::BRAIN2_ON } },
+              { "Quantum Walk", F::ENVELOPE, IdsT{ ParamIdE::QUANTUM, ParamIdE::QUANTUM_TIME, ParamIdE::QUANTUM_SPREAD },
+                IdsT{ ParamIdE::QUANTUM } } },
+            { NotesView::WhoE::ALL, NotesView::WhoE::SECOND }, &m_live );
+        m_describe.push_back( [ap] { return ap->describe(); } );
+        m_tabs.addTab( "Autoplay", additivui::skin().m_panel,
+                       new ScrollPage( ap, [ap]( int w ) { return ap->heightFor( w ); } ), true );
+    }
     // The cast (27.11.2026, plan M1 .. M3): a page of its own -- who plays what, and its knobs (Spread with them:
     // the Conductor page is full).
     {
@@ -683,7 +700,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
             // Space and Modulation shape the sound; Harmony plays it, so it stands by the Journeys (04.12.2026, Rene)
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
             { "Modulation", { at( "Modulation" ), at( "Morph" ) } },
-            { "Harmony", { at( "Conductor" ), at( "Cast" ), at( "Tuning" ) } },
+            { "Harmony", { at( "Conductor" ), at( "Autoplay" ), at( "Cast" ), at( "Tuning" ) } },
             { "Journeys", { at( "Journeys" ), at( "Map" ) } }
         };
         for ( auto &s : sections )
@@ -1192,20 +1209,27 @@ void AdditivEditor::layoutCheck( const juce::File &out )
     juce::String report;
     int          scrolling = 0;
     const int    sizes[][2] = { { 1280, 860 }, { 1280, 800 }, { 1280, 760 }, { 1440, 900 }, { 1920, 1000 } };
+    const int    front = m_tabs.getCurrentTabIndex();
     for ( const auto &s : sizes )
     {
         setSize( s[0], s[1] );
         report << s[0] << " x " << s[1] << "\n";
         for ( int t = 0; t < m_tabs.getNumTabs(); ++t )
+        {
+            // each page brought to the front, so it is measured at the width it gets (a page behind keeps the width it
+            // had when last shown: 04.12.2026 the Conductor page scrolled by a row while this said it fitted)
+            m_tabs.setCurrentTabIndex( t, false );
             if ( auto *sp = dynamic_cast<ScrollPage *>( m_tabs.getTabContentComponent( t ) ) )
             {
-                const int need = sp->heightAt( sp->getWidth() ), room = sp->getHeight();
+                const int need = sp->heightAt( sp->getMaximumVisibleWidth() ), room = sp->getHeight();
                 report << "    " << m_tabs.getTabNames()[t].paddedRight( ' ', 12 ) << " needs " << need << ", has "
                        << room << ( need > room ? "   SCROLLS by " + juce::String( need - room ) : juce::String() )
                        << "\n";
                 if ( need > room && s[0] == 1280 && s[1] == 860 ) ++scrolling;
             }
+        }
     }
+    m_tabs.setCurrentTabIndex( front, false );
     {   // and the kinds of audio device the standalone offers (ASIO among them on Windows)
         juce::AudioDeviceManager                  devices;
         juce::OwnedArray<juce::AudioIODeviceType> types;

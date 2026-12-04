@@ -40,8 +40,11 @@ TABS = {
     "Night": ["Aeolian Harp", "Thunder", "Singing Ice", "Night Chorus", "Night", "Magnetosphere"],
     "Cosmos": ["Star", "Black Hole", "Merger", "Scintillation", "Spectral Lines", "Wreck"],
     "Sky": ["Pulsar", "Meteors", "Primordial", "Ring Particles"],
-    "Tuning": ["Tuning", "Chords"],
-    "Conductor": ["Conductor", "Floor", "MPE", "Quantum Walk"],
+    "Tuning": ["Tuning", "Chords", "MPE"],
+    # the conductor's two pages (04.12.2026): Conductor (conductor, register, floor), Autoplay (harmony, Brain 2, quantum
+    # walk); MPE on Tuning
+    "Conductor": ["Conductor", "Floor"],
+    "Autoplay": ["Quantum Walk"],
     "Cast": ["Cast"],
     "Near": ["Near Events", "Auto", "Place", "Sequence"],
     "Near Source": ["Near Source", "Model", "Envelope & Filter", "Strike"],

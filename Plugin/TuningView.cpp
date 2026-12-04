@@ -248,7 +248,13 @@ TuningPage::TuningPage( AdditivProcessor &proc, const frame::ControlActions &act
             { "Self-Tune",
               frame::FamilyE::MOTION,
               { ParamIdE::TUNE_GRAVITY, ParamIdE::TUNE_REACH, ParamIdE::TUNE_ANCHOR },
-              { ParamIdE::TUNE_GRAVITY } } },
+              { ParamIdE::TUNE_GRAVITY } },
+            // how a played note bends, and what its pressure and slide move (04.12.2026: on the Conductor page until
+            // that page was split into Conductor and Autoplay, each with the notes below)
+            { "MPE", frame::FamilyE::FILTER,
+              { ParamIdE::MPE_ON, ParamIdE::MPE_BEND, ParamIdE::MPE_PRESS, ParamIdE::MPE_PRESS_DEPTH,
+                ParamIdE::MPE_SLIDE, ParamIdE::MPE_SLIDE_DEPTH },
+              { ParamIdE::MPE_ON } } },
           live ),
       m_view( proc )
 {
