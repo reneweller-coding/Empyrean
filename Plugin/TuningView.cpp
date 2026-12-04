@@ -241,6 +241,9 @@ TuningPage::TuningPage( AdditivProcessor &proc, const frame::ControlActions &act
           { { "Tuning",
               frame::FamilyE::MOTION,
               { ParamIdE::SCALE, ParamIdE::ROOT_NOTE, ParamIdE::KEY_MAP, ParamIdE::REF_PITCH, ParamIdE::PURITY } },
+            // The harmonic frame ("Chords", 25.11.2026) beside the tuning since 04.12.2026 (Rene: "eher weniger Tabs als
+            // mehr"): until then a page of its own for one knob; the Conductor page has no room at 1280 x 860.
+            { "Chords", frame::FamilyE::MOTION, { ParamIdE::BRAIN_FRAME } },
             { "Tide", frame::FamilyE::MOTION, { ParamIdE::TIDE, ParamIdE::TIDE_PERIOD }, { ParamIdE::TIDE } },
             { "Self-Tune",
               frame::FamilyE::MOTION,

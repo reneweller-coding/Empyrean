@@ -885,7 +885,7 @@ void CloudView::paint( juce::Graphics &g )
     if ( m_dots.isValid() ) g.drawImage( m_dots, spec, juce::RectanglePlacement::stretchToFit );
     paintOverlay( g, spec, keys );
     paintLegend( g, spec );
-    if ( m_page == "Conductor" || m_page == "Chords" ) paintTicker( g, spec );
+    if ( m_page == "Conductor" || m_page == "Tuning" ) paintTicker( g, spec );   // Chords lives on Tuning (04.12.)
     if ( m_canvas )
     {
         g.setColour( skin.m_dim.withAlpha( 0.6f ) );

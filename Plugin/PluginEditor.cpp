@@ -551,9 +551,6 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
         m_tabs.addTab( "Cast", additivui::skin().m_panel,
                        new ScrollPage( cp, [cp]( int w ) { return cp->heightFor( w ); } ), true );
     }
-    // The harmonic frame (25.11.2026) on a page of its own: the Conductor page has no row to spare at 1280 x 860.
-    // (It shared one with the figures and the synthetic near events until both went, 29.11.2026.)
-    page( "Chords", { { "Chords", F::MOTION, IdsT{ ParamIdE::BRAIN_FRAME } } } );
     {   // Noctuary's near layer (29.11.2026): its bank in a box, what Auto drew, its knobs
         auto *np = new NearPage( m_proc, m_actions, &m_live );
         m_describe.push_back( [np] { return np->describe(); } );
@@ -675,7 +672,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
               { at( "Cloud & Filter" ), at( "Motion" ), at( "Harmonics" ), at( "Dreams" ), at( "Weather" ),
                 at( "Night" ) } },
             { "Worlds", { at( "Cosmos" ), at( "Sky" ), at( "Near" ), at( "Near Source" ) } },
-            { "Harmony", { at( "Conductor" ), at( "Chords" ), at( "Cast" ), at( "Tuning" ) } },
+            { "Harmony", { at( "Conductor" ), at( "Cast" ), at( "Tuning" ) } },
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
             { "Modulation", { at( "Modulation" ) } },
             { "Journeys", { at( "Journeys" ), at( "Map" ) } }
