@@ -672,9 +672,10 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
               { at( "Cloud & Filter" ), at( "Motion" ), at( "Harmonics" ), at( "Dreams" ), at( "Weather" ),
                 at( "Night" ) } },
             { "Worlds", { at( "Cosmos" ), at( "Sky" ), at( "Near" ), at( "Near Source" ) } },
-            { "Harmony", { at( "Conductor" ), at( "Cast" ), at( "Tuning" ) } },
+            // Space and Modulation shape the sound; Harmony plays it, so it stands by the Journeys (04.12.2026, Rene)
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
             { "Modulation", { at( "Modulation" ) } },
+            { "Harmony", { at( "Conductor" ), at( "Cast" ), at( "Tuning" ) } },
             { "Journeys", { at( "Journeys" ), at( "Map" ) } }
         };
         for ( auto &s : sections )

@@ -259,32 +259,33 @@ void JourneyView::refreshJourneys()
     m_entries = m_proc.journeys();
     const int keep = m_journeys.getSelectedId();
     m_journeys.clear( juce::dontSendNotification );
-    // Space first (04.12.2026, Rene: "eine gewisse Ordnung unter den Journeys"): the journeys of space (tagged
-    // "# group: Space" by make_journeys.py) and the voyages; then the whole nights, the nights, the journeys, yours --
-    // the same order as Noctuary's and Zodiacal's boxes.
-    const char *const Heads[] = { "Space", "Whole nights", "Nights", "Journeys", "Yours" };
-    auto              space = []( const AdditivProcessor::JourneyEntry &j )
+    // The headings (04.12.2026, Rene: "eine noch kleinteiligere Unterteilung"): every journey's "# group:" line,
+    // made by make_journeys.py -- Space's regions first, then the whole nights, the families by name, More, Yours.
+    auto groupOf = []( const juce::String &text )
     {
-        return j.m_name.startsWith( "Voyage" ) ||
-               juce::String( additiv::builtinJourneyText( j.m_builtin ) ).contains( "# group: Space" );
+        const int at = text.indexOf( "# group: " );
+        return at < 0 ? juce::String( "More" )
+                      : text.substring( at + 9, text.indexOfChar( at, '\n' ) < 0 ? text.length()
+                                                                                  : text.indexOfChar( at, '\n' ) )
+                            .trim();
     };
-    for ( int kind = 0; kind < 5; ++kind )
+    auto rank = []( const juce::String &h ) { return h.startsWith( "Space" ) ? 0 : h == "Whole Nights" ? 1
+                                                     : h == "More"           ? 3 : h == "Yours" ? 4 : 2; };
+    std::map<juce::String, std::vector<size_t>> groups;
+    for ( size_t i = 0; i < m_entries.size(); ++i )
+        groups[m_entries[i].m_builtin < 0 ? juce::String( "Yours" )
+                                          : groupOf( additiv::builtinJourneyText( m_entries[i].m_builtin ) )]
+            .push_back( i );
+    std::vector<juce::String> heads;
+    for ( const auto &g : groups ) heads.push_back( g.first );
+    std::stable_sort( heads.begin(), heads.end(),
+                      [&]( const juce::String &a, const juce::String &b ) { return rank( a ) < rank( b ); } );
+    for ( const auto &h : heads )
     {
-        bool headed = false;
-        for ( size_t i = 0; i < m_entries.size(); ++i )
+        m_journeys.addSectionHeading( h );
+        for ( size_t i : groups[h] )
         {
             const AdditivProcessor::JourneyEntry &j = m_entries[i];
-            const int                             k = j.m_builtin < 0                        ? 4
-                                                      : space( j )                           ? 0
-                                                      : j.m_name.startsWith( "Whole Night" ) ? 1
-                                                      : j.m_name.endsWith( " - Night" )      ? 2
-                                                                                             : 3;
-            if ( k != kind ) continue;
-            if ( !headed )
-            {
-                m_journeys.addSectionHeading( Heads[kind] );
-                headed = true;
-            }
             // with its length: a pass at the middle of its ranges (the dice make each night a little longer or shorter)
             juce::String label = j.m_name;
             if ( j.m_length > 0.0 )
