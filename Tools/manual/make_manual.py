@@ -53,7 +53,7 @@ TABS = {
     "Rooms": ["Wave Room", "Halo", "Time Mirror", "Loop", "Headset", "Deep Channel"],
     "Hall": ["Modal", "Hall"],
     "Modulation": ["Modulation"],
-    "Journey": ["Morph"],
+    "Journeys": ["Morph"],
     "Map": ["Map"],
 }
 

@@ -30,8 +30,8 @@ EXTRAS = {
     "palette": ({"ADDITIV_SHOT_PALETTE": "dark calm wide"}, "Focus"),
     "browser": ({"ADDITIV_SHOT_BROWSER": "1", "ADDITIV_NEVER_AGAIN_FILE": NEVER}, "Focus"),
     "dock": ({"ADDITIV_SHOT_DROP": "LFO 2>tilt", "ADDITIV_SHOT_SIZE": "1600x1000"}, "Cloud & Filter"),
-    "journey": ({"ADDITIV_SHOT_JOURNEY": "Sleep Concert - Night"}, "Journey"),
-    "night": ({"ADDITIV_SHOT_DIRECTOR": "8"}, "Journey"),
+    "journey": ({"ADDITIV_SHOT_JOURNEY": "Sleep Concert - Night"}, "Journeys"),
+    "night": ({"ADDITIV_SHOT_DIRECTOR": "8"}, "Journeys"),
 }
 
 

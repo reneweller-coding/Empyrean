@@ -649,7 +649,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
     {
         auto *j = new JourneyPage( m_proc, m_actions, &m_live );
         m_describe.push_back( [j] { return j->describe(); } );
-        m_tabs.addTab( "Journey", additivui::skin().m_panel,
+        m_tabs.addTab( "Journeys", additivui::skin().m_panel,
                        new ScrollPage( j, [j]( int w ) { return j->heightFor( w ); } ), true );
     }
     {
@@ -663,6 +663,9 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
     sendLookAndFeelChange();
 
     // The pages' strip: the pages in their sections, each with what is on in it.
+    // 04.12.2026 (Rene: the three ambient synths' panels "Kraut und Rueben"): the family's headings in the family's
+    // order -- Sound, Worlds, Harmony, Space, Modulation, Journeys -- the same names for the same tasks (Conductor,
+    // Chords, Cast, Tuning; Space, Effects first under Space; Journeys and Map last), as in Noctuary and Zodiacal.
     {
         const juce::StringArray         names = m_tabs.getTabNames();
         auto                            at = [&names]( const char *n ) { return names.indexOf( n ); };
@@ -670,11 +673,12 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
             { "", { at( "Focus" ) } },
             { "Sound",
               { at( "Cloud & Filter" ), at( "Motion" ), at( "Harmonics" ), at( "Dreams" ), at( "Weather" ),
-                at( "Night" ), at( "Cosmos" ), at( "Sky" ), at( "Near" ), at( "Near Source" ) } },
-            { "Harmony", { at( "Tuning" ), at( "Conductor" ), at( "Cast" ), at( "Chords" ) } },
+                at( "Night" ) } },
+            { "Worlds", { at( "Cosmos" ), at( "Sky" ), at( "Near" ), at( "Near Source" ) } },
+            { "Harmony", { at( "Conductor" ), at( "Chords" ), at( "Cast" ), at( "Tuning" ) } },
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
             { "Modulation", { at( "Modulation" ) } },
-            { "Explore", { at( "Journey" ), at( "Map" ) } }
+            { "Journeys", { at( "Journeys" ), at( "Map" ) } }
         };
         for ( auto &s : sections )
             s.m_pages.erase( std::remove( s.m_pages.begin(), s.m_pages.end(), -1 ), s.m_pages.end() );
@@ -1348,11 +1352,15 @@ void AdditivEditor::resized()
     m_inspector->setVisible( inspect );
     m_dock->setOpen( inspect );
     const int rest = area.getHeight() - under;
-    m_cloud.setBounds( area.removeFromTop( juce::jlimit( 100, 420, std::min( area.getHeight() / 3, rest ) ) ) );
+    // A strip of two rows (PageStrip::heightFor, 04.12.2026) takes its second row from the picture, not from the pages:
+    // no page may need scrolling.
+    const int stripExtra = m_strip.heightFor( area.getWidth() ) - PageStrip::Height;
+    m_cloud.setBounds(
+        area.removeFromTop( juce::jlimit( 100, 420, std::min( area.getHeight() / 3, rest ) - stripExtra ) ) );
     m_tour.setBounds( getLocalBounds() );
     area.removeFromTop( 8 );
     const auto pagesArea = area;
-    m_strip.setBounds( area.removeFromTop( PageStrip::Height ) );
+    m_strip.setBounds( area.removeFromTop( m_strip.heightFor( area.getWidth() ) ) );   // two rows when needed (04.12.)
     m_tabs.setBounds( area );
     if ( m_helpView != nullptr ) m_helpView->setBounds( pagesArea );
 }
@@ -1420,7 +1428,7 @@ PageStrip::Status AdditivEditor::pageStatus( int tab )
                             : juce::String( rows ) + ( rows == 1 ? " row" : " rows" ) + " of 16 in use";
         return s;
     }
-    if ( name == "Journey" && m_proc.journeyStatus().isNotEmpty() )
+    if ( name == "Journeys" && m_proc.journeyStatus().isNotEmpty() )
     {
         s.m_dots.push_back( { additivui::skin().m_accent, true } );
         on.add( "a journey (" + m_proc.journeyStatus() + ")" );

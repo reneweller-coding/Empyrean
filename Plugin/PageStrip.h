@@ -60,6 +60,15 @@ public:
     void refresh();
     /** @brief The width the strip needs. @return pixels */
     int idealWidth() const;
+    /**
+     * @brief The height the strip takes at @p width: one row of Height, or two when even the tightest packing would run
+     *        past the edge (04.12.2026: with the family's six headings the last pages, Journeys and Map, stood outside
+     *        a window of 1280 pixels -- as Journey and Map did before).
+     * @param[in] width  the strip's width
+     * @return pixels
+     * @author Rene Weller
+     */
+    int heightFor( int width ) const;
 
     /**
      * @brief The headings, the pages, their marks.
@@ -93,6 +102,21 @@ private:
      * @return pixels
      */
     int widthOf( int page ) const;
+    /**
+     * @brief A page's width at a packing (widthOf at m_tight).
+     * @param[in] page   its index
+     * @param[in] tight  the packing, 0 .. 2
+     * @return pixels
+     * @author Rene Weller
+     */
+    int widthAt( int page, int tight ) const;
+    /**
+     * @brief The width the strip needs at a packing.
+     * @param[in] tight  the packing, 0 .. 2
+     * @return pixels
+     * @author Rene Weller
+     */
+    int idealWidthAt( int tight ) const;
     /**
      * @brief The page at a point.
      * @param[in] p  the point

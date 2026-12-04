@@ -79,9 +79,14 @@ void PageStrip::refresh()
 
 int PageStrip::widthOf( int page ) const
 {
+    return widthAt( page, m_tight );
+}
+
+int PageStrip::widthAt( int page, int tight ) const
+{
     const Status  &s = m_status[static_cast<size_t>( page )];
-    const Packing &k = Packings[m_tight];
-    int            w = juce::GlyphArrangement::getStringWidthInt( nameFont( m_tight ), m_names[page] ) + k.m_pad;
+    const Packing &k = Packings[tight];
+    int            w = juce::GlyphArrangement::getStringWidthInt( nameFont( tight ), m_names[page] ) + k.m_pad;
     if ( !s.m_dots.empty() ) w += 4 + ( k.m_oneDot ? 1 : static_cast<int>( s.m_dots.size() ) ) * k.m_dotStep;
     if ( s.m_badge.isNotEmpty() )
         w += 6 +
@@ -93,13 +98,37 @@ int PageStrip::widthOf( int page ) const
 
 int PageStrip::idealWidth() const
 {
+    return idealWidthAt( m_tight );
+}
+
+int PageStrip::idealWidthAt( int tight ) const
+{
     int w = 0;
     for ( const Section &sec : m_sections )
     {
-        for ( int p : sec.m_pages ) w += widthOf( p ) + GapIn;
-        w += Packings[m_tight].m_gapOut;
+        for ( int p : sec.m_pages ) w += widthAt( p, tight ) + GapIn;
+        w += Packings[tight].m_gapOut;
     }
     return w;
+}
+
+int PageStrip::heightFor( int width ) const
+{
+    if ( idealWidthAt( 2 ) <= width ) return Height;
+    // Sections that would cross the edge go to the next row (resized places them so).
+    int rows = 1, x = 0;
+    for ( const Section &sec : m_sections )
+    {
+        int w = 0;
+        for ( int p : sec.m_pages ) w += widthAt( p, 2 ) + GapIn;
+        if ( x > 0 && x + w > width )
+        {
+            ++rows;
+            x = 0;
+        }
+        x += w + Packings[2].m_gapOut - GapIn;
+    }
+    return rows * Height;
 }
 
 void PageStrip::resized()
@@ -109,17 +138,27 @@ void PageStrip::resized()
     {
     }
     m_heads.clear();
-    int x = 0;
+    // Two rows where even the tightest packing runs past the edge (heightFor gave the room): a section that would cross
+    // it begins the next row.
+    const bool wrap = idealWidth() > getWidth() && getHeight() >= 2 * Height;
+    int        x = 0, y = 0;
     for ( const Section &sec : m_sections )
     {
+        int need = 0;
+        for ( int p : sec.m_pages ) need += widthOf( p ) + GapIn;
+        if ( wrap && x > 0 && x + need > getWidth() )
+        {
+            x = 0;
+            y += Height;
+        }
         const int x0 = x;
         for ( int p : sec.m_pages )
         {
             const int w = widthOf( p );
-            m_bounds[static_cast<size_t>( p )] = { x, Head, w, getHeight() - Head };
+            m_bounds[static_cast<size_t>( p )] = { x, y + Head, w, Height - Head };
             x += w + GapIn;
         }
-        m_heads.emplace_back( x0, 0, x - GapIn - x0, Head );
+        m_heads.emplace_back( x0, y, x - GapIn - x0, Head );
         x += Packings[m_tight].m_gapOut - GapIn;
     }
 }
