@@ -65,15 +65,22 @@ private:
     std::uint64_t       m_seed = 1;                               ///< the dice
 };
 
-/** @brief The slots and the journeys (below the page's knobs). */
+/** @brief The morph's slots, or the journeys (04.12.2026: the two apart -- Rene: "Was hat Morph mit den Journeys zu tun?"). */
 class JourneyView final : public juce::Component, private juce::Timer
 {
 public:
+    /** @brief Which half it shows: the morph's slots (the Morph page) or the journeys (the Journeys page). */
+    enum class PartE
+    {
+        SLOTS,     ///< what A - B blends between
+        JOURNEYS   ///< the journeys to choose and to write, the night director
+    };
     /**
-     * @brief The slots and journeys of @p proc.
+     * @brief The slots or the journeys of @p proc.
      * @param[in,out] proc  the processor
+     * @param[in]     part  which half it shows
      */
-    explicit JourneyView( AdditivProcessor &proc );
+    JourneyView( AdditivProcessor &proc, PartE part );
     /** @brief The rows. */
     void resized() override;
     /**
@@ -81,8 +88,8 @@ public:
      * @param[in,out] g  the graphics context
      */
     void paint( juce::Graphics &g ) override;
-    /** @brief The height it needs. @return pixels */
-    static int idealHeight() { return 2 * 34 + 30 + 2 * 34 + 30 + 20; }
+    /** @brief The height it needs now (the night director open takes its rows). @return pixels */
+    int heightNow() const;
     /** @brief What it shows, in words, for the help. @return the text */
     juce::String describe() const;
     /**
@@ -120,6 +127,7 @@ private:
     void saveDraft();
 
     AdditivProcessor                           &m_proc;       ///< whose slots and journeys
+    PartE                                       m_part;       ///< which half it shows
     SlotRow                                     m_slots[2];   ///< A and B
     juce::ComboBox                              m_journeys;   ///< the journeys to choose from
     std::vector<AdditivProcessor::JourneyEntry> m_entries;    ///< what the box's items are (item id = index + 1)
@@ -261,7 +269,35 @@ private:
     int                  m_dropAt = -1;             ///< where a moved block would land, -1 nowhere
 };
 
-/** @brief The Journey page: its knobs (the glide, the morph) above, the slots and journeys below, the timeline under them. */
+/** @brief The Morph page (04.12.2026): the glide and the morph's knobs, the slots under them. */
+class MorphPage final : public juce::Component
+{
+public:
+    /**
+     * @brief Builds the page.
+     * @param[in,out] proc     the processor
+     * @param[in]     actions  the controls' right-click menu
+     * @param[in,out] live     the live rings
+     */
+    MorphPage( AdditivProcessor &proc, const frame::ControlActions &actions, frame::LiveRings *live );
+    /**
+     * @brief The height the page needs at a width.
+     * @param[in] w  pixels
+     * @return pixels
+     */
+    int heightFor( int w ) const { return m_params.heightFor( w ) + m_view.heightNow() + 10; }
+    /** @brief The knobs above, the slots below. */
+    void resized() override;
+    /** @brief The page in words. @return the text */
+    juce::String describe() const { return m_params.describe() + m_view.describe(); }
+
+private:
+    ParamPage   m_params;   ///< the glide and the morph's knobs
+    JourneyView m_view;     ///< the slots
+};
+
+/** @brief The Journeys page: the journeys to choose and to write above, the timeline under them (the morph went to its
+ *         own page, 04.12.2026). */
 class JourneyPage final : public juce::Component
 {
 public:
@@ -279,17 +315,17 @@ public:
      */
     int heightFor( int w ) const
     {
-        return m_params.heightFor( w ) + JourneyView::idealHeight() + 10 + TimelineMin + 10;
+        juce::ignoreUnused( w );
+        return m_view.heightNow() + 10 + TimelineMin + 10;
     }
     /** @brief The knobs above, the rest below. */
     void resized() override;
     /** @brief The page in words. @return the text */
-    juce::String describe() const { return m_params.describe() + m_view.describe(); }
+    juce::String describe() const { return m_view.describe(); }
 
 private:
     static constexpr int TimelineMin =
         110;   ///< the timeline's least height (it takes what the page leaves; two bands once a journey is being written)
-    ParamPage       m_params;     ///< the glide and the morph's knobs
-    JourneyView     m_view;       ///< the slots and the journeys
+    JourneyView     m_view;       ///< the journeys
     JourneyTimeline m_timeline;   ///< the journey over time
 };

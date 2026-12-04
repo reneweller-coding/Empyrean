@@ -644,6 +644,14 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
                        new ScrollPage( x, [x]( int w ) { return x->heightFor( w ); } ), true );
     }
     {
+        // Glide, Morph and the slots: their own page under Modulation (04.12.2026, Rene: "Was hat Morph mit den Journeys
+        // zu tun?")
+        auto *mp = new MorphPage( m_proc, m_actions, &m_live );
+        m_describe.push_back( [mp] { return mp->describe(); } );
+        m_tabs.addTab( "Morph", additivui::skin().m_panel,
+                       new ScrollPage( mp, [mp]( int w ) { return mp->heightFor( w ); } ), true );
+    }
+    {
         auto *j = new JourneyPage( m_proc, m_actions, &m_live );
         m_describe.push_back( [j] { return j->describe(); } );
         m_tabs.addTab( "Journeys", additivui::skin().m_panel,
@@ -674,7 +682,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
             { "Worlds", { at( "Cosmos" ), at( "Sky" ), at( "Near" ), at( "Near Source" ) } },
             // Space and Modulation shape the sound; Harmony plays it, so it stands by the Journeys (04.12.2026, Rene)
             { "Space", { at( "Space" ), at( "Effects" ), at( "Rooms" ), at( "Hall" ) } },
-            { "Modulation", { at( "Modulation" ) } },
+            { "Modulation", { at( "Modulation" ), at( "Morph" ) } },
             { "Harmony", { at( "Conductor" ), at( "Cast" ), at( "Tuning" ) } },
             { "Journeys", { at( "Journeys" ), at( "Map" ) } }
         };

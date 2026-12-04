@@ -186,7 +186,12 @@ void NightPanel::paint( juce::Graphics &g )
 
 // ========================================================================================================= the view
 
-JourneyView::JourneyView( AdditivProcessor &proc ) : m_proc( proc ), m_night( proc )
+namespace
+{
+constexpr int NightH = 120;   ///< the night director's rows under the journeys while open (04.12.2026)
+}   // namespace
+
+JourneyView::JourneyView( AdditivProcessor &proc, PartE part ) : m_proc( proc ), m_part( part ), m_night( proc )
 {
     for ( int k = 0; k < 2; ++k )
     {
@@ -232,10 +237,24 @@ JourneyView::JourneyView( AdditivProcessor &proc ) : m_proc( proc ), m_night( pr
         addAndMakeVisible( c );
     m_nightButton.setTooltip( "The night director: a night of so many hours (or until a time to wake) with a form -- "
                               "falling asleep, a deep middle in waves, a morning -- as the journey being written" );
-    m_nightButton.onClick = [this] { m_night.setVisible( !m_night.isVisible() ); };
-    m_night.m_onClose = [this] { m_night.setVisible( false ); };
+    // the night director takes rows of its own under the journeys while open: the page lays itself out anew
+    auto relayout = [this]
+    {
+        if ( auto *v = findParentComponentOfClass<juce::Viewport>() ) v->resized();   // the page's new height
+        if ( auto *p = getParentComponent() ) p->resized();
+    };
+    m_nightButton.onClick = [this, relayout]
+    {
+        m_night.setVisible( !m_night.isVisible() );
+        relayout();
+    };
+    m_night.m_onClose = [this, relayout]
+    {
+        m_night.setVisible( false );
+        relayout();
+    };
     addAndMakeVisible( m_nightButton );
-    addChildComponent( m_night );   // over the slots while open (added last: on top)
+    addChildComponent( m_night );   // under the journeys while open
     // ADDITIV_SHOT_DIRECTOR (hours): the night director open and a night of that length made, seed 1, for the
     // manual's picture (the screenshot mode, Plugin/PluginEditor.cpp).
     if ( const double shotHours =
@@ -244,10 +263,13 @@ JourneyView::JourneyView( AdditivProcessor &proc ) : m_proc( proc ), m_night( pr
         juce::Timer::callAfterDelay( 2000,
                                      [safe = juce::Component::SafePointer<JourneyView>( this ), shotHours]
                                      {
-                                         if ( safe == nullptr ) return;
+                                         if ( safe == nullptr || safe->m_part != PartE::JOURNEYS ) return;
                                          safe->m_night.setVisible( true );
                                          safe->m_night.forShot( shotHours );
                                          safe->m_night.make( false );
+                                         if ( auto *v = safe->findParentComponentOfClass<juce::Viewport>() )
+                                             v->resized();
+                                         if ( auto *p = safe->getParentComponent() ) p->resized();
                                      } );
     refreshJourneys();
     timerCallback();
@@ -415,9 +437,42 @@ void JourneyView::saveDraft()
                             } );
 }
 
+int JourneyView::heightNow() const
+{
+    if ( m_part == PartE::SLOTS ) return 28 + 2 * 34 + 6;
+    return 28 + 2 * 34 + ( m_night.isVisible() ? NightH + 6 : 0 ) + 6;
+}
+
 void JourneyView::resized()
 {
     const int w = getWidth();
+    // 04.12.2026: one half or the other -- the slots on the Morph page, the journeys on the Journeys page
+    for ( auto &s : m_slots )
+        for ( juce::Component *c : { static_cast<juce::Component *>( &s.m_name ), static_cast<juce::Component *>( &s.m_fromSound ),
+                                     static_cast<juce::Component *>( &s.m_fromPreset ) } )
+            c->setVisible( m_part == PartE::SLOTS );
+    for ( juce::Component *c : { static_cast<juce::Component *>( &m_journeys ), static_cast<juce::Component *>( &m_start ),
+                                 static_cast<juce::Component *>( &m_stop ), static_cast<juce::Component *>( &m_status ),
+                                 static_cast<juce::Component *>( &m_add ), static_cast<juce::Component *>( &m_save ),
+                                 static_cast<juce::Component *>( &m_folder ), static_cast<juce::Component *>( &m_nightButton ),
+                                 static_cast<juce::Component *>( &m_draft ) } )
+        c->setVisible( m_part == PartE::JOURNEYS );
+    if ( m_part == PartE::JOURNEYS )
+    {
+        const int y1 = 28, y2 = y1 + 34;
+        const int boxW = std::min( 360, w / 3 );
+        m_journeys.setBounds( 14, y1, boxW, 26 );
+        m_start.setBounds( 14 + boxW + 8, y1, 28, 26 );
+        m_stop.setBounds( 14 + boxW + 40, y1, 28, 26 );
+        m_status.setBounds( 14 + boxW + 78, y1, w - ( 14 + boxW + 78 ) - 10, 26 );
+        m_add.setBounds( 14, y2, 130, 26 );
+        m_save.setBounds( 152, y2, 28, 26 );
+        m_folder.setBounds( 184, y2, 28, 26 );
+        m_nightButton.setBounds( 220, y2, 90, 26 );
+        m_draft.setBounds( 318, y2, w - 328, 26 );
+        m_night.setBounds( 0, y2 + 34, w, NightH );   // under the journeys while open
+        return;
+    }
     for ( int k = 0; k < 2; ++k )
     {
         const int y = 28 + k * 34;
@@ -425,18 +480,7 @@ void JourneyView::resized()
         m_slots[k].m_fromSound.setBounds( w - 250 - 10, y, 120, 26 );
         m_slots[k].m_fromPreset.setBounds( w - 125 - 10, y, 120, 26 );
     }
-    const int y1 = 28 + 2 * 34 + 30, y2 = y1 + 34;
-    const int boxW = std::min( 360, w / 3 );
-    m_journeys.setBounds( 14, y1, boxW, 26 );
-    m_start.setBounds( 14 + boxW + 8, y1, 28, 26 );
-    m_stop.setBounds( 14 + boxW + 40, y1, 28, 26 );
-    m_status.setBounds( 14 + boxW + 78, y1, w - ( 14 + boxW + 78 ) - 10, 26 );
-    m_add.setBounds( 14, y2, 130, 26 );
-    m_save.setBounds( 152, y2, 28, 26 );
-    m_folder.setBounds( 184, y2, 28, 26 );
-    m_nightButton.setBounds( 220, y2, 90, 26 );
-    m_draft.setBounds( 318, y2, w - 328, 26 );
-    m_night.setBounds( 0, 0, w, y1 - 6 );   // over the slots and their heading
+    m_night.setVisible( false );   // the night director belongs to the journeys
 }
 
 void JourneyView::paint( juce::Graphics &g )
@@ -447,12 +491,16 @@ void JourneyView::paint( juce::Graphics &g )
     g.setColour( skin.m_edge );
     g.drawRoundedRectangle( getLocalBounds().toFloat().reduced( 0.5f ), skin.m_radius, 1.0f );
     g.setFont( juce::FontOptions( 13.0f, juce::Font::bold ) );
-    g.setColour( skin.family( frame::FamilyE::MOTION ) );
-    g.drawText( "Morph slots: what A - B blends between, the matrix included", 18, 4, getWidth() - 30, 20,
-                juce::Justification::centredLeft );
+    if ( m_part == PartE::SLOTS )
+    {
+        g.setColour( skin.family( frame::FamilyE::MOTION ) );
+        g.drawText( "Morph slots: what A - B blends between, the matrix included", 18, 4, getWidth() - 30, 20,
+                    juce::Justification::centredLeft );
+        return;
+    }
     g.setColour( skin.family( frame::FamilyE::SPACE ) );
-    g.drawText( "Journeys: presets in a row, each held a while and glided into the next -- for a whole night", 18,
-                28 + 2 * 34 + 6, getWidth() - 30, 20, juce::Justification::centredLeft );
+    g.drawText( "Journeys: presets in a row, each held a while and glided into the next -- for a whole night", 18, 4,
+                getWidth() - 30, 20, juce::Justification::centredLeft );
 }
 
 juce::String JourneyView::describe() const
@@ -468,7 +516,7 @@ juce::String JourneyView::describe() const
     return s;
 }
 
-JourneyPage::JourneyPage( AdditivProcessor &proc, const frame::ControlActions &actions, frame::LiveRings *live )
+MorphPage::MorphPage( AdditivProcessor &proc, const frame::ControlActions &actions, frame::LiveRings *live )
     : m_params( proc, actions,
                 { { "Glide", frame::FamilyE::SPACE, { ParamIdE::PRESET_GLIDE } },
                   { "Morph",
@@ -476,18 +524,31 @@ JourneyPage::JourneyPage( AdditivProcessor &proc, const frame::ControlActions &a
                     { ParamIdE::MORPH_ACTIVE, ParamIdE::MORPH_POS },
                     { ParamIdE::MORPH_ACTIVE } } },
                 live ),
-      m_view( proc ), m_timeline( proc, m_view )
+      m_view( proc, JourneyView::PartE::SLOTS )
 {
     addAndMakeVisible( m_params );
+    addAndMakeVisible( m_view );
+}
+
+void MorphPage::resized()
+{
+    const int top = m_params.heightFor( getWidth() );
+    m_params.setBounds( 0, 0, getWidth(), top );
+    m_view.setBounds( 10, top, getWidth() - 20, m_view.heightNow() );
+}
+
+JourneyPage::JourneyPage( AdditivProcessor &proc, const frame::ControlActions &actions, frame::LiveRings *live )
+    : m_view( proc, JourneyView::PartE::JOURNEYS ), m_timeline( proc, m_view )
+{
+    juce::ignoreUnused( actions, live );
     addAndMakeVisible( m_view );
     addAndMakeVisible( m_timeline );
 }
 
 void JourneyPage::resized()
 {
-    const int top = m_params.heightFor( getWidth() );
-    m_params.setBounds( 0, 0, getWidth(), top );
-    m_view.setBounds( 10, top, getWidth() - 20, JourneyView::idealHeight() );
+    const int top = 0;
+    m_view.setBounds( 10, top, getWidth() - 20, m_view.heightNow() );
     m_timeline.setBounds( 10, m_view.getBottom() + 10, getWidth() - 20,
                           std::max( TimelineMin, getHeight() - m_view.getBottom() - 20 ) );
 }

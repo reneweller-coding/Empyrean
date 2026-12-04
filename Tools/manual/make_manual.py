@@ -52,7 +52,8 @@ TABS = {
     "Rooms": ["Wave Room", "Halo", "Time Mirror", "Loop", "Headset", "Deep Channel"],
     "Hall": ["Modal", "Hall"],
     "Modulation": ["Modulation"],
-    "Journeys": ["Morph"],
+    "Morph": ["Morph"],   # Glide, Morph and the slots: their own page under Modulation since 04.12.2026
+    "Journeys": [],
     "Map": ["Map"],
 }
 
