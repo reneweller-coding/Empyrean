@@ -259,17 +259,26 @@ void JourneyView::refreshJourneys()
     m_entries = m_proc.journeys();
     const int keep = m_journeys.getSelectedId();
     m_journeys.clear( juce::dontSendNotification );
-    const char *const Heads[] = { "Whole nights", "Nights", "Journeys", "Yours" };
-    for ( int kind = 0; kind < 4; ++kind )
+    // Space first (04.12.2026, Rene: "eine gewisse Ordnung unter den Journeys"): the journeys of space (tagged
+    // "# group: Space" by make_journeys.py) and the voyages; then the whole nights, the nights, the journeys, yours --
+    // the same order as Noctuary's and Zodiacal's boxes.
+    const char *const Heads[] = { "Space", "Whole nights", "Nights", "Journeys", "Yours" };
+    auto              space = []( const AdditivProcessor::JourneyEntry &j )
+    {
+        return j.m_name.startsWith( "Voyage" ) ||
+               juce::String( additiv::builtinJourneyText( j.m_builtin ) ).contains( "# group: Space" );
+    };
+    for ( int kind = 0; kind < 5; ++kind )
     {
         bool headed = false;
         for ( size_t i = 0; i < m_entries.size(); ++i )
         {
             const AdditivProcessor::JourneyEntry &j = m_entries[i];
-            const int                             k = j.m_builtin < 0                        ? 3
-                                                      : j.m_name.startsWith( "Whole Night" ) ? 0
-                                                      : j.m_name.endsWith( " - Night" )      ? 1
-                                                                                             : 2;
+            const int                             k = j.m_builtin < 0                        ? 4
+                                                      : space( j )                           ? 0
+                                                      : j.m_name.startsWith( "Whole Night" ) ? 1
+                                                      : j.m_name.endsWith( " - Night" )      ? 2
+                                                                                             : 3;
             if ( k != kind ) continue;
             if ( !headed )
             {
