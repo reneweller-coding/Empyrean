@@ -1,5 +1,22 @@
 # Release notes
 
+## 1.3.0 (04.12.2026): one family of panels
+
+- **The panel as the family's** (04.12.2026): Empyrean, Noctuary and Zodiacal lay out their pages alike -- the same
+  headings in the same order (Sound, Worlds, Space, Modulation, Harmony, Journeys) and the same names for the same
+  tasks. Worlds gathers Cosmos, Sky, Near and Near Source; Harmony holds Conductor, Autoplay, Cast and Tuning; the
+  "Journey" tab is called Journeys, as in the other two. No knob was taken away.
+- **Conductor and Autoplay, each with its roll of notes** (04.12.2026): the conductor's page is split as Noctuary's,
+  and each half shows the notes as bars in the colour of the sound they play, named where they begin and at the right
+  edge while they sound. Chords is a box on the Tuning page instead of a tab for one knob; MPE moved to Tuning. Every
+  page fits a window of 1280 x 860 without scrolling.
+- **Morph has a page of its own** under Modulation (Glide, Morph, the slots A and B); the Journeys page holds the
+  journey box and the timeline, the night director opens under the journeys.
+- **128 journeys through space** (04.12.2026): sixty-four places of the space groups -- the Sun, the inner planets,
+  Mars, Jupiter, Saturn, the ice giants, stations, generation ships, probes, star birth, old stars, pulsars, nebulae,
+  black holes, galaxies, comets -- each in four moods, each with a journey and a night: 764 journeys in all. The
+  journey box sorts them under names: the space regions first, the whole nights, the families, and your own.
+
 ## 1.2.0 (03.12.2026): the sounds of space
 
 - **Space: 3072 new presets in three sections** (02.12.2026): Worlds & Moons (Coronal Rain to Binary Suns), Ships &
