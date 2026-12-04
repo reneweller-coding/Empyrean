@@ -229,7 +229,7 @@ With Cast Pieces every piece brings a new pair -- B another guest, A staying one
 
 Pieces: Form lets a piece set out, rise and recede -- at its edges fewer notes, darker and farther, at its height the preset as it is. Answer lets the second conductor answer the first, shortly after it speaks. Pace is how often anything begins. A piece that stays on one chord lasts three to six minutes at the most. The picture shows who plays what: home and its guests, this piece's two sounds and the conductors' notes as they sound.
 
-== Chords | Tuning | Chords ==
+== Chords | | ==
 
 Chords sets how firmly the conductors keep to a harmonic frame: at 0 every note is chosen on its own, as before the frame was there; at 1 the bass stands on the frame's root, under 100 Hz the root alone and up to 200 Hz the root and its fifth, and above it the chord in force, which moves with the piece, is asked for first while the mode's other tones come and go beside it. Between the two the frame leans the conductors' choices without forcing them. The picture shows who plays: the last notes the conductors began.
 
