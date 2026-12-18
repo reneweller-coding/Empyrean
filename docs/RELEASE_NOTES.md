@@ -1,6 +1,6 @@
 # Release notes
 
-## 1.4.0 (not released)
+## 1.4.0 (18.12.2026): a mixer, and names for the host
 
 - **A mixer for the layers** (18.12.2026, as in Noctuary 1296098). Mix in the header (and "Mixer" in the search,
   Ctrl+K) opens a small window with five strips: the Cloud (the voices on the card, the cast's guests with them), the
@@ -11,6 +11,10 @@
   They are for listening only: not saved in presets or projects, not undone, never thrown by the dice, and they stay
   set while the window or the editor is closed. With nothing muted or soloed the instrument renders bit for bit as
   before.
+- **Every parameter has a name of its own in the host** (18.12.2026, as in Noctuary). A host lists a parameter by its
+  name alone, and 87 of the 455 shared theirs ("Spread" six times, "Drift" five). A shared name now has its section in
+  front ("Cloud Width", "Near Source Decay"); presets, projects and automation find a parameter by its key and are
+  untouched. The hall and the map no longer redraw while they are hidden.
 
 ## 1.3.0 (04.12.2026): one family of panels
 
