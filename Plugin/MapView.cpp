@@ -85,7 +85,9 @@ void MapView::timerCallback()
         drawPoints( true );
         m_named = true;
     }
-    repaint();
+    // Fifteen times a second, so only while in sight (18.12.2026, as Noctuary's browser in 2ff6b79); the glide above
+    // still follows the cursor while the page is away.
+    if ( isShowing() ) repaint();
 }
 
 juce::Rectangle<float> MapView::plane() const

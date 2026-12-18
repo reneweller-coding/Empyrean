@@ -34,29 +34,31 @@ namespace
 /**
  * @brief The host's parameter for one row of the table.
  * @param[in] d  the row
- * @return a float, int, switch or choice parameter with the row's range, default and unit
+ * @return a float, int, switch or choice parameter with the row's range, default and unit, under its key and
+ *         additiv::hostName()
  */
 std::unique_ptr<juce::RangedAudioParameter> makeParameter( const ParamDesc &d )
 {
     const juce::ParameterID id{ d.m_key, 1 };
+    const juce::String      name( additiv::hostName( d ) );   // unique over the table (as in Noctuary 09b1afd)
     switch ( d.m_kind )
     {
     case ParamKindE::INT:
-        return std::make_unique<juce::AudioParameterInt>( id, d.m_name, static_cast<int>( d.m_min ),
+        return std::make_unique<juce::AudioParameterInt>( id, name, static_cast<int>( d.m_min ),
                                                           static_cast<int>( d.m_max ), static_cast<int>( d.m_def ),
                                                           juce::AudioParameterIntAttributes().withLabel( d.m_unit ) );
-    case ParamKindE::BOOL: return std::make_unique<juce::AudioParameterBool>( id, d.m_name, d.m_def >= 0.5f );
+    case ParamKindE::BOOL: return std::make_unique<juce::AudioParameterBool>( id, name, d.m_def >= 0.5f );
     case ParamKindE::CHOICE:
     {
         juce::StringArray names;
         for ( int i = 0; i < d.m_numChoices; ++i ) names.add( d.m_choices[i] );
-        return std::make_unique<juce::AudioParameterChoice>( id, d.m_name, names, static_cast<int>( d.m_def ) );
+        return std::make_unique<juce::AudioParameterChoice>( id, name, names, static_cast<int>( d.m_def ) );
     }
     case ParamKindE::FLOAT:
     default:
         // Shown with the precision its size deserves: 440 Hz, 25.0 ct, 1.20, 0.150.
         return std::make_unique<juce::AudioParameterFloat>(
-            id, d.m_name, juce::NormalisableRange<float>( d.m_min, d.m_max, 0.0f, d.m_skew ), d.m_def,
+            id, name, juce::NormalisableRange<float>( d.m_min, d.m_max, 0.0f, d.m_skew ), d.m_def,
             juce::AudioParameterFloatAttributes()
                 .withLabel( d.m_unit )
                 .withStringFromValueFunction(

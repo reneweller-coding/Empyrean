@@ -22,6 +22,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace additiv
 {
@@ -665,6 +668,55 @@ const ParamDesc *findParam( const char *key )
     for ( const ParamDesc &d : Table )
         if ( std::strcmp( d.m_key, key ) == 0 ) return &d;
     return nullptr;
+}
+
+namespace
+{
+
+/**
+ * @brief A parameter's name with its section in front ("Cloud Width"), or the name alone when it already begins
+ *        with the section ("Memory" of the Memory section), where the section would only say it twice.
+ * @param[in] p  the row
+ * @return the name for a host
+ */
+std::string withSection( const ParamDesc &p )
+{
+    const std::string sec = p.m_section != nullptr ? p.m_section : "";
+    const std::string name = p.m_name;
+    if ( sec.empty() ) return name;
+    if ( name.compare( 0, sec.size(), sec ) == 0 && ( name.size() == sec.size() || name[sec.size()] == ' ' ) )
+        return name;
+    return sec + " " + name;
+}
+
+}   // namespace
+
+const char *hostName( const ParamDesc &d )
+{
+    static const std::vector<std::string> names = []
+    {
+        std::vector<std::string>             out( Table.size() );
+        std::unordered_map<std::string, int> uses;
+        for ( const ParamDesc &p : Table ) ++uses[p.m_name];
+        for ( size_t i = 0; i < Table.size(); ++i )
+            out[i] = uses[Table[i].m_name] > 1 ? withSection( Table[i] ) : std::string( Table[i].m_name );
+        const auto count = [&out]
+        {
+            std::unordered_map<std::string, int> shown;
+            for ( const std::string &s : out ) ++shown[s];
+            return shown;
+        };
+        // A name kept as it was can still meet one that got its section in front.
+        auto shown = count();
+        for ( size_t i = 0; i < Table.size(); ++i )
+            if ( shown[out[i]] > 1 && out[i] == Table[i].m_name ) out[i] = withSection( Table[i] );
+        shown = count();
+        for ( size_t i = 0; i < Table.size(); ++i )
+            if ( shown[out[i]] > 1 ) out[i] += std::string( " (" ) + Table[i].m_key + ")";
+        return out;
+    }();
+    const size_t i = static_cast<size_t>( d.m_id );
+    return i < names.size() ? names[i].c_str() : d.m_name;
 }
 
 }   // namespace additiv

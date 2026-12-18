@@ -576,6 +576,19 @@ inline const ParamDesc &paramDesc( ParamIdE id )
 const ParamDesc *findParam( const char *key );
 
 /**
+ * @brief The name a host lists a parameter by: its own over the whole table (18.12.2026, as in Noctuary 09b1afd).
+ *
+ * The table's names are the panel's labels, read under a section title: "Spread" six times, "Width" four. A host
+ * shows the name alone, so a name that more than one parameter has gets its section in front ("Cloud Width",
+ * "Modal Spread") -- unless the name already begins with it ("Memory" of the Memory section stays "Memory"); a name
+ * still not unique after that gets its section too, and anything left over its key in brackets. Only the shown
+ * name changes: presets, projects and automation find a parameter by its key.
+ * @param[in] d  the row
+ * @return the name, unique over the table; built once, valid for the program's life
+ */
+const char *hostName( const ParamDesc &d );
+
+/**
  * @brief A value in a parameter's normalised domain: 0 .. 1 across its range, the skew applied as
  *        the hosts apply it ((v - min) / (max - min))^skew -- where modulation depths are measured, so the
  *        same depth means the same on a cutoff in hertz and on a mix.

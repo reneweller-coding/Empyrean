@@ -53,6 +53,9 @@ HallView::HallView( AdditivProcessor &proc ) : m_proc( proc )
 
 void HallView::timerCallback()
 {
+    // Out of sight there is nothing to show: not the hall's memory copied from the engine four times a second, nor a
+    // repaint (18.12.2026, as Noctuary's browser in 2ff6b79). Shown again, the next tick catches up.
+    if ( !isShowing() ) return;
     // Not over a stroke, nor before the engine has taken it in (a block or two).
     if ( m_painting || juce::Time::getMillisecondCounterHiRes() - m_paintedAt < 400.0 ) return;
     m_proc.engine().hallMemory( m_memory, m_age );

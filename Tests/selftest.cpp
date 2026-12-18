@@ -6579,6 +6579,34 @@ int main( int argc, char **argv )
                     onC - onFs, level, spread, left, right ) );
     }
 
+    // 135. What a host lists (18.12.2026, as in Noctuary 09b1afd): a host shows a parameter by its name alone, and
+    //      "Width" four times over, "Spread" six, told an automation lane nothing. Every name it lists is its own.
+    if ( wanted( 135, "Every parameter has a host name of its own" ) )
+    {
+        std::vector<std::string> names;
+        for ( const ParamDesc &d : paramTable() ) names.push_back( hostName( d ) );
+        std::vector<std::string> sorted = names;
+        std::sort( sorted.begin(), sorted.end() );
+        int         twice = 0, empty = 0;
+        std::string first;
+        for ( size_t i = 0; i < sorted.size(); ++i )
+        {
+            empty += sorted[i].empty();
+            if ( i > 0 && sorted[i] == sorted[i - 1] )
+            {
+                if ( twice == 0 ) first = sorted[i];
+                ++twice;
+            }
+        }
+        const auto has = [&names]( const char *n ) { return std::find( names.begin(), names.end(), n ) != names.end(); };
+        check( twice == 0 && empty == 0 && has( "Cloud Width" ) && !has( "Width" ) && has( "Memory" ) &&
+                   has( "Brightness" ),
+               "every host name is its own",
+               fmt( "%d of %d listed more than once%s%s; Cloud Width %s, Width %s", twice, NumParams,
+                    twice > 0 ? ", the first " : "", first.c_str(), has( "Cloud Width" ) ? "there" : "missing",
+                    has( "Width" ) ? "still alone" : "gone" ) );
+    }
+
     finishTest();
     if ( g_sel.m_list ) return 0;
     for ( size_t r = 0; r < g_sel.m_only.size(); ++r )
