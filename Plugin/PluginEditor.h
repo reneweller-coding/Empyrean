@@ -210,6 +210,12 @@ private:
                                    "Autoplay: start the conductor" };   ///< Autoplay on and off
     juce::TextButton       m_step{ "Step" };                            ///< Autoplay: exchange a voice now
     juce::TextButton       m_panic{ "Panic" };   ///< everything silent at once and held (lit while it holds)
+    juce::TextButton       m_mixButton{ "Mix" };   ///< the layers' mixer (18.12.2026): its window shown or hidden
+    /** @brief The layers' mixer window (a strip per layer: level, Mute, Solo), made on first use; hidden, not
+     *         destroyed, when closed, and destroyed before the look and feel is let go. */
+    std::unique_ptr<juce::DocumentWindow> m_mixer;
+    /** @brief Shows the mixer window, or hides it if it is showing. */
+    void toggleMixer();
     juce::TextButton       m_prevPreset{ "<" };                         ///< the preset before
     juce::TextButton       m_presetName;                                ///< the preset playing; a click opens the bank
     juce::TextButton       m_nextPreset{ ">" };                         ///< the preset after

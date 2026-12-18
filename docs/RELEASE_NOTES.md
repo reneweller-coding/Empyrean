@@ -1,5 +1,17 @@
 # Release notes
 
+## 1.4.0 (not released)
+
+- **A mixer for the layers** (18.12.2026, as in Noctuary 1296098). Mix in the header (and "Mixer" in the search,
+  Ctrl+K) opens a small window with five strips: the Cloud (the voices on the card, the cast's guests with them), the
+  Floor (the foundation), Near (the Near Source and the Near Events), the World (chimes, rain, leaves, surf, the harp,
+  thunder, the singing ice, the chorus) and Space (the star, wreck, magnetosphere, throats, pulsar, meteors, the
+  primordial sound, rings, mergers) -- each with a Mute and a Solo, the Floor and Near with their level as a fader.
+  Mute and Solo fade in a tenth of a second where the layer is made, so its echoes ring out; Mute wins over Solo.
+  They are for listening only: not saved in presets or projects, not undone, never thrown by the dice, and they stay
+  set while the window or the editor is closed. With nothing muted or soloed the instrument renders bit for bit as
+  before.
+
 ## 1.3.0 (04.12.2026): one family of panels
 
 - **The panel as the family's** (04.12.2026): Empyrean, Noctuary and Zodiacal lay out their pages alike -- the same

@@ -250,6 +250,11 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
         "Panic: everything silent at once -- every voice, echo and hall -- and it stays silent; a journey or a route stops. Play, a key played or a preset chosen wakes it. (Shift+Esc; MIDI All Sound Off silences too, without holding)" );
     m_panic.setColour( juce::TextButton::buttonOnColourId, juce::Colour( 0xffa8483c ) );
     m_panic.onClick = [this] { m_proc.panic(); };
+    // Mix (18.12.2026, as in Noctuary 1296098): the layers with Mute and Solo in a window of their own.
+    addAndMakeVisible( m_mixButton );
+    m_mixButton.setTooltip(
+        "The layers' mixer: the cloud, the floor, the near layer, the world and the sounds of space, each with Mute and Solo to hear it alone or the music without it, and its level where it has one. Mute and Solo are for listening: presets, projects and Undo never see them." );
+    m_mixButton.onClick = [this] { toggleMixer(); };
     bindChoice( m_mode, ParamIdE::AUTO_MODE );
     bindChoice( m_scale, ParamIdE::SCALE );
     bindChoice( m_root, ParamIdE::ROOT_NOTE );
@@ -791,7 +796,184 @@ AdditivEditor::~AdditivEditor()
     removeMouseListener( &m_activity );
     for ( auto *p : m_proc.getParameters() ) p->removeListener( this );
     stopTimer();
+    m_mixer.reset();   // it uses the editor's look and feel
     setLookAndFeel( nullptr );
+}
+
+namespace
+{
+/**
+ * @brief The layers' mixer (18.12.2026, as in Noctuary 1296098): a strip for each layer (additiv::MixLayerE) -- its
+ *        name, what is in it, its level as a fader where it has one, Mute and Solo.
+ *
+ * A fader is the layer's own parameter, so it is the panel's knob moving, and automation, presets and Undo see it.
+ * Mute and Solo are not parameters: they are the processor's (AdditivProcessor::setLayerMute), so they outlast the
+ * window and the editor and are never saved. The buttons read the processor eight times a second, so they show what
+ * the engine does whoever set it.
+ */
+class MixerPanel : public juce::Component, private juce::Timer
+{
+public:
+    /**
+     * @brief Builds the strips on the processor.
+     * @param[in] proc  the processor: the parameters, and Mute and Solo
+     * @param[in] laf   the editor's look and feel
+     */
+    MixerPanel( AdditivProcessor &proc, juce::LookAndFeel &laf ) : m_proc( proc )
+    {
+        // what each layer holds, and its level (-1: none of its own -- the world and space are many knobs)
+        static const char *const what[Count] = {
+            "the played notes, the conductors', the cast's guests",
+            "the foundation, its sub octave, fifth and octave",
+            "the Near Source and the Near Events",
+            "chimes, rain, leaves, surf, harp, thunder, singing ice, the chorus",
+            "the star, wreck, magnetosphere, throats, pulsar, meteors, primordial, rings, merger" };
+        static const int levels[Count] = { -1, static_cast<int>( ParamIdE::BRAIN_FOUNDATION ),
+                                           static_cast<int>( ParamIdE::FORE_LEVEL ), -1, -1 };
+        setLookAndFeel( &laf );
+        for ( int k = 0; k < Count; ++k )
+        {
+            Strip &s = m_strips[static_cast<size_t>( k )];
+            s.m_name.setText( additiv::MixLayerNames[k], juce::dontSendNotification );
+            s.m_name.setJustificationType( juce::Justification::centred );
+            s.m_name.setFont( juce::FontOptions( 13.0f, juce::Font::bold ) );
+            s.m_what.setText( what[k], juce::dontSendNotification );
+            s.m_what.setJustificationType( juce::Justification::centredTop );
+            s.m_what.setFont( juce::FontOptions( 11.0f ) );
+            s.m_what.setColour( juce::Label::textColourId, additivui::skin().m_dim );
+            s.m_what.setMinimumHorizontalScale( 1.0f );
+            if ( levels[k] >= 0 )
+                if ( juce::RangedAudioParameter *p = proc.parameter( levels[k] ) )
+                {
+                    s.m_level =
+                        std::make_unique<juce::Slider>( juce::Slider::LinearVertical, juce::Slider::TextBoxBelow );
+                    s.m_level->setTextBoxStyle( juce::Slider::TextBoxBelow, false, 56, 18 );
+                    const char *name = additiv::paramDesc( static_cast<ParamIdE>( levels[k] ) ).m_name;
+                    s.m_level->setTooltip( juce::String( name ) + ": the same knob as on its page" );
+                    s.m_attach = std::make_unique<juce::SliderParameterAttachment>( *p, *s.m_level );
+                    addAndMakeVisible( *s.m_level );
+                }
+            s.m_mute.setColour( juce::TextButton::buttonOnColourId, juce::Colour( 0xffa8483c ) );
+            s.m_solo.setColour( juce::TextButton::buttonOnColourId, juce::Colour( 0xffc9a227 ) );
+            s.m_mute.setTooltip( "Mute: this layer falls silent in a tenth of a second (its echoes ring out); again "
+                                 "and it sounds. Nothing of it is saved." );
+            s.m_solo.setTooltip( "Solo: every layer that is not soloed falls silent; again and the others come back. "
+                                 "Mute wins over Solo." );
+            s.m_mute.onClick = [this, k]
+            {
+                m_proc.setLayerMute( k, !m_proc.layerMuted( k ) );
+                refresh();
+            };
+            s.m_solo.onClick = [this, k]
+            {
+                m_proc.setLayerSolo( k, !m_proc.layerSoloed( k ) );
+                refresh();
+            };
+            addAndMakeVisible( s.m_name );
+            addAndMakeVisible( s.m_what );
+            addAndMakeVisible( s.m_mute );
+            addAndMakeVisible( s.m_solo );
+        }
+        refresh();
+        startTimerHz( 8 );
+    }
+    /** @brief Stops the clock and lets go of the look and feel. */
+    ~MixerPanel() override
+    {
+        stopTimer();
+        setLookAndFeel( nullptr );
+    }
+    /**
+     * @brief The window's fill.
+     * @param[in,out] g  the graphics
+     */
+    void paint( juce::Graphics &g ) override { g.fillAll( additivui::skin().m_bg ); }
+    /** @brief The strips side by side; the fader (or what the layer holds) takes what the name and buttons leave. */
+    void resized() override
+    {
+        const int pad = 8, w = ( getWidth() - 2 * pad ) / Count, h = getHeight() - 2 * pad;
+        for ( int k = 0; k < Count; ++k )
+        {
+            Strip &s = m_strips[static_cast<size_t>( k )];
+            auto   r = juce::Rectangle<int>( pad + k * w, pad, w, h ).reduced( 4, 0 );
+            s.m_name.setBounds( r.removeFromTop( 20 ) );
+            auto buttons = r.removeFromBottom( 30 ).reduced( 0, 2 );
+            s.m_mute.setBounds( buttons.removeFromLeft( buttons.getWidth() / 2 ).reduced( 2, 0 ) );
+            s.m_solo.setBounds( buttons.reduced( 2, 0 ) );
+            if ( s.m_level != nullptr )
+            {
+                s.m_what.setBounds( r.removeFromTop( 44 ) );
+                s.m_level->setBounds( r.reduced( 6, 4 ) );
+            }
+            else
+                s.m_what.setBounds( r.reduced( 0, 4 ) );
+        }
+    }
+
+private:
+    static constexpr int Count = additiv::NumMixLayers;   ///< the layers
+    /** @brief One layer's controls. */
+    struct Strip
+    {
+        juce::Label                                       m_name;           ///< "Cloud" ...
+        juce::Label                                       m_what;           ///< what the layer holds
+        std::unique_ptr<juce::Slider>                     m_level;          ///< its level, where it has one
+        std::unique_ptr<juce::SliderParameterAttachment>  m_attach;         ///< the level's link to its parameter
+        juce::TextButton                                  m_mute{ "M" };    ///< Mute
+        juce::TextButton                                  m_solo{ "S" };    ///< Solo
+    };
+    /** @brief Brings the buttons up to date (Mute and Solo may have been set elsewhere); a layer that Mute or
+     *         another's Solo silences is dimmed. */
+    void refresh()
+    {
+        bool anySolo = false;
+        for ( int k = 0; k < Count; ++k ) anySolo = anySolo || m_proc.layerSoloed( k );
+        for ( int k = 0; k < Count; ++k )
+        {
+            Strip     &s = m_strips[static_cast<size_t>( k )];
+            const bool muted = m_proc.layerMuted( k ), soloed = m_proc.layerSoloed( k );
+            s.m_mute.setToggleState( muted, juce::dontSendNotification );
+            s.m_solo.setToggleState( soloed, juce::dontSendNotification );
+            const float alpha = muted || ( anySolo && !soloed ) ? 0.45f : 1.0f;
+            s.m_what.setAlpha( alpha );
+            if ( s.m_level != nullptr ) s.m_level->setAlpha( alpha );
+        }
+    }
+    /** @brief The clock that keeps refresh() going. */
+    void timerCallback() override { refresh(); }
+
+    AdditivProcessor        &m_proc;     ///< the parameters, and Mute and Solo
+    std::array<Strip, Count> m_strips;   ///< the strips
+};
+
+/** @brief The mixer's window: closing it hides it, so it keeps its place for the next time; the editor owns it. */
+class MixerWindow : public juce::DocumentWindow
+{
+public:
+    /**
+     * @brief Makes the window around a panel.
+     * @param[in] proc  the processor
+     * @param[in] laf   the editor's look and feel
+     */
+    MixerWindow( AdditivProcessor &proc, juce::LookAndFeel &laf )
+        : juce::DocumentWindow( "Empyrean: layers", additivui::skin().m_bg, juce::DocumentWindow::closeButton )
+    {
+        setUsingNativeTitleBar( true );
+        setContentOwned( new MixerPanel( proc, laf ), false );
+        setResizable( true, false );
+        setResizeLimits( 360, 260, 1200, 900 );
+        centreWithSize( 480, 380 );
+    }
+    /** @brief Hides the window; the editor keeps it. */
+    void closeButtonPressed() override { setVisible( false ); }
+};
+}   // namespace
+
+void AdditivEditor::toggleMixer()
+{
+    if ( m_mixer == nullptr ) m_mixer = std::make_unique<MixerWindow>( m_proc, getLookAndFeel() );
+    m_mixer->setVisible( !m_mixer->isVisible() );
+    if ( m_mixer->isVisible() ) m_mixer->toFront( true );
 }
 
 void AdditivEditor::bindChoice( frame::Choice &box, ParamIdE id )
@@ -1321,7 +1503,7 @@ void AdditivEditor::resized()
     h.m_choices = { { &m_prevPreset, 28 }, { &m_presetName, 250 }, { &m_nextPreset, 28 }, { &m_compare, 32 },
                     { &m_mode, 92 },       { &m_scale, 150 },      { &m_root, 58 },       { &m_motion, 104 } };
     m_landscape.setVisible( false );   // on the Motion page; the header has room for the bank
-    h.m_actions = { { &m_step, 64 }, { &m_panic, 64 } };
+    h.m_actions = { { &m_step, 64 }, { &m_panic, 64 }, { &m_mixButton, 52 } };
     h.m_play = &m_play;
     h.m_status = &m_status;
     h.m_tools = { &m_undo, &m_redo, nullptr, &m_searchButton, &m_canvasButton, &m_nightButton,
@@ -1729,6 +1911,8 @@ std::vector<CommandPalette::Command> AdditivEditor::paletteCommands()
     action( "Play / Stop", "the conductor", [this] { m_play.triggerClick(); } );
     action( "Step", "exchange one voice of the chord now", [this] { m_proc.engine().autoplayStep(); } );
     action( "Panic", "everything silent at once, and it stays silent (Shift+Esc)", [this] { m_proc.panic(); } );
+    action( "Mixer: show or hide", "the layers -- cloud, floor, near, world, space -- with Mute and Solo",
+            [this] { toggleMixer(); } );
     action( "Save", "your own preset (Ctrl+S)", [this] { quickSave(); } );
     action( "Save as ...", "your own preset under a new name", [this] { saveAs(); } );
     action( "Back to the preset", "every knob where the preset had it",

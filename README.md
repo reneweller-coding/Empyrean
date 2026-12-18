@@ -134,7 +134,8 @@ with pictures by [KaleidoscopeEnhanced](https://github.com/reneweller-coding/Kal
 - **Self-Tune:** voices whose harmonics nearly meet pull together; an equal-tempered chord settles to just intervals.
 - **The conductor:** Free or Chords (Autoplay), Step, Brain 2 -- a second conductor deep in the background -- and
   Figures: short motifs on loops of unequal length, a clear line in front of the chord. Panic silences everything at
-  once.
+  once. **Mix** beside it opens the five layers -- Cloud, Floor, Near, World, Space -- with Mute and Solo to hear one
+  of them alone or the music without it; those two are for listening and are never saved.
 - **Living systems:** a Lenia or Turing field grows on the GPU and the partials follow it; partials fall into step
   (Kuramoto sync); clouds fly as flocks; every note sends a ripple along the spectrum; the Melt holds the spectrum and
   lets it flow into the space between the notes.
