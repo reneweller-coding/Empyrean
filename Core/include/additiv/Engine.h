@@ -136,6 +136,23 @@ struct CastPicture
     float m_gain[MaxNotes] = {};              ///< its envelope, 0 .. 1
 };
 
+/**
+ * @brief The layers the mixer can silence (Engine::setLayerMix, 18.12.2026, as in Noctuary 1296098), in the Mix
+ *        window's order. Each is silenced where it is made, so what listens to it -- the echoes, the halls, the
+ *        bloom -- hears it fade too and rings out; the effects' returns are not layers.
+ */
+enum class MixLayerE : int
+{
+    CLOUD = 0,   ///< the cloud's own voices on the card: the played notes, the conductors', the cast's guests
+    FLOOR,       ///< the floor: the foundation's voices (its sub octave, fifth and octave too)
+    NEAR_LAYER,  ///< the near layer: the Near Source's voices and the Near Events (not NEAR: windef.h's macro)
+    WORLD,       ///< the world on the card: chimes, rain, leaves, surf, the harp, thunder, the singing ice, the chorus
+    SPACE,       ///< the sounds of space: the star (on the card), wreck, magnetosphere, throats, pulsar, meteors,
+                 ///< the primordial sound, the rings and the merger (on the CPU)
+};
+constexpr int            NumMixLayers = 5;                 ///< entries of MixLayerE
+extern const char *const MixLayerNames[NumMixLayers];    ///< "Cloud", "Floor", "Near", "World", "Space"
+
 /** @brief The instrument (see the file comment). The near layer's host: its tuning and its ear (NearHost). */
 class Engine : private NearHost
 {
@@ -371,6 +388,27 @@ public:
     /** @brief Whether a panic holds the instrument silent. Any thread. @return true from panic() until it plays again */
     bool halted() const { return m_haltView.load( std::memory_order_relaxed ); }
     /** @} */
+
+    /**
+     * @brief The layers' mixer (18.12.2026, as in Noctuary 1296098): which layers (MixLayerE) are muted and which
+     *        soloed -- a listening aid, as a desk's Mute and Solo are, and not a parameter.
+     *
+     * A muted layer falls silent; while any layer is soloed, every layer that is not falls silent too, and Mute wins
+     * over Solo. Each layer fades to its new gain in a straight line over MixFadeSec, where it is made (the card's
+     * voices through their gain, the world and the star in their mix kernels, the near layer and the CPU's sounds of
+     * space before they join the planes), so the effects that hear it ring out. While any layer is not at full gain
+     * Floor's follower holds still (it would raise the foundation against a mix that is not the music's). With
+     * nothing muted or soloed every path is the one it was, bit for bit. Nothing of it is a parameter: presets,
+     * projects, the undo history and the dice never see it. Any thread; read once per block.
+     * @param[in] muteMask  bit k set: layer k muted (bits past NumMixLayers are ignored)
+     * @param[in] soloMask  bit k set: layer k soloed
+     */
+    void setLayerMix( unsigned muteMask, unsigned soloMask );
+    /** @return the mute mask setLayerMix() was last given (bit k: layer k muted) */
+    unsigned layerMuteMask() const { return m_mixMute.load( std::memory_order_relaxed ); }
+    /** @return the solo mask setLayerMix() was last given (bit k: layer k soloed) */
+    unsigned layerSoloMask() const { return m_mixSolo.load( std::memory_order_relaxed ); }
+    static constexpr double MixFadeSec = 0.1;   ///< s: a layer's fade when it is muted, soloed or let go
 
     /**
      * @brief Sets one row of the modulation matrix. Any thread (a row is one atomic word).
@@ -1667,11 +1705,14 @@ private:
      * @brief A merger, sample by sample (Phase 33), added to the mix before the master: the wave's tone in the bass
      *        once it is heard (its plus polarization in the middle, its cross on the sides), and the field's width
      *        stretched and squeezed by it while it is still too slow to hear.
-     * @param[in,out] L  left
-     * @param[in,out] R  right
-     * @param[in]     n  samples
+     * @param[in,out] L      left
+     * @param[in,out] R      right
+     * @param[in]     n      samples
+     * @param[in]     gFrom  the layers' mixer (18.12.2026): Space's gain at the block's start, on the tone and the
+     *                       width's swing alike
+     * @param[in]     gTo    and at its end (1 and 1: every sample as it always was)
      */
-    void renderMerger( float *L, float *R, int n );
+    void renderMerger( float *L, float *R, int n, float gFrom = 1.0f, float gTo = 1.0f );
     /**
      * @brief Light and depth, one block (Phase 34): the scintillation's screen drifting, the lines' and the absorption's
      *        settings to the card.
@@ -2299,6 +2340,35 @@ private:
     int                m_halt = 0;   ///< the renderer's: 0 playing, 1 the block that fades out, 2 held silent
     bool               m_resumeLater = false;   ///< a resume came while the fade's block ran: wake after the purge
     float              m_haltGain = 1.0f;       ///< the output's gain at the end of the last block (0 while held)
+    /** @var std::atomic\<unsigned\> m_mixMute
+     *  @brief The layers' mixer (setLayerMix): the muted layers as bits; m_mixSolo the soloed ones. Written from any
+     *         thread, turned into m_mixGain once per block. */
+    std::atomic<unsigned> m_mixMute{ 0u }, m_mixSolo{ 0u };   ///< m_mixSolo: the soloed layers as bits
+    float m_mixGain[NumMixLayers] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };   ///< each layer's gain at this block's end
+    float m_mixFrom[NumMixLayers] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };   ///< and at its start (the last block's end)
+    std::vector<float> m_mixL;      ///< a layer rendered apart while its gain moves or is not 1: near left
+    std::vector<float> m_mixR;      ///< near right
+    std::vector<float> m_mixFarL;   ///< far left
+    std::vector<float> m_mixFarR;   ///< far right
+    /** @brief Whether any layer is or was this block below full gain. @return true while the mixer changes the mix */
+    bool mixing() const
+    {
+        for ( int k = 0; k < NumMixLayers; ++k )
+            if ( m_mixGain[k] != 1.0f || m_mixFrom[k] != 1.0f ) return true;
+        return false;
+    }
+    /**
+     * @brief A layer's gain at a sample of this block, on the straight line from its start to its end.
+     * @param[in] layer  the layer
+     * @param[in] s      the sample, 0 .. n - 1
+     * @param[in] n      the block's samples
+     * @return the gain
+     */
+    float mixAt( MixLayerE layer, int s, int n ) const
+    {
+        const int k = static_cast<int>( layer );
+        return m_mixFrom[k] + ( m_mixGain[k] - m_mixFrom[k] ) * static_cast<float>( s + 1 ) / static_cast<float>( n );
+    }
     /** @brief What a panic empties, between two blocks (the renderer's thread). */
     void purge();
     std::atomic<int>   m_sounding{ 0 };            ///< voices sounding, for status

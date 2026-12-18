@@ -919,7 +919,7 @@ __global__ void nightMixKernel( const BlockHeader *hdr, const float *scratch, in
         float v = 0.0f;
         for ( int src = 0; src < 4; ++src )
             if ( on[src] ) v += scratch[static_cast<size_t>( 4 * src + c ) * maxN + i];
-        out[i * CloudOutChannels + 24 + c] = v;
+        out[i * CloudOutChannels + 24 + c] = v * mixRamp( hdr->m_mix.m_worldFrom, hdr->m_mix.m_worldTo, i, hdr->m_n );
     }
 }
 

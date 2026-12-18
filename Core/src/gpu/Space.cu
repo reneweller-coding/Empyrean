@@ -136,11 +136,12 @@ __global__ void spaceMixKernel( const BlockHeader *hdr, const float *scratch, in
 {
     const int i = static_cast<int>( blockIdx.x * blockDim.x + threadIdx.x );
     if ( i >= hdr->m_n || !hdr->m_star.m_on ) return;
+    const float g = mixRamp( hdr->m_mix.m_starFrom, hdr->m_mix.m_starTo, i, hdr->m_n );   // the layers' mixer
     for ( int c = 0; c < 4; ++c )
     {
         float v = 0.0f;
         for ( int b = 0; b < StarBlocks; ++b ) v += scratch[( static_cast<size_t>( b ) * 4 + c ) * maxN + i];
-        out[i * CloudOutChannels + 24 + c] += v;
+        out[i * CloudOutChannels + 24 + c] += v * g;
     }
 }
 

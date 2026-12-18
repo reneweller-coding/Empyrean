@@ -342,7 +342,7 @@ __global__ void chimeReduceKernel( const BlockHeader *hdr, const float *scratch,
     if ( threadIdx.y == 0 && live )
     {
         for ( int q = 1; q < ReduceGroups; ++q ) acc += part[q][threadIdx.x];
-        out[s * CloudOutChannels + 10 + c] = acc;
+        out[s * CloudOutChannels + 10 + c] = acc * mixRamp( hdr->m_mix.m_worldFrom, hdr->m_mix.m_worldTo, s, n );
     }
 }
 
@@ -981,7 +981,7 @@ __global__ void weatherReduceKernel( const BlockHeader *hdr, const float *scratc
     if ( threadIdx.y == 0 && live )
     {
         for ( int q = 1; q < ReduceGroups; ++q ) acc += part[q][threadIdx.x];
-        out[s * CloudOutChannels + 16 + c] = acc;
+        out[s * CloudOutChannels + 16 + c] = acc * mixRamp( hdr->m_mix.m_worldFrom, hdr->m_mix.m_worldTo, s, n );
     }
 }
 

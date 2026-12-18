@@ -413,7 +413,7 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
           { &m_nearL,  &m_nearR,  &m_farL,  &m_farR,  &m_dryL,    &m_dryR,   &m_wetL,     &m_wetR,
             &m_modalL, &m_modalR, &m_specL, &m_specR, &m_meltL,   &m_meltR,  &m_phantomL, &m_phantomR,
             &m_bloomL, &m_bloomR, &m_roomL, &m_roomR, &m_farLowL, &m_farLowR, &m_nearDryL, &m_nearDryR,
-            &m_nearSendL, &m_nearSendR, &m_nearHallL, &m_nearHallR } )
+            &m_nearSendL, &m_nearSendR, &m_nearHallL, &m_nearHallR, &m_mixL,   &m_mixR,   &m_mixFarL,  &m_mixFarR } )
         b->assign( static_cast<size_t>( G ), 0.0f );
     m_nearLayer.prepare( m_cfg.m_sampleRate, static_cast<std::uint64_t>( m_cfg.m_seed ) );   // Noctuary's near voices
     m_farLp[0].reset();
@@ -1812,6 +1812,7 @@ void Engine::followFloor( const float *L, const float *R, int n )
         }
     }
     const double dt = n / fs, follow = 1.0 - std::exp( -dt / 2.0 );
+    if ( mixing() ) return;   // the layers' mixer changes the mix (18.12.2026): the floor's share is not the music's
     m_floorLow += ( low / n - m_floorLow ) * follow;
     m_floorAll += ( all / n - m_floorAll ) * follow;
     if ( m_floorShare > 0.0f && m_foundationNote >= 0 && m_floorAll > 1.0e-12 )
@@ -3534,6 +3535,15 @@ void Engine::stepLayers( float dt )
     }
 }
 
+const char *const MixLayerNames[NumMixLayers] = { "Cloud", "Floor", "Near", "World", "Space" };
+
+void Engine::setLayerMix( unsigned muteMask, unsigned soloMask )
+{
+    constexpr unsigned all = ( 1u << NumMixLayers ) - 1u;
+    m_mixMute.store( muteMask & all, std::memory_order_relaxed );
+    m_mixSolo.store( soloMask & all, std::memory_order_relaxed );
+}
+
 void Engine::stepNature( float dt )
 {
     auto glide = [dt]( float &v, float want, float tau )
@@ -4035,7 +4045,7 @@ void Engine::stepSpace( float dt )
     }
 }
 
-void Engine::renderMerger( float *L, float *R, int n )
+void Engine::renderMerger( float *L, float *R, int n, float gFrom, float gTo )
 {
     if ( !m_mergerOn ) return;
     const double dt = 1.0 / static_cast<double>( m_cfg.m_sampleRate );
@@ -4084,7 +4094,18 @@ void Engine::renderMerger( float *L, float *R, int n )
         // merger, is felt as the field breathing, faster and faster
         const double stretch =
             1.0 + 0.6 * ( 1.0 - heard ) * std::pow( std::min( a / 0.35, 1.0 ), 0.25 ) * std::cos( m_mergerPhase );
-        const double outMid = mid + tone * hp + ring3, outSide = side * stretch + 0.4 * tone * hx;
+        double       outMid, outSide;
+        if ( gFrom == 1.0f && gTo == 1.0f )
+        {
+            outMid = mid + tone * hp + ring3;
+            outSide = side * stretch + 0.4 * tone * hx;
+        }
+        else
+        {   // the layers' mixer (18.12.2026): the tone and the swing of the width faded together
+            const double g = gFrom + ( gTo - gFrom ) * static_cast<double>( s + 1 ) / static_cast<double>( n );
+            outMid = mid + g * ( tone * hp + ring3 );
+            outSide = side * ( 1.0 + g * ( stretch - 1.0 ) ) + g * 0.4 * tone * hx;
+        }
         L[s] = static_cast<float>( outMid + outSide );
         R[s] = static_cast<float>( outMid - outSide );
         env = static_cast<float>( std::max( static_cast<double>( env ), std::min( 1.0, a ) ) );
@@ -5751,6 +5772,20 @@ void Engine::renderBlock()
     const float        dtf = static_cast<float>( dt );
     const std::int64_t pos = m_renderPos.load( std::memory_order_relaxed );
     readParams();
+    {   // The layers' mixer (18.12.2026, setLayerMix): Mute silences a layer, a Solo every layer that is not one; Mute
+        // wins. Each gain walks to where it should be in a straight line over MixFadeSec; the block ramps across.
+        const unsigned mute = m_mixMute.load( std::memory_order_relaxed ),
+                       solo = m_mixSolo.load( std::memory_order_relaxed );
+        const float    step = static_cast<float>( dt / MixFadeSec );
+        for ( int k = 0; k < NumMixLayers; ++k )
+        {
+            const bool  muted = ( ( mute >> k ) & 1u ) != 0u, soloed = ( ( solo >> k ) & 1u ) != 0u;
+            const float want = muted || ( solo != 0u && !soloed ) ? 0.0f : 1.0f;
+            m_mixFrom[k] = m_mixGain[k];
+            m_mixGain[k] = want > m_mixGain[k] ? std::min( want, m_mixGain[k] + step )
+                                               : std::max( want, m_mixGain[k] - step );
+        }
+    }
     refreshSpectrum();
     refreshScale();
     refreshLandscape();
@@ -6122,6 +6157,10 @@ void Engine::renderBlock()
         if ( v.m_swellDb > 0.0f )   // Vary (plan M6): the note's slow swell; the card ramps the gain across the block
             cv.m_gain *= std::exp2( 0.16609640f * v.m_swellDb *
                                     std::sin( 6.2831853f * v.m_swellHz * static_cast<float>( v.m_age ) + v.m_swellPhase ) );
+        // The layers' mixer (18.12.2026): the floor's voices or the cloud's (a guest's too), through the gain the card
+        // ramps across the block -- so the halls and echoes on the card hear them fade as well.
+        cv.m_gain *=
+            m_mixGain[static_cast<int>( v.m_source == FoundationSource ? MixLayerE::FLOOR : MixLayerE::CLOUD )];
         // MPE's Brightness: the tilt flattened (or steepened) by up to 0.6 and the window opened by up
         // to a half -- the window alone moves little under a falling spectrum.
         cv.m_tilt = std::max( 0.0f, m_blk.m_tilt - 0.6f * expr( MpeTargetE::BRIGHTNESS ) );
@@ -6852,6 +6891,13 @@ void Engine::renderBlock()
             m_hallPendingSet = false;
         }
     }
+    {   // the layers' mixer on the card (18.12.2026): the world's and the star's gains across this block
+        LayerMix &mix = m_cloud.layerMix();
+        mix.m_worldFrom = m_mixFrom[static_cast<int>( MixLayerE::WORLD )];
+        mix.m_worldTo = m_mixGain[static_cast<int>( MixLayerE::WORLD )];
+        mix.m_starFrom = m_mixFrom[static_cast<int>( MixLayerE::SPACE )];
+        mix.m_starTo = m_mixGain[static_cast<int>( MixLayerE::SPACE )];
+    }
     LARGE_INTEGER qpcLaunch, qpcBack;
     QueryPerformanceCounter( &qpcLaunch );
     m_cloud.launch();
@@ -6968,13 +7014,33 @@ void Engine::renderBlock()
             m_mirrorGovern = 1.0f;
         }
     }
-    renderWreck( m_nearL.data(), m_nearR.data(), G );     // the wreck (Phase 34), into the near plane as the voices
-    renderMagneto( m_nearL.data(), m_nearR.data(), G );   // the magnetosphere and the throats (Phase 35), likewise
-    renderThroat( m_nearL.data(), m_nearR.data(), G );
-    renderPulsar( m_nearL.data(), m_nearR.data(), G );   // the four sounds of space (Phase 38), likewise
-    renderMeteors( m_nearL.data(), m_nearR.data(), G );
-    renderPrimordial( m_nearL.data(), m_nearR.data(), G );
-    renderRings( m_nearL.data(), m_nearR.data(), m_farL.data(), m_farR.data(), G );
+    // The layers' mixer (18.12.2026): while Space is not at full gain its sounds are rendered apart and added along
+    // its ramp; at full gain straight into the planes, as they always were.
+    const bool spaceApart = m_mixFrom[static_cast<int>( MixLayerE::SPACE )] != 1.0f ||
+                            m_mixGain[static_cast<int>( MixLayerE::SPACE )] != 1.0f;
+    if ( spaceApart )
+        for ( std::vector<float> *b : { &m_mixL, &m_mixR, &m_mixFarL, &m_mixFarR } )
+            std::fill( b->begin(), b->end(), 0.0f );
+    float *spL = spaceApart ? m_mixL.data() : m_nearL.data(), *spR = spaceApart ? m_mixR.data() : m_nearR.data();
+    float *spFarL = spaceApart ? m_mixFarL.data() : m_farL.data();
+    float *spFarR = spaceApart ? m_mixFarR.data() : m_farR.data();
+    renderWreck( spL, spR, G );     // the wreck (Phase 34), into the near plane as the voices
+    renderMagneto( spL, spR, G );   // the magnetosphere and the throats (Phase 35), likewise
+    renderThroat( spL, spR, G );
+    renderPulsar( spL, spR, G );   // the four sounds of space (Phase 38), likewise
+    renderMeteors( spL, spR, G );
+    renderPrimordial( spL, spR, G );
+    renderRings( spL, spR, spFarL, spFarR, G );
+    if ( spaceApart )
+        for ( int s = 0; s < G; ++s )
+        {
+            const size_t k = static_cast<size_t>( s );
+            const float  g = mixAt( MixLayerE::SPACE, s, G );
+            m_nearL[k] += g * m_mixL[k];
+            m_nearR[k] += g * m_mixR[k];
+            m_farL[k] += g * m_mixFarL[k];
+            m_farR[k] += g * m_mixFarR[k];
+        }
     // The near layer (29.11.2026): Noctuary's voices, on the CPU, into the planes as the card's voices are; their Dry
     // share waits for the end of the effects, their sends for the second echo and the far hall.
     for ( std::vector<float> *b : { &m_nearDryL, &m_nearDryR, &m_nearSendL, &m_nearSendR, &m_nearHallL, &m_nearHallR } )
@@ -6982,7 +7048,8 @@ void Engine::renderBlock()
     const bool nearSounds =
         m_nearLayer.render( G, m_nearL.data(), m_nearR.data(), m_farL.data(), m_farR.data(), m_nearDryL.data(),
                             m_nearDryR.data(), m_nearSendL.data(), m_nearSendR.data(), m_nearHallL.data(),
-                            m_nearHallR.data() );
+                            m_nearHallR.data(), m_mixFrom[static_cast<int>( MixLayerE::NEAR_LAYER )],
+                            m_mixGain[static_cast<int>( MixLayerE::NEAR_LAYER )] );
     if ( nearSounds )
         for ( int s = 0; s < G; ++s )
         {   // the hall's send: into the far plane, ahead of the hall
@@ -7161,7 +7228,9 @@ void Engine::renderBlock()
                 m_nearR[static_cast<size_t>( s )] += m_nearDryR[static_cast<size_t>( s )];
             }
     }
-    renderMerger( m_nearL.data(), m_nearR.data(), G );   // a merger (Phase 33), into the mix as the rooms are
+    // a merger (Phase 33), into the mix as the rooms are (with Space's gain on it)
+    renderMerger( m_nearL.data(), m_nearR.data(), G, m_mixFrom[static_cast<int>( MixLayerE::SPACE )],
+                  m_mixGain[static_cast<int>( MixLayerE::SPACE )] );
     renderSofar( m_nearL.data(), m_nearR.data(), G );    // the deep channel (Phase 34): all of it heard again
     // Binaural: the master leaves the two ears alone (no mono bass, no width): both would undo the head.
     if ( cur( ParamIdE::BINAURAL ) >= 0.5f )

@@ -128,10 +128,13 @@ public:
      * @param[in,out] sendR   right
      * @param[in,out] hallL   the hall's send (Noctuary's Cosmos send), left
      * @param[in,out] hallR   right
+     * @param[in]     gFrom   the layers' mixer (18.12.2026): the layer's gain at the block's start, on everything it
+     *                        adds (the voices faded before they reach the planes, the dry bus and the sends)
+     * @param[in]     gTo     and at its end, on a straight line across the n samples (1 and 1: bit for bit as before)
      * @return whether any voice sounded
      */
     bool render( int n, float *nearL, float *nearR, float *farL, float *farR, float *dryL, float *dryR, float *sendL,
-                 float *sendR, float *hallL, float *hallR );
+                 float *sendR, float *hallL, float *hallR, float gFrom = 1.0f, float gTo = 1.0f );
     /**
      * @brief The night guard's row for the near preset now loaded (applyNearPreset), any thread.
      * @param[in] g  the row; NearGuardRowE{} for none

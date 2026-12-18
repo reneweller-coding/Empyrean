@@ -1454,6 +1454,28 @@ bool AdditivProcessor::mpeController( int ch, int cc, int value )
     return true;
 }
 
+void AdditivProcessor::setLayerMute( int layer, bool on )
+{
+    if ( layer < 0 || layer >= additiv::NumMixLayers ) return;
+    const unsigned bit = 1u << layer;
+    if ( on )
+        m_mixMute.fetch_or( bit, std::memory_order_relaxed );
+    else
+        m_mixMute.fetch_and( ~bit, std::memory_order_relaxed );
+    m_engine.setLayerMix( m_mixMute.load( std::memory_order_relaxed ), m_mixSolo.load( std::memory_order_relaxed ) );
+}
+
+void AdditivProcessor::setLayerSolo( int layer, bool on )
+{
+    if ( layer < 0 || layer >= additiv::NumMixLayers ) return;
+    const unsigned bit = 1u << layer;
+    if ( on )
+        m_mixSolo.fetch_or( bit, std::memory_order_relaxed );
+    else
+        m_mixSolo.fetch_and( ~bit, std::memory_order_relaxed );
+    m_engine.setLayerMix( m_mixMute.load( std::memory_order_relaxed ), m_mixSolo.load( std::memory_order_relaxed ) );
+}
+
 void AdditivProcessor::processBlock( juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi )
 {
     juce::ScopedNoDenormals noDenormals;

@@ -146,6 +146,7 @@ struct BlockHeader
     Absorption    m_absorb;           ///< the absorption for this block (Phase 34)
     Clarity       m_clarity;          ///< Clarity for this block (20.10.2026)
     Focus         m_focus;            ///< Focus for this block (20.10.2026)
+    LayerMix      m_mix;              ///< the layers' mixer for this block: the world's and the star's gains
 
     std::int32_t m_lifeParity;   ///< which of the two field buffers holds the field before this block's steps
     std::int32_t m_lpad0;        ///< keeps the header 16-byte aligned
@@ -156,6 +157,20 @@ static_assert( sizeof( BlockHeader ) % 16 == 0, "the voices behind the header st
 static_assert( sizeof( CloudVoice ) % 16 == 0, "CloudVoice is uploaded as an array" );
 static_assert( sizeof( EnvLane ) == 64, "EnvLane keeps its layout" );
 static_assert( sizeof( EnvShape ) % 16 == 0, "EnvShape is uploaded as an array" );
+
+/**
+ * @brief A layer's gain at a sample of the block (the layers' mixer, 18.12.2026): on the straight line from its gain
+ *        at the block's start to its gain at the end. 1 and 1 give exactly 1.
+ * @param[in] from  the gain at the block's start
+ * @param[in] to    the gain at its end
+ * @param[in] s     the sample, 0 .. n - 1
+ * @param[in] n     the block's samples
+ * @return the gain
+ */
+__device__ __forceinline__ float mixRamp( float from, float to, int s, int n )
+{
+    return from + ( to - from ) * static_cast<float>( s + 1 ) / static_cast<float>( n );
+}
 
 /**
  * @brief An integer hash with good avalanche (lowbias32, C. Wellons); the dice of the cloud.

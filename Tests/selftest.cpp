@@ -6607,6 +6607,67 @@ int main( int argc, char **argv )
                     has( "Width" ) ? "still alone" : "gone" ) );
     }
 
+    // 136. The layers' mixer (18.12.2026, as in Noctuary 1296098): a held note (the cloud), rain (the world) and the
+    //      primordial sound (space, on the CPU). Each Solo leaves its layer alone -- the three solos' powers add up to
+    //      the whole --, Mute takes exactly its layer away, Mute wins over Solo on the same layer, letting go brings
+    //      back what a twin never touched plays at that moment, and no parameter moves.
+    if ( wanted( 136, "The layers' mixer (18.12.2026)" ) )
+    {
+        std::unique_ptr<Engine> held[2];
+        for ( auto &h : held )
+        {
+            h = std::make_unique<Engine>();
+            quietEffects( *h );
+            h->setParam( ParamIdE::ROOT_NOTE, 0.0f );
+            h->setParam( ParamIdE::SCALE, 0.0f );
+            h->setParam( ParamIdE::RAIN, 0.3f );   // the three about as loud: Mute's check sees the cloud go
+            h->setParam( ParamIdE::RAIN_SHOWERS, 0.0f );
+            h->setParam( ParamIdE::PRIMORDIAL, 0.3f );
+            if ( !openOffline( *h, false, 136 ) ) return 1;
+        }
+        Engine &e = *held[0], &twin = *held[1];
+        std::vector<float> before( NumParams );
+        for ( int i = 0; i < NumParams; ++i ) before[static_cast<size_t>( i )] = e.param( static_cast<ParamIdE>( i ) );
+        e.noteOn( 62, 1.0f, 0 );
+        twin.noteOn( 62, 1.0f, 0 );
+        (void)render( e, 3.0 );
+        (void)render( twin, 3.0 );
+        double twinDb = 0.0;   // the twin over the last window
+        const unsigned cloud = 1u << static_cast<int>( MixLayerE::CLOUD ),
+                       world = 1u << static_cast<int>( MixLayerE::WORLD ),
+                       space = 1u << static_cast<int>( MixLayerE::SPACE );
+        auto measure = [&]( unsigned mute, unsigned solo )
+        {   // past the fade and the engine's latency, then two seconds
+            e.setLayerMix( mute, solo );
+            (void)render( e, 0.6 );
+            (void)render( twin, 0.6 );
+            const std::vector<float> lr = render( e, 2.0 ), tw = render( twin, 2.0 );
+            twinDb = rmsDb( tw, 0, tw.size() / 2 );
+            return rmsDb( lr, 0, lr.size() / 2 );
+        };
+        auto sumDb = []( std::initializer_list<double> dbs )
+        {
+            double p = 0.0;
+            for ( double d : dbs ) p += std::pow( 10.0, d / 10.0 );
+            return 10.0 * std::log10( std::max( p, 1e-30 ) );
+        };
+        const double all = measure( 0u, 0u );
+        const double c = measure( 0u, cloud ), w = measure( 0u, world ), sp = measure( 0u, space );
+        const double noCloud = measure( cloud, 0u );
+        const double none = measure( cloud, cloud );   // Mute wins: the cloud soloed and muted, the others soloed out
+        const double back = measure( 0u, 0u );
+        int          moved = 0;
+        for ( int i = 0; i < NumParams; ++i )
+            moved += before[static_cast<size_t>( i )] != e.param( static_cast<ParamIdE>( i ) ) ? 1 : 0;
+        check( c > -80.0 && w > -80.0 && sp > -80.0 && std::fabs( sumDb( { c, w, sp } ) - all ) < 1.5 &&
+                   std::fabs( sumDb( { w, sp } ) - noCloud ) < 1.0 && all - noCloud > 1.5 && none < all - 60.0 &&
+                   std::fabs( back - twinDb ) < 0.5 && moved == 0 && e.layerMuteMask() == 0u && e.layerSoloMask() == 0u,
+               "mixer: Solo leaves a layer alone, Mute takes one away, Mute wins, nothing moves",
+               fmt( "all %.1f dBFS; solo cloud %.1f, world %.1f, space %.1f (sum %.1f); cloud muted %.1f (world+space "
+                    "%.1f); muted and soloed %.1f; let go %.1f (the twin %.1f); %d parameters moved",
+                    all, c, w, sp, sumDb( { c, w, sp } ), noCloud, sumDb( { w, sp } ), none, back, twinDb, moved ) );
+    }
+
     finishTest();
     if ( g_sel.m_list ) return 0;
     for ( size_t r = 0; r < g_sel.m_only.size(); ++r )

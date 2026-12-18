@@ -673,6 +673,38 @@ public:
     /** @brief Whether a panic holds the instrument silent. @return true then */
     bool halted() const { return m_engine.halted(); }
     /** @} */
+    /**
+     * @name The layers' mixer (18.12.2026, as in Noctuary 1296098)
+     * Mute and Solo for the five layers (additiv::MixLayerE: Cloud, Floor, Near, World, Space), a listening aid
+     * (additiv::Engine::setLayerMix). They live here, in the processor, so they outlast the editor being closed and
+     * opened again. They are not parameters: no preset, project, undo step or automation lane holds them, and the dice
+     * cannot throw them. A project does not remember them either -- like a desk's solo button they are for listening
+     * now, and a session that opened with a layer silenced, and nothing on the panel saying why, would be a fault to
+     * hunt for.
+     * @{ */
+    /**
+     * @brief Mutes or unmutes a layer. Any thread.
+     * @param[in] layer  0 .. additiv::NumMixLayers - 1 (others are ignored)
+     * @param[in] on     true: silent
+     */
+    void setLayerMute( int layer, bool on );
+    /**
+     * @brief Solos a layer or lets it go. Any thread.
+     * @param[in] layer  0 .. additiv::NumMixLayers - 1 (others are ignored)
+     * @param[in] on     true: while any layer is soloed, the ones that are not fall silent
+     */
+    void setLayerSolo( int layer, bool on );
+    /** @brief Whether a layer is muted. Any thread. @param[in] layer the layer @return true when muted */
+    bool layerMuted( int layer ) const
+    {
+        return ( ( m_mixMute.load( std::memory_order_relaxed ) >> layer ) & 1u ) != 0u;
+    }
+    /** @brief Whether a layer is soloed. Any thread. @param[in] layer the layer @return true when soloed */
+    bool layerSoloed( int layer ) const
+    {
+        return ( ( m_mixSolo.load( std::memory_order_relaxed ) >> layer ) & 1u ) != 0u;
+    }
+    /** @} */
     /** @brief The journey's clock: running, its step, the seconds left in it, the journey (the timeline). @return it */
     const additiv::JourneyPlayer &journeyPlayer() const { return m_journeyPlayer; }
     /**
@@ -757,6 +789,9 @@ public:
 
 private:
     additiv::Engine                           m_engine;   ///< the instrument
+    /** @var std::atomic\<unsigned\> m_mixMute
+     *  @brief The layers' mixer: the muted layers as bits (setLayerMute); m_mixSolo the soloed ones. */
+    std::atomic<unsigned> m_mixMute{ 0u }, m_mixSolo{ 0u };   ///< m_mixSolo: the soloed layers as bits
     std::vector<juce::RangedAudioParameter *> m_params;   ///< the host's parameters, index = ParamId
     std::vector<float>                        m_pushed;   ///< the value last handed to the engine, per parameter
     juce::AudioBuffer<float>                  m_spare;    ///< a right channel when the host gives only one

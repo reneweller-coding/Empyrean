@@ -663,7 +663,7 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
 }
 
 bool NearLayer::render( int n, float *nearL, float *nearR, float *farL, float *farR, float *dryL, float *dryR,
-                        float *sendL, float *sendR, float *hallL, float *hallR )
+                        float *sendL, float *sendR, float *hallL, float *hallR, float gFrom, float gTo )
 {
     Impl &m = *m_impl;
     using ambient::ControlBlock;
@@ -687,6 +687,15 @@ bool NearLayer::render( int n, float *nearL, float *nearR, float *farL, float *f
             // the dry bus, the rest where Distance put it, and the sends taken from the same rendering, added.
             float tnl[ControlBlock] = {}, tnr[ControlBlock] = {}, tfl[ControlBlock] = {}, tfr[ControlBlock] = {};
             v.render( tnl, tnr, tfl, tfr, len, m.m_vp, nullptr, nullptr );
+            if ( gFrom != 1.0f || gTo != 1.0f )
+                for ( int i = 0; i < len; ++i )
+                {   // the layers' mixer (18.12.2026): this voice faded on the line across the whole block
+                    const float g = gFrom + ( gTo - gFrom ) * static_cast<float>( p + i + 1 ) / static_cast<float>( n );
+                    tnl[i] *= g;
+                    tnr[i] *= g;
+                    tfl[i] *= g;
+                    tfr[i] *= g;
+                }
             for ( int i = 0; i < len; ++i )
             {
                 const size_t k = static_cast<size_t>( p + i );

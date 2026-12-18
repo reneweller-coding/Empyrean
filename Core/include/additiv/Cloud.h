@@ -537,6 +537,20 @@ struct Focus
 static_assert( sizeof( Focus ) % 16 == 0, "Focus rides in the block header" );
 
 /**
+ * @brief The layers' mixer on the card (18.12.2026, Engine::setLayerMix): the world's and the star's gains at the
+ *        block's start and end, ramped in a straight line across it in their mix kernels (the chimes', the weather's,
+ *        the night's and the star's). At 1 throughout every sample is what it was, bit for bit.
+ */
+struct LayerMix
+{
+    float m_worldFrom = 1.0f;   ///< the world's gain at the block's start (chimes, weather, the night)
+    float m_worldTo = 1.0f;     ///< and at its end
+    float m_starFrom = 1.0f;    ///< the star's gain at the block's start (the sounds of space)
+    float m_starTo = 1.0f;      ///< and at its end
+};
+static_assert( sizeof( LayerMix ) % 16 == 0, "LayerMix rides in the block header" );
+
+/**
  * @brief Turbulence: the energy cascade of a struck gong or tam-tam, along every voice's harmonics.
  *
  * In a plate or a shell the modes are not alone: struck hard they hand their energy on to modes
@@ -1354,6 +1368,9 @@ public:
     /** @brief The host's copy of Focus's settings (20.10.2026), edited between wait() and the next launch().
      *  @return the settings */
     Focus &focus();
+    /** @brief The host's copy of the layers' mixer on the card (18.12.2026), edited between wait() and the next
+     *  launch(). @return the gains */
+    LayerMix &layerMix();
     /** @brief The energy cascade's settings for the next block (the voices carry their drives). @return them */
     Turbulence &turbulence();
     /** @brief The chime field's settings for the next block (Phase 27). @return them */
