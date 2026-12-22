@@ -41,6 +41,9 @@ namespace additiv
 struct BandMeter
 {
     float m_g[4] = {};     ///< the four stages' g
+    float m_a1[4] = {};    ///< 1 / (1 + g (g + k)), worked out by prepare()
+    float m_a2[4] = {};    ///< g a1
+    float m_a3[4] = {};    ///< g a2
     float m_k = 1.414f;    ///< their damping (Butterworth)
     float m_s1[4] = {};    ///< their first integrators
     float m_s2[4] = {};    ///< their second

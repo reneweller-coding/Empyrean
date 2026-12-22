@@ -7,6 +7,9 @@
   seconds.
 - **In tune with itself** (22.12.2026, as in Noctuary). Purity draws the scale's tone, not the key: two keys of one
   degree had stood up to twenty cents apart.
+- **Noctuary's faster transform and meters** (22.12.2026). The Fourier transform of the Near Source and the meters of the
+  balance, image and floor stages go eight numbers at a time (AVX2). The sound is the same to the bit; the instrument's
+  own load, most of which is on the card, hardly changes.
 
 ## 1.4.0 (18.12.2026): a mixer, and names for the host
 
