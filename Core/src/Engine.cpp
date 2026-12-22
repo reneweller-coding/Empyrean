@@ -2050,7 +2050,10 @@ double Engine::frequencyOf( int note ) const
     // Purity blends 12-TET (0) with the scale (1) in the log domain, as in Noctuary.
     const double ref = m_blk.m_refPitch;
     const double pure = scaleFrequency( m_scale, note, 60 + m_rootPc, ref, m_snapKeys );
-    const double et = ref * std::pow( 2.0, ( note - 69 ) / 12.0 );
+    // Towards the semitone the degree stands at, not the key pressed (22.12.2026, as in Noctuary): a key that is no
+    // degree of the scale snaps to one, and drawn back towards itself it stood (1 - Purity) semitones beside it.
+    const double key = pure > 0.0 ? std::round( 12.0 * std::log2( pure / ref ) ) : note - 69.0;
+    const double et = ref * std::pow( 2.0, key / 12.0 );
     const double p = std::clamp( static_cast<double>( m_blk.m_purity ), 0.0, 1.0 );
     return std::exp( std::log( et ) + ( std::log( pure ) - std::log( et ) ) * p );
 }
