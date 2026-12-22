@@ -1,5 +1,13 @@
 # Release notes
 
+## 1.5.0 (not released)
+
+- **The conductors hear their notes sound out** (22.12.2026, as in Noctuary). A note let go counts, by how loud it still
+  is, when the next one is chosen: a tone a semitone, a minor ninth or a mistuned unison from it waits, up to sixteen
+  seconds.
+- **In tune with itself** (22.12.2026, as in Noctuary). Purity draws the scale's tone, not the key: two keys of one
+  degree had stood up to twenty cents apart.
+
 ## 1.4.0 (18.12.2026): a mixer, and names for the host
 
 - **A mixer for the layers** (18.12.2026, as in Noctuary 1296098). Mix in the header (and "Mixer" in the search,

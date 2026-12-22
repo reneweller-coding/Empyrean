@@ -1546,6 +1546,8 @@ void Engine::readBrainParams()
 
     // The second conductor: the first one's knobs, its own pace, density and register (its root
     // follows the first one's plus the interval), always in Free -- a slow background.
+    // the notes let go count while they sound out (ClusterBrain::tailWeight, 22.12.2026)
+    m_bp.m_tailSeconds = g( ParamIdE::RELEASE );
     m_bp2 = m_bp;
     m_bp2.m_on = m_blk.m_brain2;
     m_bp2.m_mode = BrainModeE::FREE;
