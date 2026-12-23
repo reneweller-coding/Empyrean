@@ -6668,6 +6668,55 @@ int main( int argc, char **argv )
                     all, c, w, sp, sumDb( { c, w, sp } ), noCloud, sumDb( { w, sp } ), none, back, twinDb, moved ) );
     }
 
+    // 137. The foundation's fifth gives way (23.12.2026). It moved with the root whatever still sounded over it, and
+    //      stood a semitone or a minor ninth under the chord before. A key a semitone over the fifth, held: the fifth
+    //      lets go and stays away; the key let go and sounded out: it comes back. A key an octave over it: it stays.
+    if ( wanted( 137, "The foundation's fifth gives way to a rub (23.12.2026)" ) )
+    {
+        static int fifth = -1;   // the fifth's note while it sounds
+        fifth = -1;
+        Engine::M_NoteTrace = []( double, int note, int source, bool on, double )
+        {
+            if ( source == 4 && note % 12 == 7 ) fifth = on ? note : -1;   // on C the fifth is the G
+        };
+        auto    held = std::make_unique<Engine>();
+        Engine &e = *held;
+        e.setParam( ParamIdE::SCALE, 0.0f );
+        e.setParam( ParamIdE::ROOT_NOTE, 0.0f );
+        e.setParam( ParamIdE::BRAIN_FOUNDATION, 0.7f );
+        e.setParam( ParamIdE::FLOOR_FIFTH, 0.6f );
+        e.setParam( ParamIdE::FLOOR_SPREAD, 0.0f );
+        e.setParam( ParamIdE::FLOOR_SUB, 0.0f );
+        e.setParam( ParamIdE::PEDAL, 1.0f );   // the root stays, so that only the keys move the fifth
+        e.setParam( ParamIdE::AUTO_RATE, 60.0f );
+        e.setParam( ParamIdE::RELEASE, 0.5f );
+        const bool opened = openOffline( e, true, 137 );
+        int        at = -1, kept = -1, away = -1, still = -1, back = -1;
+        if ( opened )
+        {
+            for ( int k = 0; k < 20 && fifth < 0; ++k ) (void)render( e, 1.0 );
+            at = fifth;
+            e.noteOn( at + 12, 0.8f, 0 );
+            (void)render( e, 2.0 );
+            kept = fifth;
+            e.noteOff( at + 12, 0 );
+            e.noteOn( at + 1, 0.8f, 0 );
+            (void)render( e, 1.0 );
+            away = fifth;
+            (void)render( e, 4.0 );
+            still = fifth;
+            e.noteOff( at + 1, 0 );
+            (void)render( e, 4.0 );
+            back = fifth;
+        }
+        Engine::M_NoteTrace = nullptr;
+        if ( !opened ) return 1;
+        check( at >= 0 && kept == at && away == -1 && still == -1 && back == at,
+               "floor: the fifth gives way to a note that rubs with it and comes back after",
+               fmt( "the fifth on key %d; an octave over it held: %d; a semitone: %d, five seconds on %d; let go: %d", at,
+                    kept, away, still, back ) );
+    }
+
     finishTest();
     if ( g_sel.m_list ) return 0;
     for ( size_t r = 0; r < g_sel.m_only.size(); ++r )

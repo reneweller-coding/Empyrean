@@ -1326,6 +1326,7 @@ private:
     bool   m_spreadOctaveHold = false;   ///< and its octave voice
     float  m_fifthOver = 0.0f;           ///< s the fifth's target has stood over 0.02
     float  m_octaveOver = 0.0f;          ///< s the octave's
+    double m_fifthClear = 0.0;           ///< on Breath's clock: when the fifth may sound again after a rub
     float  m_spreadDeliver5 = 0.0f;   ///< the fifth voice's envelope against the foundation's (what it can take over)
     float  m_spreadDeliver8 = 0.0f;   ///< the octave voice's
     /**
@@ -1347,6 +1348,15 @@ private:
      * @return the note, or -1 when it would stand at 215 Hz or higher (or the tuning has no such tone)
      */
     int spreadNote( int want, int semis ) const;
+    /**
+     * @brief Whether a note that sounds, or sounds out within 22 dB of its peak, rubs with the foundation's fifth.
+     *
+     * A rub is a semitone, a minor ninth or a mistuned unison: 15 .. 150 or 1225 .. 1350 cents apart. The foundation's
+     * own voices do not count.
+     * @param[in] note  the fifth's note
+     * @return true if one does
+     */
+    bool fifthRubs( int note ) const;
     /** @brief The root the foundation stands on: the conductor's, or the pitch class Pedal holds. @return a MIDI note or pitch class (only its class counts) */
     int floorRoot() const { return m_pedalPc >= 0 ? m_pedalPc : m_brain.root(); }
     /**

@@ -1630,6 +1630,12 @@ void Engine::updateFoundation()
     }
     else if ( want >= 0 )
         fifth = m_floorFifth > 0.0f ? want + 7 : m_spreadFifthHold ? spreadNote( want, 7 ) : -1;
+    // It gives way to the music (23.12.2026): on a root change the fifth moved with the root whatever still sounded over
+    // it -- the E over a foundation gone to A, under the F of the chord before -- and that was nine tenths of the
+    // semitones and minor ninths heard in the instrument. While a note rubs with it the foundation stands alone (Spread
+    // gives it the power back), and for a second after.
+    if ( fifth >= 0 && fifthRubs( fifth ) ) m_fifthClear = m_breathClock + 1.0;
+    if ( m_breathClock < m_fifthClear ) fifth = -1;
     holdFloorVoice( m_floorFifthNote, fifth, 3 );
     holdFloorVoice( m_floorOctaveNote, want >= 0 && m_spreadOctaveHold ? spreadNote( want, 12 ) : -1, 4 );
     if ( m_foundationNote >= 0 && want == m_foundationNote )
@@ -1688,6 +1694,31 @@ void Engine::holdFloorVoice( int &note, int want, int role )
         startNote( want, m_foundation, m_blk.m_depth * 0.15f, FoundationSource, 0 );
     }
     note = want;
+}
+
+bool Engine::fifthRubs( int note ) const
+{
+    const double at = frequencyOf( note );
+    if ( !( at > 0.0 ) ) return false;
+    auto rubs = [at]( double hz )
+    {
+        if ( !( hz > 0.0 ) ) return false;
+        const double cents = std::fabs( 1200.0 * std::log2( hz / at ) );
+        return ( cents >= 15.0 && cents <= 150.0 ) || ( cents >= 1225.0 && cents <= 1350.0 );
+    };
+    for ( const Voice &v : m_voices )
+    {
+        if ( v.m_stealing )
+        {   // the note waiting for this voice; the one it takes the voice from is gone in a moment
+            if ( v.m_next.m_type == 0 && v.m_nextSource != FoundationSource && rubs( frequencyOf( v.m_next.m_note ) ) )
+                return true;
+            continue;
+        }
+        if ( v.m_note < 0 || v.m_source == FoundationSource ) continue;
+        if ( v.m_released && v.m_lastGain < 0.08f ) continue;   // sounded out, 22 dB down
+        if ( rubs( v.m_restart ? frequencyOf( v.m_note ) : v.m_hz ) ) return true;
+    }
+    return false;
 }
 
 int Engine::spreadNote( int want, int semis ) const
@@ -2652,6 +2683,7 @@ void Engine::purge()
     m_spreadFifth = m_spreadOctave = 0.0f;
     m_spreadFifthHold = m_spreadOctaveHold = false;
     m_fifthOver = m_octaveOver = 0.0f;
+    m_fifthClear = 0.0;
     // Notes not yet due belong to what was silenced -- unless one was played after the panic and wakes the instrument.
     if ( !m_resumeLater ) m_pending.clear();
     // The conductors: no note of theirs sounds any more; their roots and their dice stay (reset() would begin the

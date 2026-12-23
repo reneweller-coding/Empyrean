@@ -6,6 +6,10 @@
   is, when the next one is chosen: a tone a semitone, a minor ninth or a mistuned unison from it waits, up to sixteen
   seconds. Since 23.12.2026 so does the note an exchange is about to let go, and
   after a wait in vain a pitch rests half as long (Retrigger): better the note just gone than its neighbour.
+- **The foundation's fifth gives way** (23.12.2026). It moved with the root whatever still sounded over it: a foundation
+  gone to A brought an E under the F of the chord before. While a note rubs with the fifth -- a semitone, a minor ninth, a
+  mistuned unison -- the foundation stands alone now, and for a second after. Over 57 presets two notes rubbed 4.4 % of
+  the time and rub 1.4 % now; the fifth still sounds 57 % of the time, before 61 %.
 - **In tune with itself** (22.12.2026, as in Noctuary). Purity draws the scale's tone, not the key: two keys of one
   degree had stood up to twenty cents apart.
 - **Noctuary's faster transform and meters** (22.12.2026). The Fourier transform of the Near Source and the meters of the
