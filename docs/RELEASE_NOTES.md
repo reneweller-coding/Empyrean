@@ -4,7 +4,8 @@
 
 - **The conductors hear their notes sound out** (22.12.2026, as in Noctuary). A note let go counts, by how loud it still
   is, when the next one is chosen: a tone a semitone, a minor ninth or a mistuned unison from it waits, up to sixteen
-  seconds. Since 23.12.2026 so does the note an exchange is about to let go.
+  seconds. Since 23.12.2026 so does the note an exchange is about to let go, and
+  after a wait in vain a pitch rests half as long (Retrigger): better the note just gone than its neighbour.
 - **In tune with itself** (22.12.2026, as in Noctuary). Purity draws the scale's tone, not the key: two keys of one
   degree had stood up to twenty cents apart.
 - **Noctuary's faster transform and meters** (22.12.2026). The Fourier transform of the Near Source and the meters of the
