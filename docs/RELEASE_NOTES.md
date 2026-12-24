@@ -1,6 +1,6 @@
 # Release notes
 
-## 1.5.0 (not released)
+## 1.5.0 (24.12.2026): conductors that hear what sounds
 
 - **The conductors hear their notes sound out** (22.12.2026, as in Noctuary). A note let go counts, by how loud it still
   is, when the next one is chosen: a tone a semitone, a minor ninth or a mistuned unison from it waits, up to sixteen

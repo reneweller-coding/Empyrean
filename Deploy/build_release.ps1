@@ -43,7 +43,7 @@ Push-Location $root
 try {
     & cmake --preset release
     if ($LASTEXITCODE -ne 0) { throw "configure failed" }
-    & cmake --build --preset release --parallel
+    & cmake --build --preset release --parallel 4   # the machine usually has other work on it
     if ($LASTEXITCODE -ne 0) { throw "build failed" }
 } finally { Pop-Location }
 $render = Join-Path $build "Release\empy_render.exe"
