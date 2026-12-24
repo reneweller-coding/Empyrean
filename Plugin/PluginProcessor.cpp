@@ -1648,15 +1648,18 @@ void AdditivProcessor::processBlock( juce::AudioBuffer<float> &buffer, juce::Mid
         R = m_spare.getWritePointer( 0 );
     }
     m_engine.process( L, R, n );
-    {   // the meter's peaks, the larger kept until the panel reads them
+    {   // the meters' peaks, the larger kept until its reader takes them
         float pl = 0.0f, pr = 0.0f;
         for ( int i = 0; i < n; ++i )
         {
             pl = std::max( pl, std::fabs( L[i] ) );
             pr = std::max( pr, std::fabs( R[i] ) );
         }
-        if ( pl > m_peak[0].load( std::memory_order_relaxed ) ) m_peak[0].store( pl, std::memory_order_relaxed );
-        if ( pr > m_peak[1].load( std::memory_order_relaxed ) ) m_peak[1].store( pr, std::memory_order_relaxed );
+        for ( std::array<std::atomic<float>, 2> &peak : m_peak )
+        {
+            if ( pl > peak[0].load( std::memory_order_relaxed ) ) peak[0].store( pl, std::memory_order_relaxed );
+            if ( pr > peak[1].load( std::memory_order_relaxed ) ) peak[1].store( pr, std::memory_order_relaxed );
+        }
     }
     for ( int c = 2; c < buffer.getNumChannels(); ++c ) buffer.clear( c, 0, n );
     if ( m_muted )

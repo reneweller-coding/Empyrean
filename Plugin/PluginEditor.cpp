@@ -803,13 +803,87 @@ AdditivEditor::~AdditivEditor()
 namespace
 {
 /**
+ * @brief A vertical level meter (24.12.2026, as in Noctuary): a bar from -60 to 0 dB that rises at once and
+ *        falls away, and a line at the last peak that holds for a second and a half.
+ */
+class LevelMeter : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    static constexpr int Hz = 30;   ///< how often push() is to be called
+    /**
+     * @brief Takes a new reading, and draws only when the bar or the line moved by a pixel.
+     * @param[in] peak  the loudest sample since the last one, linear
+     */
+    void push( float peak )
+    {
+        m_level = std::max( peak, m_level * 0.80f );   // 58 dB a second
+        if ( peak >= m_hold )
+        {
+            m_hold = peak;
+            m_holdAge = 0;
+        }
+        else if ( ++m_holdAge > Hz * 3 / 2 )
+            m_hold *= 0.92f;
+        const int bar = juce::roundToInt( yOf( m_level ) ), line = juce::roundToInt( yOf( m_hold ) );
+        if ( bar == m_barAt && line == m_lineAt ) return;
+        m_barAt = bar;
+        m_lineAt = line;
+        repaint();
+    }
+    /**
+     * @brief The bar: green, amber above -12 dB, red above -3 dB.
+     * @param[in,out] g  the graphics
+     */
+    void paint( juce::Graphics &g ) override
+    {
+        const auto r = getLocalBounds().toFloat();
+        g.setColour( additivui::skin().m_raised );
+        g.fillRoundedRectangle( r, 2.0f );
+        const float top = yOf( m_level );
+        const float amber = yOf( juce::Decibels::decibelsToGain( -12.0f ) );
+        const float red = yOf( juce::Decibels::decibelsToGain( -3.0f ) );
+        auto        band = [&]( float lower, float upper, juce::Colour colour )
+        {
+            const float t = std::max( top, upper );
+            if ( t >= lower ) return;
+            g.setColour( colour );
+            g.fillRect( r.getX() + 1.0f, t, r.getWidth() - 2.0f, lower - t );
+        };
+        band( r.getBottom(), amber, additivui::skin().m_accent );
+        band( amber, red, juce::Colour( 0xffe0b050 ) );
+        band( red, r.getY(), juce::Colour( 0xffe05a4a ) );
+        if ( m_hold <= 0.001f ) return;
+        g.setColour( additivui::skin().m_ink.withAlpha( 0.8f ) );
+        g.fillRect( r.getX() + 1.0f, std::min( yOf( m_hold ), r.getBottom() - 1.5f ), r.getWidth() - 2.0f, 1.5f );
+    }
+
+private:
+    /**
+     * @brief Where a level stands in the meter.
+     * @param[in] level  linear
+     * @return the height, from the component's top; over 0 dB the top
+     */
+    float yOf( float level ) const
+    {
+        const float db = std::min( 0.0f, juce::Decibels::gainToDecibels( level, -60.0f ) );
+        return static_cast<float>( getHeight() ) * -db / 60.0f;
+    }
+    float m_level = 0.0f;   ///< the bar, linear
+    float m_hold = 0.0f;    ///< the peak line, linear
+    int   m_holdAge = 0;    ///< readings since the peak line was set
+    int   m_barAt = -1;     ///< the bar as it was drawn, pixels
+    int   m_lineAt = -1;    ///< the line as it was drawn, pixels
+};
+
+/**
  * @brief The layers' mixer (18.12.2026, as in Noctuary 1296098): a strip for each layer (additiv::MixLayerE) -- its
  *        name, what is in it, its level as a fader where it has one, Mute and Solo.
  *
  * A fader is the layer's own parameter, so it is the panel's knob moving, and automation, presets and Undo see it.
  * Mute and Solo are not parameters: they are the processor's (AdditivProcessor::setLayerMute), so they outlast the
  * window and the editor and are never saved. The buttons read the processor eight times a second, so they show what
- * the engine does whoever set it.
+ * the engine does whoever set it. Since 24.12.2026 (as in Noctuary, after a patch submitted there) the Master stands at
+ * the end: its fader and a stereo peak meter. A layer has no Pan: its voices each stand in a place of their own.
  */
 class MixerPanel : public juce::Component, private juce::Timer
 {
@@ -874,8 +948,24 @@ public:
             addAndMakeVisible( s.m_mute );
             addAndMakeVisible( s.m_solo );
         }
+        m_masterName.setText( "Master", juce::dontSendNotification );
+        m_masterName.setJustificationType( juce::Justification::centred );
+        m_masterName.setFont( juce::FontOptions( 13.0f, juce::Font::bold ) );
+        addAndMakeVisible( m_masterName );
+        m_master.setSliderStyle( juce::Slider::LinearVertical );
+        m_master.setTextBoxStyle( juce::Slider::TextBoxBelow, false, 56, 18 );
+        m_master.setTooltip( "Master: the same knob as on its page" );
+        if ( juce::RangedAudioParameter *p = proc.parameter( static_cast<int>( ParamIdE::MASTER_GAIN ) ) )
+            m_masterAttach = std::make_unique<juce::SliderParameterAttachment>( *p, m_master );
+        addAndMakeVisible( m_master );
+        for ( LevelMeter &meter : m_meters )
+        {
+            meter.setTooltip( "The output's peaks, left and right: amber from -12 dB, red from -3 dB; the line holds "
+                              "the last peak for a second and a half." );
+            addAndMakeVisible( meter );
+        }
         refresh();
-        startTimerHz( 8 );
+        startTimerHz( LevelMeter::Hz );
     }
     /** @brief Stops the clock and lets go of the look and feel. */
     ~MixerPanel() override
@@ -884,14 +974,19 @@ public:
         setLookAndFeel( nullptr );
     }
     /**
-     * @brief The window's fill.
+     * @brief The window's fill, and a line before the Master.
      * @param[in,out] g  the graphics
      */
-    void paint( juce::Graphics &g ) override { g.fillAll( additivui::skin().m_bg ); }
+    void paint( juce::Graphics &g ) override
+    {
+        g.fillAll( additivui::skin().m_bg );
+        g.setColour( additivui::skin().m_dim.withAlpha( 0.35f ) );
+        g.fillRect( m_masterName.getX() - 4, 8, 1, getHeight() - 16 );
+    }
     /** @brief The strips side by side; the fader (or what the layer holds) takes what the name and buttons leave. */
     void resized() override
     {
-        const int pad = 8, w = ( getWidth() - 2 * pad ) / Count, h = getHeight() - 2 * pad;
+        const int pad = 8, w = ( getWidth() - 2 * pad ) / ( Count + 1 ), h = getHeight() - 2 * pad;
         for ( int k = 0; k < Count; ++k )
         {
             Strip &s = m_strips[static_cast<size_t>( k )];
@@ -908,6 +1003,13 @@ public:
             else
                 s.m_what.setBounds( r.reduced( 0, 4 ) );
         }
+        auto r = juce::Rectangle<int>( pad + Count * w, pad, w, h ).reduced( 4, 0 );
+        m_masterName.setBounds( r.removeFromTop( 20 ) );
+        r.reduce( 0, 4 );
+        auto meters = r.removeFromRight( 21 ).withTrimmedBottom( 20 );   // beside the fader's track, over its number
+        m_meters[0].setBounds( meters.removeFromLeft( 9 ) );
+        m_meters[1].setBounds( meters.removeFromRight( 9 ) );
+        m_master.setBounds( r.withTrimmedRight( 2 ) );
     }
 
 private:
@@ -939,11 +1041,24 @@ private:
             if ( s.m_level != nullptr ) s.m_level->setAlpha( alpha );
         }
     }
-    /** @brief The clock that keeps refresh() going. */
-    void timerCallback() override { refresh(); }
+    /** @brief The clock: the meters at every tick, refresh() at every fourth. While the window is closed the peaks are
+     *         read and dropped, or the next opening would show the loudest of all that time. */
+    void timerCallback() override
+    {
+        float peaks[2] = { 0.0f, 0.0f };
+        m_proc.takePeaks( peaks[0], peaks[1], 1 );
+        if ( !isShowing() ) return;
+        for ( size_t ch = 0; ch < 2; ++ch ) m_meters[ch].push( peaks[ch] );
+        if ( ++m_tick % 4 == 0 ) refresh();
+    }
 
     AdditivProcessor        &m_proc;     ///< the parameters, and Mute and Solo
     std::array<Strip, Count> m_strips;   ///< the strips
+    juce::Label              m_masterName;   ///< "Master"
+    juce::Slider             m_master;       ///< the Master's fader
+    std::unique_ptr<juce::SliderParameterAttachment> m_masterAttach;   ///< its link to the parameter
+    std::array<LevelMeter, 2> m_meters;     ///< the output's peaks, left and right
+    int                       m_tick = 0;   ///< the clock's ticks
 };
 
 /** @brief The mixer's window: closing it hides it, so it keeps its place for the next time; the editor owns it. */
@@ -961,8 +1076,8 @@ public:
         setUsingNativeTitleBar( true );
         setContentOwned( new MixerPanel( proc, laf ), false );
         setResizable( true, false );
-        setResizeLimits( 360, 260, 1200, 900 );
-        centreWithSize( 480, 380 );
+        setResizeLimits( 430, 260, 1200, 900 );
+        centreWithSize( 580, 380 );
     }
     /** @brief Hides the window; the editor keeps it. */
     void closeButtonPressed() override { setVisible( false ); }
@@ -1348,9 +1463,21 @@ void AdditivEditor::shootStep()
         // ADDITIV_SHOT_VARY: the Focus page's six variations made, for their picture.
         if ( juce::SystemStats::getEnvironmentVariable( "ADDITIV_SHOT_VARY", {} ).isNotEmpty() )
             m_proc.makeVariations( 0.3f );
+        // ADDITIV_SHOT_MIXER: the mixer's window as well, as <prefix>-Mixer.png with the first page.
+        if ( juce::SystemStats::getEnvironmentVariable( "ADDITIV_SHOT_MIXER", {} ).isNotEmpty() )
+            juce::MessageManager::callAsync( [this] { toggleMixer(); } );
     }
     if ( m_shotPrefix.isEmpty() || ++m_shotTick < start || ( m_shotTick - start ) % 3 != 0 ) return;
     const int t = ( m_shotTick - start ) / 3;
+    if ( t == 1 && m_mixer != nullptr && m_mixer->getContentComponent() != nullptr )
+    {
+        juce::Component      &c = *m_mixer->getContentComponent();
+        const juce::File      f( m_shotPrefix + "-Mixer.png" );
+        f.deleteFile();
+        juce::FileOutputStream out( f );
+        if ( out.openedOk() )
+            juce::PNGImageFormat().writeImageToStream( c.createComponentSnapshot( c.getLocalBounds() ), out );
+    }
     if ( t > 0 )
     {
         const juce::Image img = createComponentSnapshot( getLocalBounds() );

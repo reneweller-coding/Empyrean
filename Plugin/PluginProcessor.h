@@ -494,14 +494,16 @@ public:
     /** @brief Whether the preset is being compared with. @return true then */
     bool comparing() const { return m_comparing; }
     /**
-     * @brief The output's peaks since the last look, per side (the meter in the header); they reset as they are read.
-     * @param[out] left   receives the left side's
-     * @param[out] right  receives the right side's
+     * @brief The output's peaks since the last look, per side; they reset as they are read, for each reader its own.
+     * @param[out] left    receives the left side's
+     * @param[out] right   receives the right side's
+     * @param[in]  reader  0 the meter in the header, 1 the mixer's
      */
-    void takePeaks( float &left, float &right )
+    void takePeaks( float &left, float &right, int reader = 0 )
     {
-        left = m_peak[0].exchange( 0.0f, std::memory_order_relaxed );
-        right = m_peak[1].exchange( 0.0f, std::memory_order_relaxed );
+        std::array<std::atomic<float>, 2> &peak = m_peak[reader == 1 ? 1u : 0u];
+        left = peak[0].exchange( 0.0f, std::memory_order_relaxed );
+        right = peak[1].exchange( 0.0f, std::memory_order_relaxed );
     }
     /**
      * @brief Begins to teach a macro: the sound now is its place at its value now.
@@ -876,7 +878,8 @@ private:
     std::vector<float>                    m_compareFrom;               ///< the knobs while the preset is compared with
     std::string                           m_compareFromMod;            ///< and the matrix
     bool                                  m_comparing = false;         ///< the preset is being compared with
-    std::array<std::atomic<float>, 2>     m_peak{};   ///< the output's peaks since the last look (takePeaks)
+    /// the output's peaks since the last look, for each of the two readers (takePeaks)
+    std::array<std::array<std::atomic<float>, 2>, 2> m_peak{};
     /**
      * @brief A preset chosen by the player goes on the recent list.
      * @param[in] name  its name

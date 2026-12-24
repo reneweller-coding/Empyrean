@@ -6,6 +6,9 @@
   is, when the next one is chosen: a tone a semitone, a minor ninth or a mistuned unison from it waits, up to sixteen
   seconds. Since 23.12.2026 so does the note an exchange is about to let go, and
   after a wait in vain a pitch rests half as long (Retrigger): better the note just gone than its neighbour.
+- **The Master in the mixer** (24.12.2026, as in Noctuary, after a patch by Barry at Maximum Movement Theatre). The Mix
+  window ends in a strip with the Master's fader and a stereo peak meter: amber from -12 dB, red from -3 dB, a line that
+  holds the last peak for a second and a half.
 - **The foundation's fifth gives way** (23.12.2026). It moved with the root whatever still sounded over it: a foundation
   gone to A brought an E under the F of the chord before. While a note rubs with the fifth -- a semitone, a minor ninth, a
   mistuned unison -- the foundation stands alone now, and for a second after. Over 57 presets two notes rubbed 4.4 % of
