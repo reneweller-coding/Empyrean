@@ -112,7 +112,6 @@ __device__ float2 pictureCell( const BlockHeader *hdr, const float *land, const 
     const float      dx = ( px - 0.5f ) * 2.0f, dy = py - 0.5f;   // centred, the aspect kept
     const float      r = fmaxf( sqrtf( dx * dx + dy * dy ), 1.0e-4f ), a = atan2f( dy, dx );
     const float      T = L.m_time, ch = L.m_character, S = fmaxf( L.m_sides, 2.0f );
-    const float      Pi = Pi;
     switch ( L.m_mode )
     {
     case LifeModeE::KALEIDOSCOPE:

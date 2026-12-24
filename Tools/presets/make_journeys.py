@@ -73,6 +73,8 @@ BAD_PAIRS = pathlib.Path(__file__).resolve().parent / "journey_bad_pairs.tsv"
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import descriptors  # noqa: E402
 import make_presets  # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "family"))
+from family_constants import CONCERT_A  # noqa: E402
 
 # What is heard, and how much each counts in the distance.
 FEATURES = {
@@ -176,6 +178,7 @@ VOYAGES = [
 def param_table():
     """key -> (kind, min, max, default, skew) from Core/src/Params.cpp."""
     text = (ROOT / "Core" / "src" / "Params.cpp").read_text(encoding="utf-8")
+    text = text.replace("static_cast<float>( ConcertA )", "%.1ff" % CONCERT_A)   # the one default that is a constant's name
     table = {}
     for m in re.finditer(r'\bF\(\s*ParamIdE?::\w+,\s*"(\w+)",\s*"[^"]*",\s*"[^"]*",\s*([-\d.]+)f?,\s*([-\d.]+)f?,\s*([-\d.]+)f?,\s*([-\d.]+)f?', text):
         table[m.group(1)] = ("float", float(m.group(2)), float(m.group(3)), float(m.group(4)), float(m.group(5)))
