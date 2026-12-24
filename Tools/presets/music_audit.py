@@ -83,13 +83,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import make_presets  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "family"))
+from family_constants import CONCERT_A, SAMPLE_RATE  # noqa: E402
 
 GOLDEN = os.path.join(ROOT, "Tests", "golden", "music_audit.json")
 EXES = [os.path.join(ROOT, "build", "msvc", "Release", "additiv_brain_audit.exe"),
         os.path.join(ROOT, "bin", "msvc", "additiv_brain_audit.exe")]
 GOLDEN_SEED = 2011
 GOLDEN_N = 200
-BLOCK = 128.0 / 48000.0   # one GPU block, the render's step
+BLOCK = 128.0 / SAMPLE_RATE   # one GPU block, the render's step
 GOLDEN_EVERY = 8          # the golden reads a modulated knob the notes hear every 8 blocks (21 ms)
 REST_S = 30.0             # the rest after letting a pitch go (ClusterBrain::resting's floor)
 SAME_C = 25.0             # two notes within this many cents are one pitch (as ClusterBrain::againstOther)
@@ -129,7 +131,7 @@ def load_bank():
 
 def cents(hz):
     """Cents above A 440: the pitch as the tuning plays it."""
-    return 1200.0 * math.log2(hz / 440.0)
+    return 1200.0 * math.log2(hz / CONCERT_A)
 
 
 def folded(d):

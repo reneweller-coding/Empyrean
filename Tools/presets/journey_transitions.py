@@ -94,6 +94,8 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import make_presets  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "family"))
+from family_constants import CONCERT_A, SAMPLE_RATE  # noqa: E402
 
 INC = ROOT / "Core" / "src" / "Journeys.inc"
 WORK = ROOT / "work" / "journeys"
@@ -248,7 +250,7 @@ def fmt(v):
 
 
 def cents(hz):
-    return 1200.0 * math.log2(hz / 440.0)
+    return 1200.0 * math.log2(hz / CONCERT_A)
 
 
 def folded(d):
@@ -1014,7 +1016,7 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--jobs", type=int, default=4)   # at most four: the machine is shared
     ap.add_argument("--chunk", type=int, default=20)
-    ap.add_argument("--dt", type=float, default=128 / 48000.0)
+    ap.add_argument("--dt", type=float, default=128 / SAMPLE_RATE)
     ap.add_argument("--every", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--only", default="", help="a file of pair keys (from|to|glide), one a line: measure those alone")

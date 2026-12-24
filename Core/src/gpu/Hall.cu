@@ -161,7 +161,7 @@ __device__ ModalMode modalSetup( const BlockHeader *hdr, int mode, const float *
         ( 20.0f + static_cast<float>( hash32( static_cast<std::uint32_t>( mode ) ^ 0x5BD1E995U ) % 100U ) ) * 0.001f;
     float ph = rate * mh.m_time + modalUni( mode, 6 );
     ph -= floorf( ph );
-    f *= exp2f( mh.m_drift * ( 1.0f / 1200.0f ) * __sinf( 6.2831853f * ph ) );
+    f *= exp2f( mh.m_drift * ( 1.0f / 1200.0f ) * __sinf( TwoPi * ph ) );
     // The redshift hall (Phase 33): every mode glides down through Span octaves, each from a place of its own in the
     // glide, and is reborn at the top -- a Shepard tail: heard in and out by a raised sine over the glide, so a ringing
     // mode sinks away and none appears with a step.
@@ -171,7 +171,7 @@ __device__ ModalMode modalSetup( const BlockHeader *hdr, int mode, const float *
         float u = mh.m_redPhase + modalUni( mode, 11 );
         u -= floorf( u );
         f *= exp2f( -mh.m_redshift * mh.m_redSpan * u );
-        const float s = __sinf( 3.1415927f * u );
+        const float s = __sinf( Pi * u );
         window = 1.0f - mh.m_redshift + mh.m_redshift * s * s;
     }
     const bool silent = f < 10.0f || f >= 0.49f * fs;
@@ -185,7 +185,7 @@ __device__ ModalMode modalSetup( const BlockHeader *hdr, int mode, const float *
             ( 10.0f + static_cast<float>( hash32( static_cast<std::uint32_t>( mode ) ^ 0x27D4EB2FU ) % 40U ) ) * 0.001f;
         float bp = br * mh.m_time + modalUni( mode, 10 );
         bp -= floorf( bp );
-        breathe = mh.m_breath * __sinf( 6.2831853f * bp );
+        breathe = mh.m_breath * __sinf( TwoPi * bp );
     }
     // The hall's memory (Grow): where much was heard, the mode rings longer (growth) or shorter
     // (erosion) -- up to 2^1.5 at seven times the average, half an octave the other way where nothing was.
@@ -194,9 +194,9 @@ __device__ ModalMode modalSetup( const BlockHeader *hdr, int mode, const float *
         grown = mh.m_grow * fminf( fmaxf( log2f( 1.0f + memory[hallBin( f )] ) - 1.0f, -0.5f ), 1.5f );
     const float T = fmaxf(
         0.05f, mh.m_decay * exp2f( breathe + grown - mh.m_damp * fmaxf( 0.0f, log2f( f * ( 1.0f / 250.0f ) ) ) ) );
-    const float r = mh.m_freeze ? 0.99999988f : __expf( -6.9077553f / ( T * fs ) );
+    const float r = mh.m_freeze ? 0.99999988f : __expf( -Ln1000 / ( T * fs ) );
     float       sw, cw;
-    sincosf( 6.2831853f * f / fs, &sw, &cw );
+    sincosf( TwoPi * f / fs, &sw, &cw );
     ModalMode md;
     md.m_ar = r * cw;
     md.m_ai = r * sw;
@@ -204,9 +204,9 @@ __device__ ModalMode modalSetup( const BlockHeader *hdr, int mode, const float *
     md.m_g = ( silent || mh.m_freeze )
                  ? 0.0f
                  : sqrtf( 2.0f * fmaxf( 1.0f - r * r, 0.0f ) / static_cast<float>( ModalModes ) ) * weight * window;
-    __sincosf( 1.5707963f * modalUni( mode, 7 ), &md.m_inR, &md.m_inL );   // its share of the left and the right input
-    const float phL = 6.2831853f * modalUni( mode, 8 );
-    const float phR = phL + mh.m_width * 3.1415927f * ( 2.0f * modalUni( mode, 9 ) - 1.0f );
+    __sincosf( 0.5f * Pi * modalUni( mode, 7 ), &md.m_inR, &md.m_inL );   // its share of the left and the right input
+    const float phL = TwoPi * modalUni( mode, 8 );
+    const float phR = phL + mh.m_width * Pi * ( 2.0f * modalUni( mode, 9 ) - 1.0f );
     __sincosf( phL, &md.m_oLs, &md.m_oLc );
     __sincosf( phR, &md.m_oRs, &md.m_oRc );
     float k = silent ? 0.0f : window;

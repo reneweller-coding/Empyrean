@@ -2218,7 +2218,7 @@ private:
         float m_decay = 4.0f;             ///< seconds
         float m_sustain = 1.0f;           ///< 0 .. 1
         float m_release = 12.0f;          ///< seconds
-        float m_refPitch = 440.0f;        ///< Hz
+        float m_refPitch = static_cast<float>( ConcertA );        ///< Hz
         float m_purity = 1.0f;            ///< 0 .. 1
         float m_depth = 0.6f;             ///< conductor's depth
         float m_keysDepth = 0.2f;         ///< played notes' distance

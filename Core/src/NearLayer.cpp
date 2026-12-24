@@ -10,6 +10,7 @@
  * @author Rene Weller
  */
 #include "additiv/NearLayer.h"
+#include "additiv/Constants.h"
 #include "additiv/Params.h"
 #include "additiv/Presets.h"
 #include "ambient/Near.h"
@@ -390,7 +391,7 @@ struct NearLayer::Impl
     ambient::VoiceParams               m_vp;                      ///< what a near voice renders with
     std::array<ambient::Voice, Voices> m_voices;                  ///< the voices
     std::uint64_t                      m_order = 0;               ///< allocation order
-    double                             m_sr = 48000.0;            ///< Hz
+    double                             m_sr = DefaultSampleRate;            ///< Hz
     float                              m_nearGain = 1.0f;         ///< fore_gain as a factor
     bool                               m_nightOn = true;          ///< fore_night
     int                                m_guardEvent = -1;         ///< the event the guard below was decided for
@@ -786,7 +787,7 @@ ambient::Texture makeTexture( const std::vector<float> &l, const std::vector<flo
 {
     ambient::Texture t;
     if ( l.empty() ) return t;
-    const double sr = rate > 0.0 ? rate : 48000.0;
+    const double sr = rate > 0.0 ? rate : DefaultSampleRate;
     const size_t len = std::min( l.size(), static_cast<size_t>( std::max( 1.0, maxSeconds ) * sr ) );
     const bool   stereo = r.size() == l.size();
     t.m_mono.assign( len, 0.0f );
@@ -807,7 +808,7 @@ ambient::Texture makeTexture( const std::vector<float> &l, const std::vector<flo
         removeOffset( t.m_lr.data() + 1, t.m_lr.size() / 2, 2 );
     }
     t.m_sampleRate = sr;
-    t.m_baseHz = baseHz > 0.0 ? baseHz : 261.6256;
+    t.m_baseHz = baseHz > 0.0 ? baseHz : MiddleC;
     t.m_pitched = baseHz > 0.0;
     t.m_seamless = seamless;
     t.measure();
@@ -851,7 +852,7 @@ int NearLayer::loadClips( const char *relative )
                 if ( !readFlac( f, l, r, rate ) ) continue;
                 const std::string name = utf8Of( f.filename() );
                 const double      base = ambient::baseHzFromName( name.c_str() );
-                ambient::Texture  t = makeTexture( l, r, rate, base > 0.0 ? base : 261.6256,
+                ambient::Texture  t = makeTexture( l, r, rate, base > 0.0 ? base : MiddleC,
                                                    ambient::loopFromName( name.c_str() ), 20.0 );
                 if ( !t.empty() ) pool.push_back( std::move( t ) );
             }

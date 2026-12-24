@@ -40,14 +40,14 @@ __global__ void starStepKernel( const BlockHeader *hdr, const float4 *modes, flo
     const float4 m = modes[i];
     float4       s = state[2 * i];
     const float  dt = static_cast<float>( hdr->m_n ) / hdr->m_sampleRate;
-    const float  decay = __expf( -3.1415927f * m.y * dt );
+    const float  decay = __expf( -Pi * m.y * dt );
     const float  sigma = m.z * sqrtf( fmaxf( 0.5f * ( 1.0f - decay * decay ), 0.0f ) );
     // a Gaussian pair (Box-Muller) from the block and the mode
     const float u1 = fmaxf( hash01( hdr->m_blockIndex, static_cast<std::uint32_t>( i ), 80 ), 1.0e-7f );
     const float u2 = hash01( hdr->m_blockIndex, static_cast<std::uint32_t>( i ), 81 );
     const float r = sqrtf( -2.0f * __logf( u1 ) );
     float       gs, gc;
-    __sincosf( 6.2831853f * u2, &gs, &gc );
+    __sincosf( TwoPi * u2, &gs, &gc );
     s.x = s.z;   // the end of the last block is this one's start
     s.y = s.w;
     s.z = decay * s.z + sigma * r * gc;
@@ -83,14 +83,14 @@ __global__ void __launch_bounds__( StarThreads )
     {
         float gl, gr, gn, gf;
         __sincosf( 0.78539816f * ( 1.0f + fminf( fmaxf( m.w, -1.0f ), 1.0f ) ), &gr, &gl );
-        __sincosf( 1.57079633f * S.m_far, &gf, &gn );
+        __sincosf( 0.5f * Pi * S.m_far, &gf, &gn );
         const float g = live && m.x > 10.0f && m.x < 0.45f * fs ? S.m_level : 0.0f;
         sG[k][0] = g * gl * gn;
         sG[k][1] = g * gr * gn;
         sG[k][2] = g * gl * gf;
         sG[k][3] = g * gr * gf;
     }
-    const float  w = 6.2831853f * m.x / fs;
+    const float  w = TwoPi * m.x / fs;
     float *const out = scratch + static_cast<size_t>( blockIdx.x ) * 4 * maxN;
     for ( int t0 = 0; t0 < n; t0 += MixTile )
     {
@@ -102,7 +102,7 @@ __global__ void __launch_bounds__( StarThreads )
                 const float u = static_cast<float>( t0 + q ) / static_cast<float>( n );
                 const float ar = a.x + ( a.z - a.x ) * u, ai = a.y + ( a.w - a.y ) * u;
                 float       x = ph + w * static_cast<float>( t0 + q ), s, c;
-                x -= 6.2831853f * floorf( x * 0.15915494f );   // the fast sine wants its argument small
+                x -= TwoPi * floorf( x * 0.15915494f );   // the fast sine wants its argument small
                 __sincosf( x, &s, &c );
                 v = ar * c - ai * s;
             }
@@ -120,7 +120,7 @@ __global__ void __launch_bounds__( StarThreads )
         __syncthreads();
     }
     ph += w * static_cast<float>( n );
-    ph -= 6.2831853f * floorf( ph * 0.15915494f );
+    ph -= TwoPi * floorf( ph * 0.15915494f );
     state[2 * i + 1] = make_float4( live ? ph : 0.0f, 0.0f, 0.0f, 0.0f );
 }
 

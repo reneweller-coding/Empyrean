@@ -51,6 +51,8 @@
 #include <string>
 #include <vector>
 
+#include "../../Core/include/additiv/Constants.h"   // header only: the numbers, not the synthesizer
+
 /** @brief An info line in the Android log, tag "Empyrean" (printf style). */
 #define LOGI( ... ) __android_log_print( ANDROID_LOG_INFO, "Empyrean", __VA_ARGS__ )
 /** @brief An error line in the Android log, tag "Empyrean" (printf style). */
@@ -1136,7 +1138,7 @@ private:
     {
         const Vec3  f = rotate( m_headPose.orientation, { 0.0f, 0.0f, -1.0f } );
         float       yaw = yawOf( m_headPose.orientation ) - m_yaw0;
-        const float pi = 3.14159265f;
+        const float pi = additiv::Pi;
         while ( yaw > pi ) yaw -= 2.0f * pi;
         while ( yaw < -pi ) yaw += 2.0f * pi;
         out[0] = m_headValid ? yaw : 0.0f;
@@ -1191,15 +1193,15 @@ private:
     void buildScene( double t )
     {
         constexpr int Stars = 900;
-        const float   turn = static_cast<float>( t * 6.2831853 / 600.0 );
+        const float   turn = static_cast<float>( t * additiv::TwoPiD / 600.0 );
         for ( int i = 0; i < Stars; ++i )
         {
             const uint32_t u = static_cast<uint32_t>( i );
-            const float    z = 2.0f * uniform( u, 1 ) - 1.0f, a = 6.2831853f * uniform( u, 2 ) + turn;
+            const float    z = 2.0f * uniform( u, 1 ) - 1.0f, a = additiv::TwoPi * uniform( u, 2 ) + turn;
             const float    r = std::sqrt( std::max( 0.0f, 1.0f - z * z ) ) * 8.0f;
             const float    twinkle =
                 0.55f + 0.45f * std::sin( static_cast<float>( t ) * ( 0.2f + 0.6f * uniform( u, 3 ) ) +
-                                          6.2831853f * uniform( u, 4 ) );
+                                          additiv::TwoPi * uniform( u, 4 ) );
             const float warm = uniform( u, 5 );
             m_scene.add( m_centre.m_x + r * std::cos( a ), m_centre.m_y + 8.0f * std::fabs( z ) * 0.8f - 1.0f,
                          m_centre.m_z + r * std::sin( a ), 0.55f + 0.3f * warm, 0.65f + 0.15f * warm, 1.0f,
@@ -1209,7 +1211,7 @@ private:
         {   // the reach: an arm's length round the head, at the height of the hands' middle
             for ( int k = 0; k < 96; ++k )
             {
-                const float a = 6.2831853f * static_cast<float>( k ) / 96.0f;
+                const float a = additiv::TwoPi * static_cast<float>( k ) / 96.0f;
                 m_scene.add( m_headPose.position.x + 0.8f * std::cos( a ), m_headPose.position.y - 0.4f,
                              m_headPose.position.z + 0.8f * std::sin( a ), 0.45f, 0.8f, 0.9f, 0.18f, 6.0f );
             }

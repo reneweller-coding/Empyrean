@@ -12,7 +12,7 @@
  * Everything here is framework-free and allocation-free once a FixedScale exists, so a scale can be
  * built on the message thread and handed to the audio thread by value.
  *
- * @note Copied from Noctuary `Core/include/ambient/Tuning.h` at d263f54 (12.10.2026); namespace additiv, macros ADDITIV_.
+ * @note Shared by the family; its home is Noctuary's Tuning.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once

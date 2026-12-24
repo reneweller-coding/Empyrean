@@ -22,7 +22,7 @@
  *
  * The granular cloud of the far plane lives in Cloud.h.
  *
- * @note Copied from Noctuary `Core/include/ambient/Effects.h` at d263f54 (12.10.2026); namespace additiv, macros ADDITIV_.
+ * @note Shared by the family; its home is Noctuary's Effects.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once
@@ -226,7 +226,7 @@ private:
 };
 
 /**
- * @brief The long loop (20.10.2026): Robert Rich's sleep concerts laid loops on a long delay under the field recordings
+ * @brief The long loop (20.10.2026, from Empyrean): Robert Rich's sleep concerts laid loops on a long delay under the field recordings
  *        -- an Electro-Harmonix 16-second delay then: play into it, let it circle, a drone under it.
  *
  * A stereo delay of 4 .. 16 s fed with the dry voices. Every round passes a low pass (Tone), a gentle saturation
@@ -1045,7 +1045,7 @@ private:
      */
     void roomGeometry()
     {
-        const float c = 343.0f;
+        const float c = SpeedOfSound;
         const float maxD = static_cast<float>( m_mask - 8 );
         for ( int k = 0; k < Walls; ++k )
         {
@@ -1083,7 +1083,7 @@ private:
     /** @brief Source to wall: recomputed whenever the source moves, and glided into place per sample. */
     void sourceGeometry()
     {
-        const float c = 343.0f;
+        const float c = SpeedOfSound;
         const float maxD = static_cast<float>( m_mask - 8 );
         for ( int k = 0; k < Walls; ++k )
         {

@@ -92,17 +92,17 @@ __global__ void __launch_bounds__( BloomThreads )
         fminf( fmaxf( 1.0f + B.m_glide * 0.1f * loud * ( 100.0f / fmaxf( f0, BloomLow ) ), 0.25f ), 4.0f );
     const float f = f0 * sqrtf( bend );
     const float T = fmaxf( B.m_decay * sqrtf( 200.0f / fmaxf( f, BloomLow ) ), 0.05f );
-    const float r0 = __expf( -6.9077553f / ( T * fs ) ), r = r0 * loss;
+    const float r0 = __expf( -Ln1000 / ( T * fs ) ), r = r0 * loss;
     float       sw, cw;
-    sincosf( 6.2831853f * fminf( f, 0.49f * fs ) / fs, &sw, &cw );
+    sincosf( TwoPi * fminf( f, 0.49f * fs ) / fs, &sw, &cw );
     const float ar = r * cw, ai = r * sw;
     // The input as if no energy left (the cascade's loss must not open the plate to more of it).
     const float         g = silent ? 0.0f : sqrtf( 2.0f * fmaxf( 1.0f - r0 * r0, 0.0f ) / active );
     const std::uint32_t uk = static_cast<std::uint32_t>( k );
     float               inR, inL;
-    __sincosf( 1.5707963f * hash01( 0xB100B100U, uk, 2 ), &inR, &inL );
-    const float phL = 6.2831853f * hash01( 0xB100B100U, uk, 3 );
-    const float phR = phL + B.m_width * 3.1415927f * ( 2.0f * hash01( 0xB100B100U, uk, 4 ) - 1.0f );
+    __sincosf( 0.5f * Pi * hash01( 0xB100B100U, uk, 2 ), &inR, &inL );
+    const float phL = TwoPi * hash01( 0xB100B100U, uk, 3 );
+    const float phR = phL + B.m_width * Pi * ( 2.0f * hash01( 0xB100B100U, uk, 4 ) - 1.0f );
     float       oLs, oLc, oRs, oRc;
     __sincosf( phL, &oLs, &oLc );
     __sincosf( phR, &oRs, &oRc );

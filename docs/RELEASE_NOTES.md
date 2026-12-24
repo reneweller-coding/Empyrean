@@ -24,6 +24,9 @@
   balance, image and floor stages go eight numbers at a time (AVX2). The sound is the same to the bit; the instrument's
   own load, most of which is on the card, hardly changes.
 
+- **Inside** (24.12.2026): the files shared with Noctuary and Zodiacal have one home each and are copied by a script, and the
+  sample rate, the reference pitch and pi are each written in one place.
+
 ## 1.4.0 (18.12.2026): a mixer, and names for the host
 
 - **A mixer for the layers** (18.12.2026, as in Noctuary 1296098). Mix in the header (and "Mixer" in the search,

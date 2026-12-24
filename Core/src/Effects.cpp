@@ -12,7 +12,7 @@
  * their thresholds. HaasBand and EarlyRoom are inline in the header and have nothing here.
  * Everything but prepare() runs on the audio thread and allocates nothing.
  *
- * @note Copied from Noctuary `Core/src/Effects.cpp` at d263f54 (12.10.2026); namespace additiv, macros ADDITIV_.
+ * @note Shared by the family; its home is Noctuary's Effects.cpp: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "additiv/Effects.h"
@@ -255,7 +255,7 @@ void LongLoop::prepare( double sampleRate )
     m_w = 0;
     m_tCur = 0.0f;
     m_glide = static_cast<float>( 1.0 - std::exp( -1.0 / ( 0.7 * m_sr ) ) );   // about two seconds to arrive
-    m_hpc = static_cast<float>( 1.0 - std::exp( -2.0 * 3.14159265358979 * 20.0 / m_sr ) );
+    m_hpc = static_cast<float>( 1.0 - std::exp( -TwoPiD * 20.0 / m_sr ) );
     clear();
 }
 
@@ -273,7 +273,7 @@ void LongLoop::set( float seconds, float feedback, float toneHz, float drive )
     if ( m_tCur <= 0.0f ) m_tCur = m_t;   // the first set(): at once
     m_fb = clampv( feedback, 0.0f, 0.98f );
     const double hz = clampv( toneHz, 100.0f, 20000.0f );
-    m_lpc = clampv( static_cast<float>( 1.0 - std::exp( -2.0 * 3.14159265358979 * hz / m_sr ) ), 0.0f, 1.0f );
+    m_lpc = clampv( static_cast<float>( 1.0 - std::exp( -TwoPiD * hz / m_sr ) ), 0.0f, 1.0f );
     m_drive = clampv( drive, 0.0f, 1.0f ) * 3.0f;   // into tanh at up to 3 times the level, matched back
 }
 
@@ -494,7 +494,7 @@ void Unmask::prepare( double sampleRate )
     // so whatever their slopes they add back to the input exactly.
     for ( int k = 0; k < Bands - 1; ++k )
     {
-        m_xNear[k].setQ( 150.0f * static_cast<float>( 1 << k ), 0.7071f, static_cast<float>( m_sr ) );
+        m_xNear[k].setQ( 150.0f * static_cast<float>( 1 << k ), SqrtHalf, static_cast<float>( m_sr ) );
         m_xBg[0][k].copyCoefficients( m_xNear[k] );
         m_xBg[1][k].copyCoefficients( m_xNear[k] );
     }
@@ -751,8 +751,9 @@ void Reverb::prepare( double sampleRate )
     m_outDelayCur = 0.0f;
     m_hcL = m_hcR = 0.0f;
     m_lcL1 = m_lcR1 = m_lcL2 = m_lcR2 = 0.0f;
-    // The send's high pass too (11.11.2026, from Noctuary, where the state it kept through a prepare rang the
-    // emptied network's low modes; here the Send Low Cut is never on, and the two copies stay the same).
+    // The send's high pass too (11.11.2026). It kept its state through a prepare: with everything else emptied, what
+    // the two filters still held came out into the network and rang its low modes -- the chord's lows, 40 dB under
+    // what had sounded, for as long as the hall decays (found through the panic, which empties by preparing).
     m_sendHpL.reset();
     m_sendHpR.reset();
     setSpace( m_asym, 20000.0f );
@@ -779,7 +780,7 @@ void Reverb::setSendLowcut( float hz )
     m_sendHpOn = hz > 21.0f;
     if ( m_sendHpOn )
     {
-        m_sendHpL.setQ( clampv( hz, 20.0f, 1000.0f ), 0.7071f,
+        m_sendHpL.setQ( clampv( hz, 20.0f, 1000.0f ), SqrtHalf,
                         static_cast<float>( m_sr ) );   // Butterworth: -3 dB at the knob, 12 dB/oct below
         m_sendHpR.copyCoefficients( m_sendHpL );
     }

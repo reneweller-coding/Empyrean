@@ -13,10 +13,12 @@
  * a block at a time. The coefficients live here and the states apart (State), so that one set of coefficients runs
  * the mix and every stem alike -- the filters are linear, the stems still sum to the mix.
  * @note Copied from Totality `Core/include/tot/fx/ToneEq.h` (20.10.2026); namespace additiv.
+ *
+ * @note Shared by the family; its home is Noctuary's ToneEq.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once
-#include "additiv/Rate.h"
+#include "additiv/Constants.h"
 #include <algorithm>
 #include <cmath>
 
@@ -36,7 +38,7 @@ struct ToneBand
 {
     ToneBandE m_kind = ToneBandE::BELL;   ///< a shelf or a bell
     float     m_hz = 1000.0f;             ///< a shelf's corner, a bell's centre
-    float     m_q = 0.7071f;              ///< its Q
+    float     m_q = SqrtHalf;              ///< its Q
 };
 
 /** @brief A few broad shelves and bells, their gains set a block at a time; the states kept by the caller. */
@@ -82,7 +84,7 @@ public:
             const ToneBand &band = m_bands[b];
             const float     A = std::pow( 10.0f, db[b] / 40.0f );
             const double    hz = std::min( static_cast<double>( band.m_hz ), 0.45 * m_rate );
-            const float     t = static_cast<float>( std::tan( 3.14159265358979 * hz / m_rate ) );
+            const float     t = static_cast<float>( std::tan( PiD * hz / m_rate ) );
             float           g = t, k = 1.0f / band.m_q;
             Coef           &c = m_coef[b];
             switch ( band.m_kind )
@@ -126,14 +128,14 @@ public:
      */
     double powerGain( const float *db, double hz ) const
     {
-        const double W = std::tan( 3.14159265358979 * std::min( hz, 0.499 * m_rate ) / m_rate );
+        const double W = std::tan( PiD * std::min( hz, 0.499 * m_rate ) / m_rate );
         double       out = 1.0;
         for ( int b = 0; b < m_count; ++b )
         {
             const ToneBand &band = m_bands[b];
             const double    A = std::pow( 10.0, db[b] / 40.0 );
             const double    hzBand = std::min( static_cast<double>( band.m_hz ), 0.45 * m_rate );
-            const double    t = std::tan( 3.14159265358979 * hzBand / m_rate );
+            const double    t = std::tan( PiD * hzBand / m_rate );
             double          g = t, k = 1.0 / band.m_q, nr, ni;   // the numerator at s = jw, w = W / g
             switch ( band.m_kind )
             {

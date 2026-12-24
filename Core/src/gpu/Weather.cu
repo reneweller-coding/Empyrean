@@ -170,7 +170,7 @@ __global__ void chimeStepKernel( const BlockHeader *hdr, const float *wind, floa
     }
     const std::uint32_t uc = static_cast<std::uint32_t>( c );
     const float         dt = static_cast<float>( hdr->m_n ) / hdr->m_sampleRate;
-    const float         wp = 6.2831853f * ( 0.6f + 0.8f * hash01( 0xC417E5U, uc, 3 ) );
+    const float         wp = TwoPi * ( 0.6f + 0.8f * hash01( 0xC417E5U, uc, 3 ) );
     const float         gap = 0.15f + 0.15f * hash01( 0xC417E5U, uc, 4 );
     float4              s = state[c];
     s.z += ( ux - s.z ) * fminf( dt * 0.5f, 1.0f );
@@ -271,9 +271,9 @@ __global__ void __launch_bounds__( ChimeThreads )
     const float f = pitch * chimeRatio( C.m_kind, m ) * exp2f( cents * ( 1.0f / 1200.0f ) );
     float       T = fmaxf( C.m_decay, 0.05f ) * __powf( fmaxf( chimeRatio( C.m_kind, m ), 0.25f ), -0.6f );
     if ( C.m_kind == 2 ) T *= 0.12f;   // bamboo: wood, a knock that rings briefly
-    const float r = __expf( -6.9077553f / ( T * fs ) );
+    const float r = __expf( -Ln1000 / ( T * fs ) );
     float       sw, cw;
-    sincosf( 6.2831853f * f / fs, &sw, &cw );
+    sincosf( TwoPi * f / fs, &sw, &cw );
     const float ar = r * cw, ai = r * sw;
     float       gx, gy;
     chimePlace( c, gx, gy );
@@ -281,7 +281,7 @@ __global__ void __launch_bounds__( ChimeThreads )
     const float dist = gy / static_cast<float>( WindH );
     float       gl, gr, gn, gf;
     __sincosf( 0.78539816f * ( 1.0f + place ), &gr, &gl );
-    __sincosf( 1.57079633f * dist, &gf, &gn );
+    __sincosf( 0.5f * Pi * dist, &gf, &gn );
     // The strike's share of the mode (the higher, the less), the air's darkening with distance, the level.
     const float w = ( f > 20.0f && f < 0.45f * fs ) ? 0.5f * __powf( 1.0f + static_cast<float>( m ), -0.8f ) *
                                                           __expf( -dist * f * ( 1.0f / 9000.0f ) ) * C.m_level
@@ -509,13 +509,13 @@ __device__ DropSpec dropSpec( const Weather &W, int slot, int born, float2 at, f
     }
     }
     f = fminf( f, 0.42f * fs );
-    d.m_omega = 6.2831853f * f / fs;
+    d.m_omega = TwoPi * f / fs;
     d.m_dOmega = d.m_omega * chirp / fs;
     d.m_r = __expf( -1.0f / ( tau * fs ) );
     const float place = 2.0f * gx / static_cast<float>( WindW ) - 1.0f, dist = gy / static_cast<float>( WindH );
     float       gl, gr, gn, gf;
     __sincosf( 0.78539816f * ( 1.0f + place ), &gr, &gl );
-    __sincosf( 1.57079633f * dist, &gf, &gn );
+    __sincosf( 0.5f * Pi * dist, &gf, &gn );
     const float a = W.m_rainLevel * __expf( -dist * f * ( 1.0f / 9000.0f ) );
     const float c = W.m_rainLevel * __expf( -dist * 0.8f );
     d.m_g[0] = gl * gn * a;
@@ -565,7 +565,7 @@ __global__ void rainSpawnKernel( const BlockHeader *hdr, const float *showers, i
     else
     {
         const float u1 = fmaxf( hash01( ds, 0U, 32 ), 1.0e-7f ), u2 = hash01( ds, 0U, 33 );
-        const float z = sqrtf( -2.0f * __logf( u1 ) ) * __cosf( 6.2831853f * u2 );
+        const float z = sqrtf( -2.0f * __logf( u1 ) ) * __cosf( TwoPi * u2 );
         count = max( 0, static_cast<int>( lambda + sqrtf( lambda ) * z + 0.5f ) );
     }
     count = min( count, 256 );
@@ -784,7 +784,7 @@ __global__ void __launch_bounds__( LeafThreads )
     const float        f = F.m_lo * exp2f( log2f( F.m_hi / F.m_lo ) * hash01( 0x1EAF5EEDU, uc, 3 ) );
     const float        r = __expf( -1.0f / ( F.m_tau * fs ) );
     float              sw, cw;
-    __sincosf( 6.2831853f * f / fs, &sw, &cw );
+    __sincosf( TwoPi * f / fs, &sw, &cw );
     const float ar = r * cw, ai = r * sw;
     // A click's power at full wind, made one: the clicks a sample, a third (uniform), through the pole's gain.
     const float p1 = F.m_rate / fs;
@@ -792,7 +792,7 @@ __global__ void __launch_bounds__( LeafThreads )
     const float place = 2.0f * gx / static_cast<float>( WindW ) - 1.0f, dist = gy / static_cast<float>( WindH );
     float       gl, gr, gn, gf;
     __sincosf( 0.78539816f * ( 1.0f + place ), &gr, &gl );
-    __sincosf( 1.57079633f * dist, &gf, &gn );
+    __sincosf( 0.5f * Pi * dist, &gf, &gn );
     const float         w = W.m_leavesLevel * F.m_amp * norm * __expf( -dist * f * ( 1.0f / 9000.0f ) );
     const float         g4[4] = { gl * gn * w, gr * gn * w, gl * gf * w, gr * gf * w };
     const std::uint32_t seed = hash32( hdr->m_blockIndex * 0x9E3779B9U ^ ( uc * 0x85EBCA6BU ) );
@@ -871,12 +871,12 @@ __global__ void __launch_bounds__( SurfSegments )
         const float         f = fp * ( 0.75f + 0.6f * hash01( 0x5EA5EA5EU, uk, 1 ) );
         const float         z = ( f / fp - 1.0f ) * ( 1.0f / 0.12f );
         const float         a = __expf( -0.5f * z * z ) * ( 0.6f + 0.8f * hash01( 0x5EA5EA5EU, uk, 2 ) );
-        const float         om = 6.2831853f * f;
+        const float         om = TwoPi * f;
         const float         kk = om * om * ( 1.0f / 9.81f );
         const float         th = 0.6f * ( 2.0f * hash01( 0x5EA5EA5EU, uk, 3 ) - 1.0f );
-        const float         ph = 6.2831853f * hash01( 0x5EA5EA5EU, uk, 4 );
+        const float         ph = TwoPi * hash01( 0x5EA5EA5EU, uk, 4 );
         float               arg = kk * sinf( th ) * x - om * W.m_time + ph;
-        arg -= 6.2831853f * floorf( arg * 0.15915494f );
+        arg -= TwoPi * floorf( arg * 0.15915494f );
         eta += a * __cosf( arg );
         var += 0.5f * a * a;
     }
@@ -885,7 +885,7 @@ __global__ void __launch_bounds__( SurfSegments )
     const float brk = fmaxf( 0.0f, eta - 1.4f );   // past its break: the crest foams
     s.x += dt * ( 6.0f * brk * W.m_surfHeight - s.x * ( 1.0f / 3.0f ) );
     s.x = fmaxf( s.x, 0.0f );
-    const float fall = fmaxf( 0.0f, ( before - eta ) / dt ) * W.m_surfPeriod * ( 1.0f / 6.2831853f );   // backwash
+    const float fall = fmaxf( 0.0f, ( before - eta ) / dt ) * W.m_surfPeriod * ( 1.0f / TwoPi );   // backwash
     const bool  crash = brk > 0.0f && before <= 1.4f;
     s.w = eta;
     // Per shore: the foam's hiss, the backwash's crackle, the boom.
@@ -899,13 +899,13 @@ __global__ void __launch_bounds__( SurfSegments )
     }
     const float foam = fminf( s.x, 4.0f );
     const float fc = ( shore == 2 ? 400.0f : 700.0f ) + 3500.0f * fminf( sqrtf( foam ), 1.5f );
-    const float lp = 1.0f - __expf( -6.2831853f * fc / fs );
+    const float lp = 1.0f - __expf( -TwoPi * fc / fs );
     const float pc = fminf( crackle * fall * foam * 0.03f, 0.3f );   // crackles a sample
     float       bs, bc;
-    __sincosf( 6.2831853f * 55.0f / fs, &bs, &bc );
+    __sincosf( TwoPi * 55.0f / fs, &bs, &bc );
     const float br = __expf( -1.0f / ( 0.4f * fs ) );
     float       cs, cc;
-    __sincosf( 6.2831853f * 3200.0f / fs, &cs, &cc );
+    __sincosf( TwoPi * 3200.0f / fs, &cs, &cc );
     const float cr = __expf( -1.0f / ( 0.0006f * fs ) );
     const float place = 2.0f * static_cast<float>( seg ) / static_cast<float>( SurfSegments - 1 ) - 1.0f;
     const float dist = fminf(
@@ -914,7 +914,7 @@ __global__ void __launch_bounds__( SurfSegments )
         1.0f );
     float gl, gr, gn, gf;
     __sincosf( 0.78539816f * ( 1.0f + place ), &gr, &gl );
-    __sincosf( 1.57079633f * dist, &gf, &gn );
+    __sincosf( 0.5f * Pi * dist, &gf, &gn );
     const float         w = W.m_surfLevel * 0.0884f;   // 1 / sqrt(128): the stretches add in power
     const float         g4[4] = { gl * gn * w, gr * gn * w, gl * gf * w, gr * gf * w };
     const float         amp = hiss * sqrtf( foam ) * 1.7f;

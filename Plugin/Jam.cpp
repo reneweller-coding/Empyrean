@@ -1,6 +1,8 @@
 /**
  * @file Jam.cpp
  * @brief The family jam's bus (Jam.h): the OSC it speaks, its thread, and the state a follower reads.
+ *
+ * @note Shared by the family; its home is Noctuary's Jam.cpp: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "Jam.h"

@@ -11,11 +11,11 @@
  * on first use; every struct is small enough to live inside its owner and to be reset by
  * assignment.
  *
- * @note Copied from Noctuary `Core/include/ambient/Dsp.h` at d263f54 (12.10.2026); namespace additiv, macros ADDITIV_.
+ * @note Shared by the family; its home is Noctuary's Dsp.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once
-#include "additiv/Rate.h"
+#include "Constants.h"
 #include <cstdint>
 #include <cmath>
 #include <algorithm>
@@ -23,8 +23,6 @@
 namespace additiv
 {
 
-constexpr float Pi = 3.14159265358979f;      ///< pi in single precision
-constexpr float TwoPi = 6.28318530717959f;   ///< 2 pi in single precision: radians per cycle
 
 /**
  * @brief Clamps a value into [lo, hi]; the only clamp the engine uses, so that ints and floats read alike.
@@ -39,6 +37,20 @@ inline T clampv( T v, T lo, T hi )
 {
     return v < lo ? lo : ( v > hi ? hi : v );
 }
+/**
+ * @brief How much of Inharmonic a note gets at its pitch (29.11.2026): all of it from C4 (262 Hz) up, half at C3, a
+ *        tenth from C2 (65 Hz) down -- as a piano's wound bass strings, whose partials stay nearly harmonic. Low notes'
+ *        partials stand dense in 200 .. 1000 Hz, and stretched they met each other a second apart (Deep Earth Night).
+ * @param[in] hz  the note's fundamental, Hz
+ * @return the factor on B, 0.1 .. 1
+ */
+inline double inharmonicAt( double hz )
+{
+    const double f = hz > 1.0 ? hz : 1.0;
+    const double x = std::log2( f / 65.4064 ) * 0.5;   // 0 at C2, 1 at C4
+    return x <= 0.1 ? 0.1 : ( x >= 1.0 ? 1.0 : x );
+}
+
 /**
  * @brief Decibels to a linear amplitude gain.
  * @param[in] db  the level in dB (0 is unity, -6 about a half)

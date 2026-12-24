@@ -68,7 +68,7 @@ float CloudView::hzAt( float x, juce::Rectangle<float> area )
 int CloudView::keyAt( float x ) const
 {
     const float hz = hzAt( x, m_spec );
-    return juce::jlimit( 21, 108, juce::roundToInt( 69.0f + 12.0f * std::log2( hz / 440.0f ) ) );
+    return juce::jlimit( 21, 108, juce::roundToInt( 69.0f + 12.0f * std::log2( hz / static_cast<float>( additiv::ConcertA ) ) ) );
 }
 
 juce::Image CloudView::thumbnail( int w, int h ) const
@@ -127,7 +127,7 @@ void CloudView::paintKeys( juce::Graphics &g, juce::Rectangle<float> keys, juce:
         }
     }
     constexpr int First = 21, Last = 108;   // A0 .. C8
-    auto          edge = [&]( float n ) { return xOf( 440.0f * std::exp2( ( n - 69.0f ) / 12.0f ), spec ); };
+    auto          edge = [&]( float n ) { return xOf( static_cast<float>( additiv::ConcertA ) * std::exp2( ( n - 69.0f ) / 12.0f ), spec ); };
     // As a keyboard: the white keys one strip, a line where two white keys meet (B-C, E-F), the
     // black keys short and dark over it; a sounding key lit in its part.
     const float left = edge( static_cast<float>( First ) - 0.5f ), right = edge( static_cast<float>( Last ) + 0.5f );
@@ -744,7 +744,7 @@ void CloudView::paintOverlay( juce::Graphics &g, juce::Rectangle<float> spec, ju
         const juce::Colour c = additivui::colour::Violet;
         const int          low = juce::roundToInt( value( ParamIdE::BRAIN_LOW ) ),
                            high = juce::roundToInt( value( ParamIdE::BRAIN_HIGH ) );
-        auto               edge = [&]( float n ) { return xOf( 440.0f * std::exp2( ( n - 69.0f ) / 12.0f ), spec ); };
+        auto               edge = [&]( float n ) { return xOf( static_cast<float>( additiv::ConcertA ) * std::exp2( ( n - 69.0f ) / 12.0f ), spec ); };
         const float x0 = edge( static_cast<float>( low ) - 0.5f ), x1 = edge( static_cast<float>( high ) + 0.5f ),
                     y = keys.getY() - 5.0f;
         g.setColour( c.withAlpha( 0.05f ) );

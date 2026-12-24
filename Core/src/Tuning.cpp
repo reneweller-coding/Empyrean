@@ -18,7 +18,7 @@
  * fraction within ten cents); the cluster brain uses it to prefer the intervals a just scale makes
  * consonant.
  *
- * @note Copied from Noctuary `Core/src/Tuning.cpp` at d263f54 (12.10.2026); namespace additiv, macros ADDITIV_.
+ * @note Shared by the family; its home is Noctuary's Tuning.cpp: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "additiv/Tuning.h"

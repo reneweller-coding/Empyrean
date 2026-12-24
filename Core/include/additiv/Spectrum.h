@@ -10,6 +10,7 @@
  */
 #pragma once
 
+#include "additiv/Constants.h"
 #include <cmath>
 
 #ifdef __CUDACC__
@@ -40,7 +41,7 @@ ADDITIV_HD inline float harmonicShape( int h, float tilt, float oddEven, float b
     if ( hf > hc )
     {
         const float x = fminf( ( hf - hc ) / fmaxf( 6.0f, 0.25f * hc ), 1.0f );
-        a *= 0.5f * ( 1.0f + cosf( 3.14159265f * x ) );
+        a *= 0.5f * ( 1.0f + cosf( Pi * x ) );
     }
     return a;
 }

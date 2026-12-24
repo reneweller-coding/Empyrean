@@ -22,6 +22,8 @@
  * it was. (Zodiacal's first-order shelves at 2 kHz took the presence of Empyrean's brightest preset down by 3 dB at a
  * depth of 15: at 1.4 kHz they are 2 dB down, at 2.9 kHz 5.) Amount scales the cut; 0 with both shelves
  * back at 0 dB is a true bypass.
+ *
+ * @note Shared by the family; its home is Noctuary's Tame.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once
@@ -55,12 +57,12 @@ public:
     void prepare( double sampleRate )
     {
         m_fs = static_cast<float>( sampleRate );
-        m_split[0].setQ( 1425.0f, 0.7071f, m_fs );
+        m_split[0].setQ( 1425.0f, SqrtHalf, m_fs );
         m_split[1].copyCoefficients( m_split[0] );
-        m_split[2].setQ( 5700.0f, 0.7071f, m_fs );
+        m_split[2].setQ( 5700.0f, SqrtHalf, m_fs );
         m_split[3].copyCoefficients( m_split[2] );
-        const ToneBand shelves[2] = { { ToneBandE::HIGH_SHELF, 1800.0f, 0.7071f },
-                                      { ToneBandE::HIGH_SHELF, 6000.0f, 0.7071f } };
+        const ToneBand shelves[2] = { { ToneBandE::HIGH_SHELF, 1800.0f, SqrtHalf },
+                                      { ToneBandE::HIGH_SHELF, 6000.0f, SqrtHalf } };
         m_eq.prepare( sampleRate, shelves, 2 );
         reset();
     }

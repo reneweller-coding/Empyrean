@@ -194,7 +194,7 @@ inline double peakRoughness( const double *f, const double *a, int n )
  * @pre called on the message thread
  */
 inline bool makeTimbreScale( const BrainSpectrum &sp, FixedScale &out, int want = 12,
-                             double baseHz = 261.6255653005986 )
+                             double baseHz = MiddleC )
 {
     if ( sp.m_count <= 0 ) return false;
     // Three cents is close enough for finding a dip and cheap enough to do while the sound runs;
@@ -726,7 +726,7 @@ inline void scaleKeyProfile( const FixedScale &s, float thirds, float seconds, K
 inline int pitchClassOf( double f )
 {
     if ( !( f > 0.0 ) ) return 0;
-    const int semis = static_cast<int>( std::lround( 12.0 * std::log2( f / 261.6255653005986 ) ) );
+    const int semis = static_cast<int>( std::lround( 12.0 * std::log2( f / MiddleC ) ) );
     return ( ( semis % 12 ) + 12 ) % 12;
 }
 
@@ -753,7 +753,7 @@ inline double chordEvenness( const double *freqs, int n )
     for ( int i = 0; i < n && m < 16; ++i )
     {
         if ( !( freqs[i] > 0.0 ) ) continue;
-        double x = std::fmod( 12.0 * std::log2( freqs[i] / 261.6255653005986 ), 12.0 );
+        double x = std::fmod( 12.0 * std::log2( freqs[i] / MiddleC ), 12.0 );
         if ( x < 0.0 ) x += 12.0;
         pc[m++] = x;
     }
@@ -1550,7 +1550,7 @@ public:
         const double   peak = 0.45 + 0.25 * static_cast<double>( h >> 8 ) / 16777216.0;
         double         x = ph < peak ? ph / peak : ( 1.0 - ph ) / ( 1.0 - peak );
         if ( m_frame.m_pieces == 1 && ph < peak ) x = 1.0;
-        return static_cast<float>( 0.5 - 0.5 * std::cos( 3.14159265358979 * clampv( x, 0.0, 1.0 ) ) );
+        return static_cast<float>( 0.5 - 0.5 * std::cos( PiD * clampv( x, 0.0, 1.0 ) ) );
     }
     /**
      * @brief How many chords the frame has stood on since reset(), for the tests and the audit.
@@ -1714,6 +1714,27 @@ public:
     }
 
     /**
+     * @brief The notes the engine holds under this conductor -- its foundation and the octave over it, the ones
+     *        sounding and the ones about to -- before update(): no minor second or ninth over them (rubsOwn()).
+     *        Nothing else weighs them: an octave, a fifth, a tritone over the floor stay as likely as they were.
+     *
+     * 24.12.2026. A conductor weighed a candidate against its root and never knew that the root SOUNDS. In Empyrean's
+     * Deep-Field Baseline the root went from B to G, where the 7-limit scale on B has no fifth in tune (653 cents);
+     * the conductors, who may choose no interval that far off, settled on G# A# C# D#, pure among themselves, and the
+     * G# stood a minor ninth over the foundation for forty per cent of nine minutes.
+     * @param[in] hz  the notes, Hz (a value that is not a positive finite number is skipped)
+     * @param[in] n   how many, 0 for none; at most FloorMax are taken
+     */
+    void hearFloor( const double *hz, int n )
+    {
+        m_floorCount = 0;
+        if ( hz == nullptr ) return;
+        for ( int k = 0; k < n && m_floorCount < FloorMax; ++k )
+            if ( hz[k] > 0.0 && std::isfinite( hz[k] ) ) m_floorHz[m_floorCount++] = hz[k];
+    }
+    static constexpr int FloorMax = 4;   ///< the floor notes hearFloor() takes
+
+    /**
      * @brief Notes another instrument sounds, weighed as the other conductor's are: added to what listenTo() set, until
      *        its next call (plan E3, 20.11.2026).
      *
@@ -1840,6 +1861,8 @@ public:
      * (0.17). Only the closest rub is vetoed, the minor second and the minor ninth: a major seventh and a tritone are
      * colours a chord of this music is made of, and stay to the weights. Asked in Free mode's draw, in chooseNote()
      * and against the deja vu ring; a conductor set for clusters (Consonance under a half) keeps them.
+     *
+     * The engine's floor under the conductor counts as its own (hearFloor(), 24.12.2026).
      * @param[in] fc      the candidate, Hz
      * @param[in] p       the knobs
      * @param[in] freqOf  frequency of a MIDI note in the engine's current scale
@@ -1859,6 +1882,8 @@ public:
             if ( s.m_note >= 0 && s.m_remaining >= 0.0 &&
                  ( close( freqOf( s.m_note ) ) || sourcesRub( fc, freqOf( s.m_note ), p ) ) )
                 return true;
+        for ( int k = 0; k < m_floorCount; ++k )
+            if ( close( m_floorHz[k] ) ) return true;
         return false;
     }
 
@@ -2415,7 +2440,7 @@ public:
         {
             m_breathPhase += dt / std::max( 10.0, static_cast<double>( p.m_breathPeriod ) * 60.0 );
             if ( m_breathPhase > 1.0e6 ) m_breathPhase -= 1.0e6;
-            const double tau = 6.283185307179586;
+            const double tau = TwoPiD;
             m_breathValue = static_cast<float>(
                 ( std::sin( tau * m_breathPhase ) + 0.5 * std::sin( tau * m_breathPhase * 1.6180339887 ) ) / 1.5 );
         }
@@ -3909,7 +3934,7 @@ private:
     {
         if ( !p.m_consecutive ) return static_cast<double>( note );
         const double f = freqOf( note );
-        return f > 0.0 ? 69.0 + 12.0 * std::log2( f / 440.0 ) : static_cast<double>( note );
+        return f > 0.0 ? 69.0 + 12.0 * std::log2( f / ConcertA ) : static_cast<double>( note );
     }
     /**
      * @brief The interval class from one note up to another, 0 .. 11 semitones, read like posOf() reads.
@@ -6254,6 +6279,8 @@ private:
     int    m_heardCount = 0;        ///< of them, the last ones another instrument sounds (hearAlso()); 0 without
     double m_fadeHz[2 * Slots] = {};   ///< the notes of the engine fading out, Hz (hearFading())
     int    m_fadeCount = 0;            ///< how many of them (0 outside a crossfade)
+    double m_floorHz[FloorMax] = {};   ///< the engine's floor under the conductor, Hz (hearFloor())
+    int    m_floorCount = 0;           ///< how many of them
     mutable Rng
         m_rng;   ///< the conductor's own random stream, seeded by reset(); mutable so that chooseNote() can add its little life while const
     static constexpr int Ring = 16;   ///< places in the deja-vu ring; Loop may use fewer

@@ -288,7 +288,6 @@ __global__ void __launch_bounds__( MeltThreads )
     const Melt       &M = hdr->m_melt;
     const int         n = hdr->m_n;
     const int         t = static_cast<int>( threadIdx.x );
-    constexpr float   TwoPi = 6.28318531f;
     if ( M.m_clear )
     {
         for ( int i = t; i < 2 * MeltN; i += MeltThreads )

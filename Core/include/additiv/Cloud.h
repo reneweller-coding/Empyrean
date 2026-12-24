@@ -33,7 +33,7 @@
 #include <string>
 #include <vector>
 
-#include "additiv/Rate.h"
+#include "additiv/Constants.h"
 #include "additiv/Spectrum.h"
 
 namespace additiv

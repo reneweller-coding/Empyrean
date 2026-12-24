@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include "additiv/Rate.h"
+#include "additiv/Constants.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>

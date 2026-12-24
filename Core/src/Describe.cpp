@@ -5,6 +5,7 @@
  * @author Rene Weller
  */
 #include "additiv/Describe.h"
+#include "additiv/Constants.h"
 
 #include <algorithm>
 #include <array>
@@ -37,7 +38,7 @@ void fft( std::vector<std::complex<double>> &x )
     }
     for ( int len = 2; len <= n; len <<= 1 )
     {
-        const double               a = -2.0 * 3.14159265358979323846 / len;
+        const double               a = -TwoPiD / len;
         const std::complex<double> wl( std::cos( a ), std::sin( a ) );
         for ( int i = 0; i < n; i += len )
         {
@@ -66,7 +67,7 @@ Description describe( const std::vector<float> &L, const std::vector<float> &R, 
     if ( n < static_cast<size_t>( Fft ) * 4 ) return d;
     std::vector<double> win( Fft );
     for ( int i = 0; i < Fft; ++i )
-        win[static_cast<size_t>( i )] = 0.5 - 0.5 * std::cos( 2.0 * 3.14159265358979323846 * i / Fft );
+        win[static_cast<size_t>( i )] = 0.5 - 0.5 * std::cos( TwoPiD * i / Fft );
     // The bands' edges in bins.
     std::array<int, Bands + 1> edge{};
     for ( int b = 0; b <= Bands; ++b )

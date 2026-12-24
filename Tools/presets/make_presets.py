@@ -42,13 +42,16 @@ import rich_pace   # 29.11.2026: the conductor at Rich's pace
 import json
 import pathlib
 import random
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "family"))
+from family_constants import PLAYED_LUFS  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "Core" / "src" / "Presets.inc"
 LEVELS = ROOT / "work" / "presets" / "levels_played.json"
 # The bank's common loudness as played (LUFS, ITU-R BS.1770, the loudest three seconds): -18.0 for the measuring chord
 # until 0.26.0; -16.8 as played keeps the median gain (the played level's median is 1.2 dB above the chord's).
-TARGET_DB = -16.8
+TARGET_DB = PLAYED_LUFS
 
 # Choice indices, in the order of the tables in Core/src/Params.cpp.
 SCALE = {"12-TET": 0, "JI Major": 1, "JI Minor": 2, "JI 7-limit": 3, "Pythagorean": 4, "JI Pentatonic": 5, "Harmonic": 6,

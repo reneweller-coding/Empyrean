@@ -4,6 +4,7 @@
  * @author Rene Weller
  */
 #include "additiv/NightDirector.h"
+#include "additiv/Constants.h"
 
 #include "additiv/Find.h"
 #include "additiv/Presets.h"
@@ -26,7 +27,6 @@ constexpr int Measured =
 constexpr int Families =
     static_cast<int>( sizeof( NightFamilies ) / sizeof( NightFamilies[0] ) );   ///< families of groups
 
-constexpr double Pi = 3.14159265358979323846;   ///< pi
 // The curve (NightDirector.h), percentiles of the candidates.
 constexpr double StillEvening = 0.55;    ///< the stillness the night begins at
 constexpr double StillDeep = 0.06;       ///< the deep

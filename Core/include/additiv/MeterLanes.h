@@ -9,7 +9,8 @@
  * multiply-adds, so the numbers are the serial ones bit for bit.
  *
  * A caller takes its meters into the lanes at the start of a stretch of samples, steps, and gives the memory back.
- * @note Copied from Noctuary `Core/include/ambient/MeterLanes.h` (22.12.2026); namespace additiv.
+ *
+ * @note Shared by the family; its home is Noctuary's MeterLanes.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once

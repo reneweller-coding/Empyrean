@@ -24,6 +24,8 @@
  * lead's fundamental -- stays where it was; only how far the rest reaches out changes. Feed-forward from the input,
  * so nothing in the loop can swing. Amount 0 with every trim back at 0 dB is a true bypass.
  * @note Copied from Totality `Core/include/tot/fx/Image.h` (20.10.2026); namespace additiv.
+ *
+ * @note Shared by the family; its home is Noctuary's Image.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once
@@ -86,9 +88,14 @@ private:
     struct Meter
     {
         float m_g[4] = {};     ///< the four stages' g
-        float m_a1[4] = {};    ///< 1 / (1 + g (g + k)), worked out by prepare()
+        /** @name The stages' factors, worked out by prepare() (11.11.2026, as Balance.h's BandMeter)
+         *  run() divided for each of them in every stage of every sample: 40 divisions a sample through the five
+         *  bands of mid and side. The same numbers, once.
+         *  @{ */
+        float m_a1[4] = {};    ///< 1 / (1 + g (g + k))
         float m_a2[4] = {};    ///< g a1
         float m_a3[4] = {};    ///< g a2
+        /** @} */
         float m_k = 1.414f;    ///< their damping (Butterworth)
         float m_s1[4] = {};    ///< their first integrators
         float m_s2[4] = {};    ///< their second

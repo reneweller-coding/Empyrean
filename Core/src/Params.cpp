@@ -185,7 +185,7 @@ const std::array<ParamDesc, NumParams> Table = { {
     C( ParamIdE::SCALE, "scale", "Scale", "Tuning", ScaleNames, NumScaleChoices, 3 ),
     C( ParamIdE::ROOT_NOTE, "root", "Root", "Tuning", RootNames, 12, 2 ),
     C( ParamIdE::KEY_MAP, "keymap", "Keys", "Tuning", KeyMapNames, 2, 0 ),
-    F( ParamIdE::REF_PITCH, "ref_pitch", "A4", "Tuning", 415.f, 466.f, 440.f, 1.f, "Hz" ),
+    F( ParamIdE::REF_PITCH, "ref_pitch", "A4", "Tuning", 415.f, 466.f, static_cast<float>( ConcertA ), 1.f, "Hz" ),
     F( ParamIdE::PURITY, "purity", "Purity", "Tuning", 0.f, 1.f, 1.f, 1.f, "" ),
     F( ParamIdE::TIDE, "tide", "Tide", "Tuning", 0.f, 30.f, 0.f, 0.6f, "ct" ),
     F( ParamIdE::TIDE_PERIOD, "tide_period", "Tide Period", "Tuning", 1.f, 60.f, 12.f, 0.5f, "min" ),

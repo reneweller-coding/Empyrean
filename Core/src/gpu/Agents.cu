@@ -78,8 +78,8 @@ __global__ void __launch_bounds__( SwarmThreads )
     const std::uint32_t ui = static_cast<std::uint32_t>( i );
     if ( S.m_reset )
     {   // scattered over the unit disc, at random phases
-        const float r = sqrtf( hash01( 0x5A4A5A4AU, ui, 1 ) ), ang = 6.2831853f * hash01( 0x5A4A5A4AU, ui, 2 );
-        dst[i] = make_float4( r * __cosf( ang ), r * __sinf( ang ), 6.2831853f * hash01( 0x5A4A5A4AU, ui, 3 ), 0.0f );
+        const float r = sqrtf( hash01( 0x5A4A5A4AU, ui, 1 ) ), ang = TwoPi * hash01( 0x5A4A5A4AU, ui, 2 );
+        dst[i] = make_float4( r * __cosf( ang ), r * __sinf( ang ), TwoPi * hash01( 0x5A4A5A4AU, ui, 3 ), 0.0f );
         return;
     }
     const float4 me = src[i];
@@ -95,7 +95,7 @@ __global__ void __launch_bounds__( SwarmThreads )
     const float omega = S.m_spread * ( 2.0f * hash01( 0x5A4A5A4AU, ui, 4 ) - 1.0f );
     const float inv = 1.0f / static_cast<float>( SwarmN );
     float       th = me.z + h * ( omega + S.m_k * dth * inv );
-    th -= 6.2831853f * floorf( th * 0.15915494f );
+    th -= TwoPi * floorf( th * 0.15915494f );
     float x = me.x + h * vx * inv, y = me.y + h * vy * inv;
     if ( !( fabsf( x ) < 100.0f && fabsf( y ) < 100.0f ) )
     {   // never lost: one gone wrong starts again near the middle

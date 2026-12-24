@@ -124,7 +124,7 @@ struct Dice
     /** @brief A standard normal (Box-Muller). @return it */
     double normal()
     {
-        return std::sqrt( -2.0 * std::log( std::max( uniform(), 1e-12 ) ) ) * std::cos( 6.283185307179586 * uniform() );
+        return std::sqrt( -2.0 * std::log( std::max( uniform(), 1e-12 ) ) ) * std::cos( TwoPiD * uniform() );
     }
 };
 

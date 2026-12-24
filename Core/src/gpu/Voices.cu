@@ -65,7 +65,7 @@ __device__ __forceinline__ float slowSine( float rate, float t, float phase )
 {
     float x = fmaf( rate, t, phase );
     x -= floorf( x );
-    return __sinf( 6.28318531f * x );
+    return __sinf( TwoPi * x );
 }
 
 /**
@@ -352,7 +352,7 @@ __device__ float orbitStep( const SpectralField &F, const float4 *prev, float4 *
  */
 __device__ void earGains( const Binaural &B, float place, float u, float f, float *gl, float *gr )
 {
-    const float az = place * 1.5707963f * ( 1.0f + fminf( fmaxf( B.m_span, 0.0f ), 1.0f ) ) + B.m_angle;
+    const float az = place * 0.5f * Pi * ( 1.0f + fminf( fmaxf( B.m_span, 0.0f ), 1.0f ) ) + B.m_angle;
     const float el = fminf( fmaxf( B.m_height, 0.0f ), 1.0f ) * 1.0471976f * ( 2.0f * u - 1.0f );
     float       sa, ca, se, ce;
     sincosf( az, &sa, &ca );
@@ -368,9 +368,9 @@ __device__ void earGains( const Binaural &B, float place, float u, float f, floa
     float       pr = 1.0f, pim = 0.0f;
     for ( int k = 0; k < 5; ++k )
     {
-        const float tk = A[k] * half * sinf( D[k] * ( 1.5707963f - el ) ) + Bn[k];
+        const float tk = A[k] * half * sinf( D[k] * ( 0.5f * Pi - el ) ) + Bn[k];
         float       s, c;
-        sincosf( -6.2831853f * f * tk * ( 1.0f / PinnaRate ), &s, &c );
+        sincosf( -TwoPi * f * tk * ( 1.0f / PinnaRate ), &s, &c );
         pr += rho[k] * c;
         pim += rho[k] * s;
     }
@@ -386,9 +386,9 @@ __device__ void earGains( const Binaural &B, float place, float u, float f, floa
         const float w = f * 8.0143e-4f;   // pi f a / c, a = 8.75 cm, c = 343 m/s
         const float den = 1.0f / ( 1.0f + w * w );
         const float hr = ( 1.0f + alpha * w * w ) * den, hi = ( alpha - 1.0f ) * w * den;
-        const float tau = beta < 1.5707963f ? -2.551e-4f * cosf( beta ) : 2.551e-4f * ( beta - 1.5707963f );
+        const float tau = beta < 0.5f * Pi ? -2.551e-4f * cosf( beta ) : 2.551e-4f * ( beta - 0.5f * Pi );
         float       s, c;
-        sincosf( -6.2831853f * f * tau, &s, &c );
+        sincosf( -TwoPi * f * tau, &s, &c );
         // head shadow x pinna x delay
         const float r1 = hr * pr - hi * pim, i1 = hr * pim + hi * pr;
         g[e][0] = r1 * c - i1 * s;
@@ -469,7 +469,7 @@ __global__ void syncOrderKernel( const BlockHeader *hdr, const CloudVoice *voice
     float2          z0 = make_float2( 0.0f, 0.0f ), z1 = z0, z2 = z0;
     const float    *th = theta + static_cast<size_t>( v ) * pcap + first;
     const float    *xs = sx + static_cast<size_t>( v ) * pcap + first;
-    const float     ring = 6.2831853f / static_cast<float>( max( count, 1 ) );
+    const float     ring = TwoPi / static_cast<float>( max( count, 1 ) );
     for ( int j = 0; j < count; ++j )
     {
         float s, c;
@@ -822,7 +822,7 @@ __device__ float physStep( const Physarum &P, const float *trail, const float4 *
                            std::uint32_t up, std::uint32_t block, bool restart, float dt )
 {
     const bool fresh = restart || P.m_fresh;
-    float4     s = fresh ? make_float4( 6.2831853f * hash01( seed, up, 91 ), 0.0f, 0.0f, 0.0f ) : prev[me];
+    float4     s = fresh ? make_float4( TwoPi * hash01( seed, up, 91 ), 0.0f, 0.0f, 0.0f ) : prev[me];
     float      h = s.x;
     float      cx = ( logHome + off * ( 1.0f / 1200.0f ) - 4.32192809f ) * PhysCellsPerOctave;   // log2(20)
     float      cy = ( fminf( fmaxf( place + s.y, -1.0f ), 1.0f ) + 1.0f ) * ( 0.5f * PhysH );
@@ -862,14 +862,14 @@ __device__ float physStep( const Physarum &P, const float *trail, const float4 *
     if ( cx < 0.0f )
     {
         cx = -cx;
-        h = 3.1415927f - h;
+        h = Pi - h;
     }
     else if ( cx > static_cast<float>( PhysW ) )
     {
         cx = 2.0f * static_cast<float>( PhysW ) - cx;
-        h = 3.1415927f - h;
+        h = Pi - h;
     }
-    h -= 6.2831853f * floorf( h * 0.15915494f );
+    h -= TwoPi * floorf( h * 0.15915494f );
     atomicAdd( deposit + min( max( static_cast<int>( cy ), 0 ), PhysH - 1 ) * PhysW +
                    min( max( static_cast<int>( cx ), 0 ), PhysW - 1 ),
                256U );
@@ -1043,7 +1043,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                 const float x = ( lf - log2f( fmaxf( cv.m_phantomHz[k], 1.0f ) ) ) / fmaxf( cv.m_phantomWidth, 0.005f );
                 turn += cv.m_phantomWeight[k] * 0.5f * ( 1.0f + tanhf( 2.5f * x ) );
             }
-            phantomTurn = 6.2831853f * turn;
+            phantomTurn = TwoPi * turn;
         }
         const float fade = fminf( fmaxf( ( 0.47f * fs - f ) / ( 0.04f * fs ), 0.0f ), 1.0f ) *
                            fminf( fmaxf( ( f - 5.0f ) * ( 1.0f / 15.0f ), 0.0f ), 1.0f );
@@ -1104,7 +1104,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                 const float tg = tp + period * hash01( seed, up, 61 );
                 const float idx = floorf( tg / period );
                 const float u = ( tg - idx * period ) / len;
-                const float w = u < 1.0f ? __sinf( 3.1415927f * u ) : 0.0f;
+                const float w = u < 1.0f ? __sinf( Pi * u ) : 0.0f;
                 grainEnv = w * w * cv.m_grainNorm;
                 jitterSeed = hash32( seed ^ ( static_cast<std::uint32_t>( idx ) * 0x9E3779B9U ) );
                 place = cv.m_stereo * ( 2.0f * hash01( jitterSeed, up, 10 ) - 1.0f );
@@ -1278,7 +1278,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             const PartialSync &S = hdr->m_sync;
             const float        dtb = static_cast<float>( n ) / fs;
             const float        ringX =
-                6.2831853f * ( static_cast<float>( member ) + 0.5f ) / static_cast<float>( max( groupCount, 1 ) );
+                TwoPi * ( static_cast<float>( member ) + 0.5f ) / static_cast<float>( max( groupCount, 1 ) );
             float th;
             if ( !cv.m_restart )
             {
@@ -1287,12 +1287,12 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             else if ( S.m_mode == SyncModeE::CHIMERA )
             {
                 // Abrams and Strogatz's start: ordered round the middle of the ring, scattered at its ends.
-                const float xc = ringX - 3.1415927f;
+                const float xc = ringX - Pi;
                 th = 6.0f * ( hash01( seed, up, 13 ) - 0.5f ) * __expf( -0.76f * xc * xc );
             }
             else
             {
-                th = 6.2831853f * hash01( seed, up, 13 );
+                th = TwoPi * hash01( seed, up, 13 );
             }
             const float  u = 2.0f * hash01( seed, up, 12 ) - 1.0f;
             const size_t at = static_cast<size_t>( v ) * pcap + group;
@@ -1301,9 +1301,9 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             if ( S.m_mode == SyncModeE::SWARM )
             {
                 // In the frame turning at the rate: what is left of each rate, and the place's own drift.
-                float x = cv.m_restart ? 6.2831853f * hash01( seed, up, 14 ) : sx[gid];
-                float dth = 6.2831853f * S.m_rate * S.m_spread * u,
-                      dx = 3.1415927f * S.m_rate * S.m_spread * ( 2.0f * hash01( seed, up, 15 ) - 1.0f );
+                float x = cv.m_restart ? TwoPi * hash01( seed, up, 14 ) : sx[gid];
+                float dth = TwoPi * S.m_rate * S.m_spread * u,
+                      dx = Pi * S.m_rate * S.m_spread * ( 2.0f * hash01( seed, up, 15 ) - 1.0f );
                 if ( !cv.m_restart )
                 {
                     const float2 wp = order[at + plane], wm = order[at + 2 * plane];
@@ -1316,23 +1316,23 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                     dth += 0.5f * S.m_coupling * ( ap - am );
                 }
                 x += dx * dtb * clockRate;
-                x -= 6.2831853f * floorf( x * 0.15915494f );
+                x -= TwoPi * floorf( x * 0.15915494f );
                 sx[gid] = x;
                 th += dth * dtb * clockRate;
-                th -= 6.2831853f * floorf( th * 0.15915494f );
+                th -= TwoPi * floorf( th * 0.15915494f );
                 theta[gid] = th;
                 float sxs, sxc;
                 __sincosf( x, &sxs, &sxc );
                 swarmCents = S.m_reach * sxc;
                 swarmSide = 0.5f * fminf( S.m_reach * ( 1.0f / 30.0f ), 1.0f ) * sxs;
                 // The heard phase turns on at the rate.
-                const float heard = th + 6.2831853f * S.m_rate * tp;
+                const float heard = th + TwoPi * S.m_rate * tp;
                 env *=
                     fmaxf( 0.0f, 1.0f + S.m_depth * __sinf( heard ) ) * rsqrtf( 1.0f + 0.5f * S.m_depth * S.m_depth );
             }
             else
             {
-                const float w = 6.2831853f * S.m_rate * ( 1.0f + S.m_spread * u );
+                const float w = TwoPi * S.m_rate * ( 1.0f + S.m_spread * u );
                 float       pull = 0.0f;
                 if ( !cv.m_restart )
                 {
@@ -1356,7 +1356,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                     }
                 }
                 th += ( w + pull ) * dtb * clockRate;
-                th -= 6.2831853f * floorf( th * 0.15915494f );
+                th -= TwoPi * floorf( th * 0.15915494f );
                 theta[gid] = th;
                 env *= fmaxf( 0.0f, 1.0f + S.m_depth * __sinf( th ) ) * rsqrtf( 1.0f + 0.5f * S.m_depth * S.m_depth );
             }
@@ -1396,8 +1396,8 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             const float4      sv = swarmView[hash32( seed ^ ( up * 0x9E3779B9U + 0x5A4A0000U ) ) & ( SwarmN - 1 )];
             place = fminf( fmaxf( place + W.m_depth * ( sv.x - place ), -1.0f ), 1.0f );
             swarmDist = 0.5f * W.m_depth * sv.y;
-            float heard = sv.z + 6.2831853f * W.m_rate * tp;
-            heard -= 6.2831853f * floorf( heard * 0.15915494f );
+            float heard = sv.z + TwoPi * W.m_rate * tp;
+            heard -= TwoPi * floorf( heard * 0.15915494f );
             env *= fmaxf( 0.0f, 1.0f + W.m_depth * __sinf( heard ) ) * rsqrtf( 1.0f + 0.5f * W.m_depth * W.m_depth );
         }
 
@@ -1519,7 +1519,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
         {   // the spectral comb: a raised cosine per notch, on the log axis
             const SpectralComb &K = hdr->m_comb;
             const float         x = log2f( f ) * K.m_density + K.m_phase + 0.25f * K.m_stereo * place;
-            colour *= ( 1.0f - K.m_depth * ( 0.5f - 0.5f * __cosf( 6.2831853f * x ) ) ) * K.m_makeup;
+            colour *= ( 1.0f - K.m_depth * ( 0.5f - 0.5f * __cosf( TwoPi * x ) ) ) * K.m_makeup;
         }
         if ( !isAir ) colour *= presenceGain( f, cv.m_presenceDb, dist ) * lowCutGain( f, cv.m_lowCut );
         // Key Dark (25.11.2026), the air too: its noise is what a low note sounds bright with.
@@ -1589,7 +1589,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
     // Equal-power pan: the partial's place in the field; equal-power planes: near cos, far sin.
     float gl, gr, gn, gf;
     __sincosf( 0.78539816f * ( 1.0f + place ), &gr, &gl );
-    __sincosf( 1.57079633f * fminf( fmaxf( planeDist, 0.0f ), 1.0f ), &gf, &gn );
+    __sincosf( 0.5f * Pi * fminf( fmaxf( planeDist, 0.0f ), 1.0f ), &gf, &gn );
     float4 t4 = make_float4( target * gl * gn, target * gr * gn, target * gl * gf, target * gr * gf );
     float2 tq = make_float2( 0.0f, 0.0f );
     if ( cv.m_kind == VoiceKindE::HALO )
@@ -1845,7 +1845,7 @@ __global__ void __launch_bounds__( 256 ) scintKernel( const BlockHeader *hdr )
         const int   i0 = min( static_cast<int>( at ), ScintScreen - 1 ), i1 = i0 + 1 == ScintScreen ? 0 : i0 + 1;
         const float phi = gScreen[i0] + ( gScreen[i1] - gScreen[i0] ) * ( at - static_cast<float>( i0 ) );
         const float w = __expf( -0.5f * xf * xf / ( 4.0f * rF * rF ) );
-        const float q = 3.1415927f * xf * xf / ( rF * rF );
+        const float q = Pi * xf * xf / ( rF * rF );
         float       sn, cs, sn0, cs0;
         sincosf( q + S.m_strength * s * phi, &sn, &cs );
         sincosf( q, &sn0, &cs0 );

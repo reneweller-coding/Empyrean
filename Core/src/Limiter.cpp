@@ -15,7 +15,6 @@ namespace additiv
 
 namespace
 {
-constexpr double PiD = 3.141592653589793;   ///< pi
 
 /**
  * @brief Modified Bessel function of the first kind, order zero (power series).

@@ -1004,8 +1004,8 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
             {
                 const double x = k - 0.5 * ( RoomFirTaps - 1 );
                 const double s =
-                    x == 0.0 ? 2.0 * fc : std::sin( 6.283185307179586 * fc * x ) / ( 3.141592653589793 * x );
-                const double w = 0.42 - 0.5 * std::cos( 6.283185307179586 * k / ( RoomFirTaps - 1 ) ) +
+                    x == 0.0 ? 2.0 * fc : std::sin( TwoPiD * fc * x ) / ( PiD * x );
+                const double w = 0.42 - 0.5 * std::cos( TwoPiD * k / ( RoomFirTaps - 1 ) ) +
                                  0.08 * std::cos( 12.566370614359172 * k / ( RoomFirTaps - 1 ) );
                 fir[k] = static_cast<float>( s * w );
                 firSum += s * w;
@@ -1038,7 +1038,7 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
                     // across the Fresnel zone that only moves the pattern
                     amp[static_cast<size_t>( k )] =
                         std::pow( static_cast<double>( k ) * k + 32.0 * 32.0, -11.0 / 12.0 );
-                    ph[static_cast<size_t>( k )] = 6.283185307179586 * next();
+                    ph[static_cast<size_t>( k )] = TwoPiD * next();
                 }
                 double sq = 0.0;
                 for ( int x = 0; x < ScintScreen; ++x )
@@ -1046,7 +1046,7 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
                     double v = 0.0;
                     for ( int k = 1; k < ScintScreen / 2; ++k )
                         v += amp[static_cast<size_t>( k )] *
-                             std::cos( 6.283185307179586 * k * x / ScintScreen + ph[static_cast<size_t>( k )] );
+                             std::cos( TwoPiD * k * x / ScintScreen + ph[static_cast<size_t>( k )] );
                     screen[static_cast<size_t>( x )] = static_cast<float>( v );
                     sq += v * v;
                 }

@@ -376,7 +376,7 @@ int registerMode( const std::vector<int> &which, double seconds, const fs::path 
                            warm = static_cast<int>( 20.0 * c.m_sampleRate / n );
         std::vector<float> L( n ), R( n );
         // The power below 150 Hz: a second-order low pass on each side (RBJ, Q 0.707).
-        const double w0 = 2.0 * 3.14159265358979 * 150.0 / c.m_sampleRate, alpha = std::sin( w0 ) / ( 2.0 * 0.7071 ),
+        const double w0 = TwoPiD * 150.0 / c.m_sampleRate, alpha = std::sin( w0 ) / ( 2.0 * SqrtHalfD ),
                      cw = std::cos( w0 );
         const double a0 = 1.0 + alpha, b0 = ( 1.0 - cw ) / 2.0 / a0, b1 = ( 1.0 - cw ) / a0, b2 = b0,
                      a1 = -2.0 * cw / a0, a2 = ( 1.0 - alpha ) / a0;

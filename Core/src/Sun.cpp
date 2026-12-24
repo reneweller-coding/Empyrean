@@ -5,6 +5,7 @@
  * @author Rene Weller
  */
 #include "additiv/Sun.h"
+#include "additiv/Constants.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,7 +23,7 @@ namespace additiv
 namespace
 {
 
-constexpr double Rad = 3.14159265358979323846 / 180.0;   ///< radians a degree
+constexpr double Rad = PiD / 180.0;   ///< radians a degree
 
 /** @brief A time zone's main city. */
 struct ZoneCity

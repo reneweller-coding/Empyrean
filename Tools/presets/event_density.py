@@ -85,8 +85,10 @@ import time  # noqa: E402
 
 import numpy as np  # noqa: E402
 from scipy import ndimage, signal  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "family"))
+from family_constants import CONCERT_A, SAMPLE_RATE  # noqa: E402
 
-SR = 48000            # the rate everything is decoded to (as texture.py)
+SR = SAMPLE_RATE            # the rate everything is decoded to (as texture.py)
 NFFT = 8192           # 171 ms: a semitone resolved from about 150 Hz, the lower notes through their harmonics
 HOP = 480             # 10 ms
 BPS = 36              # bins per octave: thirds of a semitone
@@ -208,7 +210,7 @@ def log_bins():
     bins it falls in: the power is kept, only regrouped (in the bass several log bins share one FFT bin)."""
     n = int(round((MIDI_HI - MIDI_LO) * BPS / 12.0)) + 1
     midi = MIDI_LO + np.arange(n) * 12.0 / BPS
-    fc = 440.0 * 2.0 ** ((midi - 69.0) / 12.0)
+    fc = CONCERT_A * 2.0 ** ((midi - 69.0) / 12.0)
     ff = np.arange(NFFT // 2 + 1) * SR / NFFT
     lf = np.log2(np.maximum(ff, 1e-3))
     lc = np.log2(fc)

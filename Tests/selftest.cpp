@@ -20,6 +20,7 @@
 #include "additiv/Route.h"
 #include "additiv/PresetMap.h"
 #include "additiv/Spectrum.h"
+#include "TestRate.h"
 #include "../Plugin/JamNotes.h"   // the family jam's notes (plan E3): JUCE-free, the plugin's own code
 
 #define NOMINMAX
@@ -187,13 +188,13 @@ void quietEffects( Engine &e )
  */
 double toneDb( const std::vector<float> &lr, size_t from, size_t to, double hz )
 {
-    const double w = 2.0 * 3.14159265358979 * hz / Rate, c = 2.0 * std::cos( w );
+    const double w = TwoPiD * hz / Rate, c = 2.0 * std::cos( w );
     double       s1 = 0.0, s2 = 0.0;
     const size_t len = to - from;
     for ( size_t i = 0; i < len; ++i )
     {
         const double win =
-            0.5 - 0.5 * std::cos( 2.0 * 3.14159265358979 * static_cast<double>( i ) / static_cast<double>( len ) );
+            0.5 - 0.5 * std::cos( TwoPiD * static_cast<double>( i ) / static_cast<double>( len ) );
         const double x = win * ( lr[2 * ( from + i )] + lr[2 * ( from + i ) + 1] );
         const double s = x + c * s1 - s2;
         s2 = s1;
@@ -213,13 +214,13 @@ double toneDb( const std::vector<float> &lr, size_t from, size_t to, double hz )
  */
 std::complex<double> toneAt( const std::vector<float> &lr, size_t from, size_t to, double hz, int channel )
 {
-    const double         w = 2.0 * 3.14159265358979 * hz / Rate;
+    const double         w = TwoPiD * hz / Rate;
     std::complex<double> acc( 0.0, 0.0 );
     const size_t         len = to - from;
     for ( size_t i = 0; i < len; ++i )
     {
         const double win =
-            0.5 - 0.5 * std::cos( 2.0 * 3.14159265358979 * static_cast<double>( i ) / static_cast<double>( len ) );
+            0.5 - 0.5 * std::cos( TwoPiD * static_cast<double>( i ) / static_cast<double>( len ) );
         acc += win * static_cast<double>( lr[2 * ( from + i ) + static_cast<size_t>( channel )] ) *
                std::polar( 1.0, -w * static_cast<double>( from + i ) );
     }
@@ -415,9 +416,9 @@ int main( int argc, char **argv )
     {
         FixedScale   s;
         const bool   built = makeBuiltinScale( 3, s );   // JI 7-limit
-        const double root = scaleFrequency( s, 62, 62, 440.0, true );
-        const double fifth = scaleFrequency( s, 69, 62, 440.0, true );
-        const double et = 440.0 * std::pow( 2.0, -7.0 / 12.0 );
+        const double root = scaleFrequency( s, 62, 62, ConcertA, true );
+        const double fifth = scaleFrequency( s, 69, 62, ConcertA, true );
+        const double et = ConcertA * std::pow( 2.0, -7.0 / 12.0 );
         check( built && std::fabs( root / et - 1.0 ) < 1e-12 && std::fabs( fifth / root - 1.5 ) < 1e-12,
                "tuning: JI 7-limit root and fifth",
                fmt( "D %.4f Hz, A %.4f Hz, ratio %.9f", root, fifth, fifth / root ) );
@@ -1050,7 +1051,7 @@ int main( int argc, char **argv )
             const size_t             a = 43200, b = 52800;   // 0.9 .. 1.1 s
             ild[k] = 20.0 * std::log10( std::abs( toneAt( lr, a, b, f8, 1 ) ) / std::abs( toneAt( lr, a, b, f8, 0 ) ) );
             itdMs[k] = std::arg( toneAt( lr, a, b, f1, 1 ) * std::conj( toneAt( lr, a, b, f1, 0 ) ) ) /
-                       ( 2.0 * 3.14159265358979 * f1 ) * 1000.0;
+                       ( TwoPiD * f1 ) * 1000.0;
         }
         check( std::fabs( ild[0] ) < 1.0 && std::fabs( itdMs[0] ) < 0.05 && ild[1] > 6.0 && itdMs[1] > 0.3 &&
                    itdMs[1] < 0.9,
@@ -2468,7 +2469,7 @@ int main( int argc, char **argv )
         std::vector<bool> column( static_cast<size_t>( LifeW ), false );
         for ( int note : { 45, 57, 64 } )
         {
-            const double hz = 440.0 * std::pow( 2.0, ( note - 69 ) / 12.0 );
+            const double hz = ConcertA * std::pow( 2.0, ( note - 69 ) / 12.0 );
             for ( double f : { hz, 2.0 * hz } )
             {
                 const int x = static_cast<int>( std::log2( f / 20.0 ) / std::log2( 1000.0 ) * LifeW );
@@ -2939,7 +2940,7 @@ int main( int argc, char **argv )
                     lr.push_back( R[static_cast<size_t>( i )] );
                 }
                 if ( e.partialSnapshot( dots, per ) && dots.size() >= 2 && dots[0] > 20.0f )
-                    cents.push_back( 1200.0 * std::log2( dots[0] / 261.6256 ) );   // the tuning's C sets the mean
+                    cents.push_back( 1200.0 * std::log2( dots[0] / MiddleC ) );   // the tuning's C sets the mean
             }
             ran = ran && cents.size() > 200;
             double m = 0.0, m2 = 0.0;
@@ -4172,7 +4173,7 @@ int main( int argc, char **argv )
             tailSoft = rmsDb( s, 24000, 72000 );
             // its band: a one-pole split at 2.5 kHz, the power below against all of it
             double       lp = 0.0;
-            const double k = 1.0 - std::exp( -6.283185307179586 * 2500.0 / Rate );
+            const double k = 1.0 - std::exp( -TwoPiD * 2500.0 / Rate );
             for ( size_t i = 0; i < r.size() / 2; ++i )
             {
                 const double x = 0.5 * ( r[2 * i] + r[2 * i + 1] );
@@ -4220,8 +4221,8 @@ int main( int argc, char **argv )
             render( e, 3.0 );
             e.haloStats( energy, angle, rims );
             float d = angle[c] - from;
-            while ( d > 3.1415927f ) d -= 6.2831853f;
-            while ( d < -3.1415927f ) d += 6.2831853f;
+            while ( d > Pi ) d -= TwoPi;
+            while ( d < -Pi ) d += TwoPi;
             moved = d * 57.29578f;
             rim = rims[c];
             return energy[c] > 0.0f;
@@ -4348,7 +4349,7 @@ int main( int argc, char **argv )
             const std::vector<float> lr = render( e, 4.0 );
             // its energy below 400 Hz (a one-pole split), and its balance between the ears
             double       lowE = 0.0, allE = 0.0, l2 = 0.0, r2 = 0.0, y = 0.0;
-            const double a = 1.0 - std::exp( -2.0 * 3.14159265358979 * 400.0 / Rate );
+            const double a = 1.0 - std::exp( -TwoPiD * 400.0 / Rate );
             for ( size_t i = 0; i + 1 < lr.size(); i += 2 )
             {
                 const double x = 0.5 * ( lr[i] + lr[i + 1] );
@@ -4366,12 +4367,12 @@ int main( int argc, char **argv )
         // side in the first; the stronger contrast must swap the ears.
         double       delay = 0.0, distance = 0.0, low = 0.0, b[4] = {}, unused[3] = {};
         const bool   ran = play( 0.0f, delay, distance, low, b[0] ) &&
-                           play( 3.1415927f, unused[0], unused[1], unused[2], b[1] ) &&
-                           play( 1.5707963f, unused[0], unused[1], unused[2], b[2] ) &&
-                           play( -1.5707963f, unused[0], unused[1], unused[2], b[3] );
+                           play( Pi, unused[0], unused[1], unused[2], b[1] ) &&
+                           play( 0.5f * Pi, unused[0], unused[1], unused[2], b[2] ) &&
+                           play( -0.5f * Pi, unused[0], unused[1], unused[2], b[3] );
         const bool   first = std::fabs( b[0] - b[1] ) >= std::fabs( b[2] - b[3] );
         const double balance = first ? b[0] : b[2], balanceR = first ? b[1] : b[3];
-        const double expect = distance / 343.0;
+        const double expect = distance / static_cast<double>( SpeedOfSound );
         check( ran && std::fabs( delay - expect ) < 0.4 && low > 0.6 && balance * balanceR < 0.0 &&
                    std::fabs( balance - balanceR ) > 2.0,
                "thunder: heard as late as it is far, deep, and from where it struck",
@@ -4532,10 +4533,10 @@ int main( int argc, char **argv )
                     std::complex<double> acc( 0.0, 0.0 );
                     for ( size_t k = from; k < to; ++k )
                     {
-                        const double w = 0.5 - 0.5 * std::cos( 6.283185307179586 * static_cast<double>( k - from ) /
+                        const double w = 0.5 - 0.5 * std::cos( TwoPiD * static_cast<double>( k - from ) /
                                                                static_cast<double>( to - from ) );
                         acc += w * ( env[k] - mean ) *
-                               std::polar( 1.0, -6.283185307179586 * f * 0.01 * static_cast<double>( k ) );
+                               std::polar( 1.0, -TwoPiD * f * 0.01 * static_cast<double>( k ) );
                     }
                     if ( std::abs( acc ) > best )
                     {
@@ -4586,7 +4587,7 @@ int main( int argc, char **argv )
             render( e, 1.0 );
             const std::vector<float> lr = render( e, 2.0 );
             double                   hiE = 0.0, allE = 0.0, y = 0.0;
-            const double             a = 1.0 - std::exp( -2.0 * 3.14159265358979 * 2000.0 / Rate );
+            const double             a = 1.0 - std::exp( -TwoPiD * 2000.0 / Rate );
             for ( size_t i = 0; i + 1 < lr.size(); i += 2 )
             {   // the share of the energy above 2 kHz
                 const double x = 0.5 * ( lr[i] + lr[i + 1] );
@@ -4703,7 +4704,7 @@ int main( int argc, char **argv )
             return true;
         };
         double     ahead = 0.0, turned = 0.0, fed = 0.0, unfed = 0.0;
-        const bool ran = turn( 0.0f, ahead ) && turn( 1.5707963f, turned ) && feed( true, fed ) && feed( false, unfed );
+        const bool ran = turn( 0.0f, ahead ) && turn( 0.5f * Pi, turned ) && feed( true, fed ) && feed( false, unfed );
         check( ran && std::fabs( ahead ) < 2.0 && turned > ahead + 3.0 && fed > unfed + 6.0,
                "headset: the head turned, the cloud stays; a hand feeds the slime mould at its height",
                fmt( "the ears %+.1f dB with the head ahead, %+.1f turned right; at 490 Hz %.1f dB with the hand, %.1f "
@@ -4792,7 +4793,7 @@ int main( int argc, char **argv )
         // power under fc, a second-order low pass (RBJ, Q 0.707) over interleaved stereo, per window of w frames
         auto lowWindows = []( const std::vector<float> &lr, double fc, size_t w, int passes = 1 )
         {
-            const double        w0 = 2.0 * 3.14159265358979 * fc / Rate, alpha = std::sin( w0 ) / ( 2.0 * 0.7071 ),
+            const double        w0 = TwoPiD * fc / Rate, alpha = std::sin( w0 ) / ( 2.0 * SqrtHalfD ),
                                 cw = std::cos( w0 );
             const double        a0 = 1.0 + alpha, b0 = ( 1.0 - cw ) / 2.0 / a0, b1 = ( 1.0 - cw ) / a0, b2 = b0,
                                 a1 = -2.0 * cw / a0, a2 = ( 1.0 - alpha ) / a0;
@@ -6722,7 +6723,7 @@ int main( int argc, char **argv )
     //      would rub with: C under a held G#, the root sent to G -- it stays on C; the key let go, it goes.
     if ( wanted( 138, "The conductor hears the foundation, and it waits for the music (24.12.2026)" ) )
     {
-        auto freqOf = []( int n ) { return 440.0 * std::pow( 2.0, ( n - 69 ) / 12.0 ); };
+        auto freqOf = []( int n ) { return ConcertA * std::pow( 2.0, ( n - 69 ) / 12.0 ); };
         int  rubs[2] = { 0, 0 }, notes[2] = { 0, 0 };
         for ( int with = 0; with < 2; ++with )
             for ( std::uint64_t seed = 1; seed <= 4; ++seed )

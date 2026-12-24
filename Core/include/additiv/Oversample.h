@@ -37,7 +37,7 @@
  * own, the vector sum reads only samples written a call or more ago, and the line runs down a
  * buffer and jumps back to its top every 64 samples instead of wrapping.
  *
- * @note Copied from Noctuary `Core/include/ambient/Oversample.h` at d263f54 (12.10.2026); namespace additiv, macros ADDITIV_.
+ * @note Shared by the family; its home is Noctuary's Oversample.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once
@@ -104,7 +104,6 @@ inline double besselI0( double x )
  */
 inline void design( float *out, int n )
 {
-    constexpr double PiD = 3.14159265358979323846;
     const double     beta = 7.857;   // Kaiser, 80 dB of stop-band attenuation
     const double     c = 0.5 * ( n - 1 );
     double           sum = 0.0;

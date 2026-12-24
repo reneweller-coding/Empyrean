@@ -30,7 +30,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 #: the headers, from Noctuary's Core/include/ambient into Core/near/ambient
 HEADERS = (
     "Near.h", "Clock.h", "Voice.h", "Sources.h", "Filter.h", "CircuitFilter.h", "Oversample.h", "ZPlane.h",
-    "Modulation.h", "Params.h", "Dsp.h", "Rate.h", "Simd.h", "Tuning.h", "Cosmos.h", "CycleTable.h", "Effects.h",
+    "Modulation.h", "Params.h", "Dsp.h", "Constants.h", "Simd.h", "Tuning.h", "Cosmos.h", "CycleTable.h", "Effects.h",
 )
 #: the sources and tables, from Noctuary's Core/src into Core/near/src
 SOURCES = (

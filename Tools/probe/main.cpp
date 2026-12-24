@@ -278,7 +278,7 @@ fs::path repoRoot()
  */
 float noteHz( int note )
 {
-    return 440.0f * std::exp2( ( static_cast<float>( note ) - 69.0f ) / 12.0f );
+    return static_cast<float>( ConcertA ) * std::exp2( ( static_cast<float>( note ) - 69.0f ) / 12.0f );
 }
 
 /**
@@ -837,9 +837,9 @@ bool renderChord( CloudEngine &e, int partials, const Options &o, double seconds
         const double t = ( b + 1 ) * n / SampleRate;
         double       env = 1.0;
         if ( t < attack )
-            env = 0.5 - 0.5 * std::cos( 3.14159265358979 * t / attack );
+            env = 0.5 - 0.5 * std::cos( PiD * t / attack );
         else if ( t > seconds - release )
-            env = 0.5 + 0.5 * std::cos( 3.14159265358979 * std::min( 1.0, ( t - ( seconds - release ) ) / release ) );
+            env = 0.5 + 0.5 * std::cos( PiD * std::min( 1.0, ( t - ( seconds - release ) ) / release ) );
         for ( int i = 0; i < ChordVoices; ++i )
         {
             CloudVoice &v = e.voice( i );
@@ -1058,7 +1058,7 @@ double toneAmp( const std::vector<float> &lr, size_t from, float f )
     for ( size_t s = from; s < frames; ++s )
     {
         const double ph =
-            static_cast<double>( static_cast<std::uint32_t>( s * step ) ) * ( 6.283185307179586 / 4294967296.0 );
+            static_cast<double>( static_cast<std::uint32_t>( s * step ) ) * ( TwoPiD / 4294967296.0 );
         re += lr[s * 2] * std::cos( ph );
         im += lr[s * 2] * std::sin( ph );
     }
@@ -1092,7 +1092,7 @@ double fitSine( const std::vector<float> &lr, size_t from, std::uint32_t step, d
 {
     const size_t frames = lr.size() / 2;
     auto         phase = [&]( size_t s )
-    { return static_cast<double>( static_cast<std::uint32_t>( s * step ) ) * ( 6.283185307179586 / 4294967296.0 ); };
+    { return static_cast<double>( static_cast<std::uint32_t>( s * step ) ) * ( TwoPiD / 4294967296.0 ); };
     double ss = 0, sc = 0, cc = 0, ys = 0, yc = 0;
     for ( size_t s = from; s < frames; ++s )
     {
@@ -1241,7 +1241,7 @@ int cmdSelftest( const Options &o )
         double jump = 0.0;
         for ( size_t s = 1; s < lr.size() / 2; ++s )
             jump = std::max( jump, static_cast<double>( std::fabs( lr[s * 2] - lr[( s - 1 ) * 2] ) ) );
-        const double limit = 2.0 * 3.14159265358979 * 1500.0 / SampleRate * 0.1 * 1.05;
+        const double limit = TwoPiD * 1500.0 / SampleRate * 0.1 * 1.05;
         std::snprintf( buf, sizeof buf, "largest step %.4f (a sine of 1500 Hz: %.4f)", jump, limit / 1.05 );
         check( jump < limit, "pitch lane: the glide never jumps", buf );
         double       amp = 0.0;
@@ -1316,7 +1316,7 @@ int cmdSelftest( const Options &o )
                                                         {
                                                          v.m_filterModel = static_cast<int>( FilterModelE::LP12 );
                                                          v.m_cutoff = 750.0f;
-                                                         v.m_filterQ = 0.70710678f;
+                                                         v.m_filterQ = SqrtHalf;
                                                         } );
         const std::vector<float>    peak = onePartial( none, nullptr, blocks,
                                                        []( CloudVoice &v )

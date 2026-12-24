@@ -19,7 +19,6 @@ namespace
 {
 
 constexpr float ThunderFixed = 4194304.0f;   ///< the thunder's ring: whole numbers of 2^-22
-constexpr float SoundSpeed = 343.0f;         ///< m/s
 constexpr float EarHeight = 1.7f;            ///< m: the listener's ears above the ground
 constexpr float EarHalf = 0.0875f;           ///< m: half the head's width
 constexpr int   IceSteps = 16;               ///< the ice's relaxation steps a block (a crack runs over blocks)
@@ -191,20 +190,20 @@ __global__ void __launch_bounds__( HarpStrings * 32 )
     const int    cy = min( max( H.m_y + ( s >> 2 ) - 1, 0 ), WindH - 1 );
     const float2 u = harpWind( wind, cy * WindW + cx );
     const float  speed = sqrtf( u.x * u.x + u.y * u.y ) * H.m_speed;   // m/s
-    const float  wf = fminf( 6.2831853f * 0.2f * speed / fmaxf( H.m_diameter[s], 1.0e-4f ),
-                             6.2831853f * fminf( 6000.0f, 0.15f * fs ) );
+    const float  wf = fminf( TwoPi * 0.2f * speed / fmaxf( H.m_diameter[s], 1.0e-4f ),
+                             TwoPi * fminf( 6000.0f, 0.15f * fs ) );
     // The mode: its frequency (a little stiffness), its decay (a few seconds, shorter higher up), its pole, where the
     // wake drives it and how the bridge hears it.
     const float nh = static_cast<float>( lane + 1 );
     const float fn = H.m_hz[s] * nh * sqrtf( 1.0f + 2.0e-5f * nh * nh );
     const bool  live = fn > 20.0f && fn < 0.45f * fs;
-    const float wn = 6.2831853f * fn;
-    const float sigma = 6.9077553f / ( 4.0f / ( 1.0f + 0.15f * nh ) );
+    const float wn = TwoPi * fn;
+    const float sigma = Ln1000 / ( 4.0f / ( 1.0f + 0.15f * nh ) );
     float       rs, rc;
     sincosf( wn * dt, &rs, &rc );
     const float keep = expf( -sigma * dt );
     const float pr = live ? keep * rc : 0.0f, pi = live ? keep * rs : 0.0f;
-    const float phi = live ? sinf( nh * 3.1415927f * 0.31f ) + 0.6f * sinf( nh * 3.1415927f * 0.73f ) : 0.0f;
+    const float phi = live ? sinf( nh * Pi * 0.31f ) + 0.6f * sinf( nh * Pi * 0.73f ) : 0.0f;
     const float bridge = live ? rsqrtf( nh ) * fn * 1.0e-3f : 0.0f;
     const float lift = H.m_force * wf * wf, inv = live ? dt / wn : 0.0f;
     float      *mine = scratch + static_cast<size_t>( NightStringRow + s ) * maxN;
@@ -297,7 +296,7 @@ __global__ void __launch_bounds__( 32 ) thunderChannelKernel( const BlockHeader 
     sincosf( T.m_azimuth, &sa, &ca );
     const float3 foot = make_float3( T.m_distance * sa, T.m_distance * ca, 0.0f );
     {   // the main stroke, its top a little off over the foot
-        const float  r = 0.4f * T.m_height * hash01( seed, 1, 11 ), a = 6.2831853f * hash01( seed, 2, 11 );
+        const float  r = 0.4f * T.m_height * hash01( seed, 1, 11 ), a = TwoPi * hash01( seed, 2, 11 );
         const float3 top = make_float3( foot.x + r * cosf( a ), foot.y + r * sinf( a ), T.m_height );
         layChannel( T, top, foot, ThunderMain, 1.0f, 20U, seg, W );
     }
@@ -308,7 +307,7 @@ __global__ void __launch_bounds__( 32 ) thunderChannelKernel( const BlockHeader 
         const int at = static_cast<int>( ( 0.1f + 0.4f * hash01( seed, ub, 12 ) ) * static_cast<float>( ThunderMain ) );
         const float4 m = seg[2 * at];
         const float  len = T.m_height * ( 0.2f + 0.3f * hash01( seed, ub, 13 ) );
-        const float  a = 6.2831853f * hash01( seed, ub, 14 );
+        const float  a = TwoPi * hash01( seed, ub, 14 );
         const float3 from = make_float3( m.x, m.y, m.z );
         const float3 to =
             make_float3( m.x + 0.7f * len * cosf( a ), m.y + 0.7f * len * sinf( a ), fmaxf( m.z - 0.7f * len, 0.0f ) );
@@ -342,9 +341,9 @@ __global__ void __launch_bounds__( 256 ) thunderRenderKernel( const BlockHeader 
     const float  r = fmaxf( sqrtf( rel.x * rel.x + rel.y * rel.y + rel.z * rel.z ), 1.0f );
     const float3 u = make_float3( rel.x / r, rel.y / r, rel.z / r );
     const float  energy = 1.0e5f * b.w * T.m_energy;   // J/m
-    const float  r0 = sqrtf( energy / ( 3.1415927f * 101325.0f ) );
-    const float  tau = 2.6f * r0 / SoundSpeed * powf( fmaxf( r / ( 10.0f * r0 ), 1.0f ), 0.125f );
-    const float  smear = fabsf( b.x * u.x + b.y * u.y + b.z * u.z ) * a.w / SoundSpeed;
+    const float  r0 = sqrtf( energy / ( Pi * 101325.0f ) );
+    const float  tau = 2.6f * r0 / SpeedOfSound * powf( fmaxf( r / ( 10.0f * r0 ), 1.0f ), 0.125f );
+    const float  smear = fabsf( b.x * u.x + b.y * u.y + b.z * u.z ) * a.w / SpeedOfSound;
     const float  sigma = 5.4e-6f * sqrtf( r ) + 2.0e-7f * r;   // the air's absorption as the edges' slope, s
     const float  len = ( tau + smear ) * fs, rise = fmaxf( 2.5f * sigma * fs + 0.5f * smear * fs, 1.0f );
     const float  amp = sqrtf( b.w * T.m_energy ) * ( 100.0f / r ) * tau / ( tau + smear ) * ThunderFixed;
@@ -355,7 +354,7 @@ __global__ void __launch_bounds__( 256 ) thunderRenderKernel( const BlockHeader 
         const float  dx = rel.x - ear.x, dy = rel.y - ear.y, dz = rel.z;
         const float  re = sqrtf( dx * dx + dy * dy + dz * dz );
         const float  shade = fmaxf( 0.6f + 0.4f * side * ( u.x * right.x + u.y * right.y ), 0.2f );
-        const int    at = T.m_origin + static_cast<int>( re / SoundSpeed * fs + 0.5f );
+        const int    at = T.m_origin + static_cast<int>( re / SpeedOfSound * fs + 0.5f );
         const int    count = min( static_cast<int>( len ) + 1, static_cast<int>( fs ) );   // a second at the most
         int         *mine = ring + static_cast<size_t>( e ) * ThunderRing;
         for ( int j = static_cast<int>( threadIdx.x ); j < count; j += 256 )
@@ -473,7 +472,7 @@ __global__ void __launch_bounds__( 1024 )
         const float py = 20.0f + ( static_cast<float>( meta[2] ) / size + 0.5f ) / IceN * I.m_size;
         const float d = sqrtf( px * px + py * py );
         const float fs = hdr->m_sampleRate;
-        const float hi = 6.2831853f * fminf( 8000.0f, 0.4f * fs ), low = 6.2831853f * 50.0f;
+        const float hi = TwoPi * fminf( 8000.0f, 0.4f * fs ), low = TwoPi * 50.0f;
         const float arrive = d / ( 2.0f * sqrtf( I.m_beta * hi ) );   // the highs' group velocity: 2 sqrt(beta w)
         const float end = arrive * powf( hi / low, 1.0f / IceFall );
         const int   slot = meta[4] & ( IceChirps - 1 );
@@ -514,7 +513,7 @@ __global__ void __launch_bounds__( IceChirps )
     {
         float gl, gr, gn, gf;
         __sincosf( 0.78539816f * ( 1.0f + b.x ), &gr, &gl );
-        __sincosf( 1.57079633f * ( 1.0f - b.y ), &gf, &gn );
+        __sincosf( 0.5f * Pi * ( 1.0f - b.y ), &gf, &gn );
         const float g = live ? a.z * I.m_level : 0.0f;
         sG[k][0] = g * gl * gn;
         sG[k][1] = g * gr * gn;
@@ -534,7 +533,7 @@ __global__ void __launch_bounds__( IceChirps )
                 if ( t >= tmin && t < b.z )
                 {
                     float ph = coef * ( __powf( t / tmin, 1.0f - IceFall ) - 1.0f );
-                    ph -= 6.2831853f * floorf( ph * 0.15915494f );
+                    ph -= TwoPi * floorf( ph * 0.15915494f );
                     const float x = ( t - tmin ) / span;
                     const float env = 2.2f * sqrtf( sqrtf( x ) ) * ( 1.0f - x ) * sqrtf( 1.0f - x );
                     v = env * __sinf( ph );
@@ -780,7 +779,7 @@ __global__ void __launch_bounds__( 1024 ) chorusOrderKernel( const BlockHeader *
         if ( static_cast<int>( now[2 * i + 1].z ) == most )
         {
             float sn, cs;
-            __sincosf( 6.2831853f * now[2 * i].x, &sn, &cs );
+            __sincosf( TwoPi * now[2 * i].x, &sn, &cs );
             r += cs;
             s += sn;
         }
@@ -838,14 +837,14 @@ __global__ void __launch_bounds__( ChorusThreads )
     {
         float gl, gr, gn, gf;
         __sincosf( 0.78539816f * ( 1.0f + 0.9f * ( 2.0f * b.x - 1.0f ) ), &gr, &gl );
-        __sincosf( 1.57079633f * fminf( b.y * 1.2f, 1.0f ), &gf, &gn );
+        __sincosf( 0.5f * Pi * fminf( b.y * 1.2f, 1.0f ), &gf, &gn );
         const float g = b.w >= 0.0f ? C.m_level * a.w / ( 1.0f + 2.5f * b.y ) : 0.0f;
         sG[k][0] = g * gl * gn;
         sG[k][1] = g * gr * gn;
         sG[k][2] = g * gl * gf;
         sG[k][3] = g * gr * gf;
     }
-    const float  w = 6.2831853f * a.z / fs;
+    const float  w = TwoPi * a.z / fs;
     float *const out = scratch + static_cast<size_t>( blockIdx.x ) * 4 * maxN;
     for ( int t0 = 0; t0 < n; t0 += MixTile )
     {
@@ -857,14 +856,14 @@ __global__ void __launch_bounds__( ChorusThreads )
             {
                 const float pu = tc * rate;
                 const float u = pu - floorf( pu );
-                const float env = u < K.m_duty ? __sinf( 3.1415927f * u / K.m_duty ) : 0.0f;
+                const float env = u < K.m_duty ? __sinf( Pi * u / K.m_duty ) : 0.0f;
                 const float edge = fminf( fminf( tc, callLen - tc ) * 200.0f, 1.0f );   // 5 ms in and out
                 float       ph = w * fs * ( tc + 0.5f * K.m_fm * tc * tc / callLen );
-                ph -= 6.2831853f * floorf( ph * 0.15915494f );
+                ph -= TwoPi * floorf( ph * 0.15915494f );
                 const float p2 = ph * K.m_r2, p3 = ph * K.m_r3;
                 v = env * env * edge *
-                    ( __sinf( ph ) + K.m_h2 * __sinf( p2 - 6.2831853f * floorf( p2 * 0.15915494f ) ) +
-                      K.m_h3 * __sinf( p3 - 6.2831853f * floorf( p3 * 0.15915494f ) ) );
+                    ( __sinf( ph ) + K.m_h2 * __sinf( p2 - TwoPi * floorf( p2 * 0.15915494f ) ) +
+                      K.m_h3 * __sinf( p3 - TwoPi * floorf( p3 * 0.15915494f ) ) );
             }
             sV[k][q] = v;
         }

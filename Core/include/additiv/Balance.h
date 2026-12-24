@@ -6,13 +6,11 @@
  * Measured on the user's own collection (Family/tools/mix_audit.py --balance-ranges, the third-octave curve of 308
  * Ultimae, 228 Robert Rich and 75 Polymorph recordings), a master of that kind keeps its floor in two bands: the bass
  * between 56 and 141 Hz (a median of -3.8 dB of the whole at Ultimae, -7.5 at Robert Rich) and a sub under 56 Hz not
- * far below it (-6.8 and -13.1 dB); the presence stands at -18 dB, the air at -23 (Ultimae) to -36 dB (Rich). A preset
- * instrument measured the same way strays far: Empyrean's demos had no sub at all (-72 .. -80 dB) and mids at -2 dB,
- * Noctuary's bank (256 presets) its presence at -25 dB and its air at -55 dB.
- *
- * (The numbers of 21.10.2026 -- a bass at -2.4 dB, a sub at -26, presence and air at -15 and -21 -- came from the
- * same curves read as if they began at 40 Hz; they begin at 24.8 Hz. Corrected 11.11.2026; the tables come from
- * mix_audit.py's option since.)
+ * far below it (-6.8 and -13.1 dB); the presence stands at -18 dB, the air at -23 (Ultimae) to -36 dB (Rich). (The
+ * numbers of 21.10.2026 -- a bass at -2.4 dB, a sub at -26, presence and air at -15 and -21 -- came from the same
+ * curves read as if they began at 40 Hz; they begin at 24.8 Hz. Corrected 11.11.2026; the tables come from
+ * mix_audit.py's option since.) A preset instrument measured the same way strays far: Empyrean's demos had no sub at all
+ * (-72 .. -80 dB) and mids at -2 dB, Noctuary's bank (256 presets) its presence at -25 dB and its air at -55 dB.
  *
  * **Analysis**, on the input: both channels through six bands (under 56 Hz, 56-141, 141-449, 449-1425, 1425-5700, over
  * 5700 -- the references' third octaves folded), their power gathered over 100 ms and gated as ImageMatch's (only
@@ -27,7 +25,10 @@
  *
  * **The equaliser** is a low shelf, four bells and a high shelf on both channels (ToneEq). Feed-forward from the
  * input, so nothing in the loop can swing. Amount 0 with every trim back at 0 dB is a true bypass.
- * @note Copied from Noctuary `Core/include/ambient/Balance.h` (21.10.2026, the family's canonical copy); namespace additiv.
+ * @note The family's canonical copy (Noctuary, 21.10.2026); copies in Empyrean, Totality, Parhelion, Phosphene,
+ *       Ephemeris and Analemma (the composed ones with setTiming: learnt on the loudest part and held).
+ *
+ * @note Shared by the family; its home is Noctuary's Balance.h: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #pragma once
@@ -41,9 +42,14 @@ namespace additiv
 struct BandMeter
 {
     float m_g[4] = {};     ///< the four stages' g
-    float m_a1[4] = {};    ///< 1 / (1 + g (g + k)), worked out by prepare()
+    /** @name The stages' factors, worked out by prepare() (from Phosphene, 10.11.2026)
+     *  run() divided for each of them in every stage of every sample: 48 divisions a sample through the six bands of
+     *  two channels, 3.7 % of a set's render in Phosphene's profile. The same numbers, once.
+     *  @{ */
+    float m_a1[4] = {};    ///< 1 / (1 + g (g + k))
     float m_a2[4] = {};    ///< g a1
     float m_a3[4] = {};    ///< g a2
+    /** @} */
     float m_k = 1.414f;    ///< their damping (Butterworth)
     float m_s1[4] = {};    ///< their first integrators
     float m_s2[4] = {};    ///< their second
@@ -100,6 +106,18 @@ public:
      * @param[in] hi  the upper edges
      */
     void setRanges( const float *lo, const float *hi );
+
+    /**
+     * @brief The air's own limits (Zodiacal's, 19.11.2026; every other instrument keeps the defaults, 4 and -50 dB):
+     *        from dark sources it stands far under its references, and to bring it there takes more than the others.
+     * @param[in] upDb     the most it is raised, dB
+     * @param[in] floorDb  holding less of the whole than this it is not raised (there is nothing to raise)
+     */
+    void setAirLimits( float upDb, float floorDb )
+    {
+        m_upDb[Bands - 1] = upDb;
+        m_floorDb[Bands - 1] = floorDb;
+    }
 
     /**
      * @brief How much of the way it goes.
@@ -190,6 +208,8 @@ private:
     float                     m_amount = 0.0f;        ///< how much of the way (0 .. 1)
     std::array<float, Bands>  m_lo{};                 ///< the range's lower edges, dB of the whole
     std::array<float, Bands>  m_hi{};                 ///< its upper edges
+    std::array<float, Bands>  m_upDb{ 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f };   ///< the most a band is raised, dB
+    std::array<float, Bands>  m_floorDb{ -50.0f, -50.0f, -50.0f, -50.0f, -50.0f, -50.0f };   ///< under this it is not
     std::array<BandMeter, Bands> m_left{};            ///< the left channel's band meters
     std::array<BandMeter, Bands> m_right{};           ///< the right's
     std::array<double, Bands> m_block{};              ///< this block's power per band, both channels
@@ -205,7 +225,7 @@ private:
     float                     m_glide = 0.05f;        ///< the trims' step per block, dB (half a dB a second)
     float                     m_avgSeconds = 8.0f;    ///< the averages' time (setTiming)
     float                     m_glidePerSecond = 0.5f;   ///< the trims' speed, dB a second
-    float                     m_gateDb = 8.0f;        ///< blocks within this of the loudest count
+    float                     m_gateDb = MixGateDb;        ///< blocks within this of the loudest count
     float                     m_fallPerMinute = 10.0f;   ///< how fast the loudest is forgotten, dB a minute
     double                    m_fall = 1.0;           ///< the loudest's factor per block (falling)
     bool                      m_heard = false;        ///< a gated block has been averaged
@@ -216,95 +236,6 @@ private:
     float                     m_lowEdge = 0.0f;       ///< the sub band's lower edge, Hz (setLowEdge)
     ToneEq                    m_eq;                   ///< the shelves and bells
     ToneEq::State             m_state;                ///< their memory
-};
-
-/**
- * @brief The floor (21.10.2026): the Foundation's two voices set so that the music stands where Ultimae's does -- the
- *        bass band (56-141 Hz) at a share of the whole, and the sub under it at its own.
- *
- * Measured as played, Noctuary's built-ins kept a median 95 % of their power under 150 Hz, most of it under 56 Hz
- * (the Foundation an octave or two under the music, about 20 dB over it), and a quarter of them under 8 % -- no floor
- * at all; Ultimae's masters keep their floor between 56 and 141 Hz (-3.8 dB of the whole) and a sub not far under it
- * (-6.8 dB; read as -2.4 and -26 dB until 11.11.2026, see BalanceMatch above). So the Foundation as it is (the first
- * voice) is joined by a second on its pitch class in the bass (56 .. 112 Hz: octaves above a deep Foundation, below a
- * high one); and both are set by what the rest of the music holds.
- *
- * Feed-forward: what is measured is the rest (everything but the floor) and each voice's own power per band at a level
- * of one; the levels that bring the whole's two shares to their aims follow in closed form -- two equations, two
- * unknowns, no voice below silence. Gated and averaged as BalanceMatch (100 ms blocks, the blocks within 8 dB of the
- * loudest of the last minute, about four seconds). The levels glide at 2.5 dB a second, decided at a block's end and
- * ramped over the next, so they change at the same samples whatever the host's block size.
- */
-class FloorMatch
-{
-public:
-    static constexpr int Voices = 2;   ///< the Foundation as it is, and the one above it in the bass
-
-    /**
-     * @brief Sets the rate and clears everything.
-     * @param[in] sampleRate  the sample rate in Hz
-     */
-    void prepare( double sampleRate );
-
-    /** @brief Clears the averages and returns both levels to where they begin. */
-    void reset();
-
-    /**
-     * @brief The aims: the whole's share in the bass band and under it.
-     * @param[in] bassDb  the bass band's share (56-141 Hz), dB of the whole
-     * @param[in] subDb   the sub's (under 56 Hz)
-     */
-    void setAims( float bassDb, float subDb );
-
-    /**
-     * @brief Measures the rest and writes the floor: both voices at their levels.
-     * @param[in]  restL  the rest of the music, left
-     * @param[in]  restR  and right
-     * @param[in]  aL     the first voice at a level of one, left
-     * @param[in]  aR     and right
-     * @param[in]  bL     the second, left
-     * @param[in]  bR     and right
-     * @param[out] outL   the floor, left
-     * @param[out] outR   and right
-     * @param[in]  n      the number of samples
-     */
-    void process( const float *restL, const float *restR, const float *aL, const float *aR, const float *bL,
-                  const float *bR, float *outL, float *outR, int n );
-
-    /**
-     * @param[in] voice  0 the Foundation as it is, 1 the one above it
-     * @return its level now, dB against one
-     */
-    float levelDb( int voice ) const { return m_db[static_cast<size_t>( voice )]; }
-
-private:
-    /** @brief A block's end: the gate, the averages, the aims and the next block's ramp. */
-    void block();
-
-    /**
-     * @brief The power gains that bring the whole's shares to their aims, from the averages.
-     * @param[out] x  the first voice's power gain (negative: no aim, keep the level)
-     * @param[out] y  the second's
-     */
-    void solve( double &x, double &y ) const;
-
-    double                       m_rate = DefaultSampleRate;   ///< the sample rate
-    double                       m_bassAim = 0.35;       ///< the bass band's share aimed at (power ratio)
-    double                       m_subAim = 0.002;       ///< the sub's
-    BandMeter                    m_restMeter[2][2];      ///< the rest's meters: [sub, bass][left, right]
-    BandMeter                    m_voiceMeter[Voices][2][2];   ///< each voice's: [voice][sub, bass][left, right]
-    std::array<double, 3>        m_blockRest{};          ///< this block's rest: sub, bass, all
-    std::array<double, 3>        m_avgRest{};            ///< and its gated averages
-    double                       m_blockVoice[Voices][3] = {};   ///< this block's voices at one: sub, bass, all
-    double                       m_avgVoice[Voices][3] = {};     ///< and their gated averages
-    std::array<float, Voices>    m_db{};                 ///< the levels now, dB
-    std::array<float, Voices>    m_from{};               ///< this block's levels at its start (linear)
-    std::array<float, Voices>    m_to{};                 ///< and at its end
-    double                       m_loudest = 0.0;        ///< the rest's loudest block of the last minute (decaying)
-    int                          m_count = 0;            ///< samples in this block so far
-    int                          m_blockLength = 4800;   ///< samples a block (100 ms)
-    float                        m_avgCoef = 0.0f;       ///< the averages' step per gated block (about 4 s)
-    bool                         m_heard = false;        ///< a gated block has been averaged
 };
 
 }   // namespace additiv

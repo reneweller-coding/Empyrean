@@ -39,7 +39,6 @@ constexpr double GlideSeconds = 0.3;   ///< how fast a sounding voice follows a 
 constexpr float  PurityNarrowing =
     0.6f;   ///< at Purity 1 the clouds are this much narrower, so pure intervals can lock (PLAN.md)
 constexpr float MetresPerUnit = 20.0f;   ///< one unit of distance, for the doppler (Noctuary: about twenty metres)
-constexpr float SpeedOfSound = 343.0f;   ///< m/s
 
 /**
  * @brief Denormals off while it lives (flush to zero, denormals are zero), the old mode back after.
@@ -1762,7 +1761,7 @@ void Engine::stepSpread( float dt )
         m_fifthOver = m_octaveOver = 0.0f;
         return;
     }
-    const double t = m_breathClock, turn = 6.283185307179586;
+    const double t = m_breathClock, turn = TwoPiD;
     const float  w5 = 0.5f + 0.25f * static_cast<float>( std::sin( turn * t / 97.0 ) + std::sin( turn * t / 61.0 + 1.0 ) );
     const float  w8 =
         0.5f + 0.25f * static_cast<float>( std::sin( turn * t / 131.0 + 2.0 ) + std::sin( turn * t / 79.0 + 3.0 ) );
@@ -1844,7 +1843,7 @@ void Engine::followFloor( const float *L, const float *R, int n )
     // The power under 150 Hz: a second-order low pass on each side (RBJ, Q 0.707), as additiv_presets --register
     // measures the floor.
     const double fs = static_cast<double>( m_cfg.m_sampleRate );
-    const double w0 = 2.0 * 3.14159265358979 * 150.0 / fs, alpha = std::sin( w0 ) / ( 2.0 * 0.7071 ),
+    const double w0 = TwoPiD * 150.0 / fs, alpha = std::sin( w0 ) / ( 2.0 * SqrtHalfD ),
                  cw = std::cos( w0 );
     const double a0 = 1.0 + alpha, b0 = ( 1.0 - cw ) / 2.0 / a0, b1 = ( 1.0 - cw ) / a0, b2 = b0, a1 = -2.0 * cw / a0,
                  a2 = ( 1.0 - alpha ) / a0;
@@ -2220,7 +2219,7 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
             {
                 v.m_swellDb = 2.0f * vary * ( 0.5f + 0.5f * std::fabs( depth ) );
                 v.m_swellHz = 1.0f / period;
-                v.m_swellPhase = 3.1415927f * ( rate + 1.0f );
+                v.m_swellPhase = Pi * ( rate + 1.0f );
             }
         }
         v.m_distance = v.m_place;
@@ -3240,7 +3239,7 @@ void Engine::stepHarmonics( Voice &v, CloudVoice &cv, float dt, float gain, floa
                                                      : static_cast<double>( v.m_age );
         for ( int n = 0; n < M; ++n )
         {
-            const double ph = std::fmod( m_talbotVal[static_cast<size_t>( n )] * age, 6.283185307179586 );
+            const double ph = std::fmod( m_talbotVal[static_cast<size_t>( n )] * age, TwoPiD );
             const float  cs = static_cast<float>( std::cos( ph ) ) * c[n],
                          sn = static_cast<float>( std::sin( ph ) ) * c[n];
             for ( int h = 0; h < M; ++h )
@@ -3333,7 +3332,7 @@ void Engine::talbotSystem()
     m_talbotKey[0] = mode;
     m_talbotKey[1] = period;
     constexpr int M = TalbotHarmonics;
-    const double  w = 6.283185307179586 / period;
+    const double  w = TwoPiD / period;
     if ( mode < 0.5f )
     {   // Revival: the cosine basis, mode n at n^2 w -- every phase whole again after the period
         for ( int n = 0; n < M; ++n )
@@ -3341,7 +3340,7 @@ void Engine::talbotSystem()
             const double norm = std::sqrt( ( n == 0 ? 1.0 : 2.0 ) / M );
             for ( int h = 0; h < M; ++h )
                 m_talbotVec[static_cast<size_t>( n * M + h )] =
-                    static_cast<float>( norm * std::cos( 3.141592653589793 * n * ( h + 0.5 ) / M ) );
+                    static_cast<float>( norm * std::cos( PiD * n * ( h + 0.5 ) / M ) );
             m_talbotVal[static_cast<size_t>( n )] = w * n * n;
         }
         return;
@@ -4126,8 +4125,8 @@ void Engine::renderMerger( float *L, float *R, int n, float gFrom, float gTo )
         {   // the ringdown: the hole's quasi-normal modes dying, each by its quality
             const double t = m_mergerTauIsco - plunge - tau;
             f = m_mergerRing;
-            a = std::exp( -3.14159265358979 * m_mergerRing * t / m_mergerQ );
-            a3 = m_mergerA3 * std::exp( -3.14159265358979 * m_mergerRing3 * t / m_mergerQ3 );
+            a = std::exp( -PiD * m_mergerRing * t / m_mergerQ );
+            a3 = m_mergerA3 * std::exp( -PiD * m_mergerRing3 * t / m_mergerQ3 );
             if ( a < 1.0e-4 && a3 < 1.0e-4 )
             {
                 m_mergerOn = false;
@@ -4135,10 +4134,10 @@ void Engine::renderMerger( float *L, float *R, int n, float gFrom, float gTo )
                 break;
             }
         }
-        m_mergerPhase += 2.0 * 3.14159265358979 * f * dt;
-        if ( m_mergerPhase > 6.283185307179586 ) m_mergerPhase -= 6.283185307179586;
-        m_mergerPhase3 += 2.0 * 3.14159265358979 * m_mergerRing3 * dt;
-        if ( m_mergerPhase3 > 6.283185307179586 ) m_mergerPhase3 -= 6.283185307179586;
+        m_mergerPhase += TwoPiD * f * dt;
+        if ( m_mergerPhase > TwoPiD ) m_mergerPhase -= TwoPiD;
+        m_mergerPhase3 += TwoPiD * m_mergerRing3 * dt;
+        if ( m_mergerPhase3 > TwoPiD ) m_mergerPhase3 -= TwoPiD;
         // heard: the tone once it is above 18 Hz (faded in over half an octave); felt: below it, the field's width
         // stretched and squeezed by the wave's plus polarization
         const double heard = std::clamp( std::log2( f / 18.0 ) * 2.0 + 1.0, 0.0, 1.0 );
@@ -4220,9 +4219,9 @@ void Engine::renderWreck( float *L, float *R, int n )
             WreckMode   &m = m_wreck[static_cast<size_t>( k )];
             const double f = f1 * WreckRatio[shape][k];
             const double T60 = std::max( 0.2, key[2] * std::pow( WreckRatio[shape][k], -0.4 ) );
-            const double r = f < 0.45 * fs ? std::exp( -6.907755 / ( T60 * fs ) ) : 0.0;
-            m.m_cr = r * std::cos( 2.0 * 3.14159265358979 * f / fs );
-            m.m_ci = r * std::sin( 2.0 * 3.14159265358979 * f / fs );
+            const double r = f < 0.45 * fs ? std::exp( -Ln1000D / ( T60 * fs ) ) : 0.0;
+            m.m_cr = r * std::cos( TwoPiD * f / fs );
+            m.m_ci = r * std::sin( TwoPiD * f / fs );
             m.m_gl = WreckPick[shape][k][0];
             m.m_gr = WreckPick[shape][k][1];
         }
@@ -4316,7 +4315,7 @@ void Engine::traceSofar( float rangeKm, float offAxis )
     std::vector<End> ends( rays );
     for ( int i = 0; i < rays; ++i )
     {
-        const double th0 = ( -14.0 + 28.0 * i / ( rays - 1 ) ) * 3.14159265358979 / 180.0;
+        const double th0 = ( -14.0 + 28.0 * i / ( rays - 1 ) ) * PiD / 180.0;
         double       z = zs, t = 0.0, gain = 1.0, sign = th0 >= 0.0 ? 1.0 : -1.0;
         const double xi = std::cos( th0 ) / c( zs );   // Snell's invariant: cos(theta) / c
         for ( double r = 0.0; r < R; r += dr )
@@ -4396,7 +4395,7 @@ void Engine::renderSofar( float *L, float *R, int n )
         m_sofarKey[1] = off;
     }
     const int    mask = static_cast<int>( m_sofarRing.size() ) - 1;
-    const double w = 2.0 * 3.14159265358979 * m_sofarCut / m_cfg.m_sampleRate;
+    const double w = TwoPiD * m_sofarCut / m_cfg.m_sampleRate;
     const float  a = static_cast<float>( w / ( 1.0 + w ) );   // a one-pole, twice
     const float  g = 1.4f * wet;
     for ( int s = 0; s < n; ++s )
@@ -4522,7 +4521,7 @@ void Engine::renderMagneto( float *L, float *R, int n )
     }
     const float  k = 0.5f * VoiceLevel;
     const float  hiss = level * std::clamp( cur( ParamIdE::HISS ), 0.0f, 1.0f ) * 0.6f * VoiceLevel;
-    const double wh = 2.0 * 3.14159265358979 * 700.0 / fs, alpha = std::sin( wh ) / ( 2.0 * 0.6 );
+    const double wh = TwoPiD * 700.0 / fs, alpha = std::sin( wh ) / ( 2.0 * 0.6 );
     const float  b0 = static_cast<float>( alpha / ( 1.0 + alpha ) ),
                  a1 = static_cast<float>( -2.0 * std::cos( wh ) / ( 1.0 + alpha ) ),
                  a2 = static_cast<float>( ( 1.0 - alpha ) / ( 1.0 + alpha ) );
@@ -4539,8 +4538,8 @@ void Engine::renderMagneto( float *L, float *R, int n )
                 w.m_on = false;
                 continue;
             }
-            w.m_phase += 2.0 * 3.14159265358979 * f / fs;
-            if ( w.m_phase > 6.283185307179586 ) w.m_phase -= 6.283185307179586;
+            w.m_phase += TwoPiD * f / fs;
+            if ( w.m_phase > TwoPiD ) w.m_phase -= TwoPiD;
             const float env = static_cast<float>(
                 std::min( 1.0, w.m_t * 50.0 ) * std::min( 1.0, ( f - 200.0 ) / 300.0 ) * std::pow( f / 1000.0, -0.3 ) );
             const float v = k * w.m_amp * env * static_cast<float>( std::sin( w.m_phase ) );
@@ -4556,10 +4555,10 @@ void Engine::renderMagneto( float *L, float *R, int n )
                 c.m_on = false;
                 continue;
             }
-            c.m_phase += 2.0 * 3.14159265358979 * c.m_f / fs;
-            if ( c.m_phase > 6.283185307179586 ) c.m_phase -= 6.283185307179586;
+            c.m_phase += TwoPiD * c.m_f / fs;
+            if ( c.m_phase > TwoPiD ) c.m_phase -= TwoPiD;
             c.m_f += c.m_rate / fs;
-            const double u = c.m_t / c.m_len, e = std::sin( 3.14159265358979 * u );
+            const double u = c.m_t / c.m_len, e = std::sin( PiD * u );
             const float  v = k * c.m_amp * static_cast<float>( e * e * std::sin( c.m_phase ) );
             l += v * ( 1.0f - c.m_pan ) * 0.5f;
             r += v * ( 1.0f + c.m_pan ) * 0.5f;
@@ -4592,9 +4591,9 @@ void Engine::renderThroat( float *L, float *R, int n )
     const int    voices = std::clamp( static_cast<int>( std::lround( cur( ParamIdE::THROAT_VOICES ) ) ), 1, 4 );
     // the tract's sections at half the rate: each 343 m/s / (2 x 24 kHz) = 7.1 mm, so many along its length
     const int sections =
-        std::clamp( static_cast<int>( std::lround( length * 0.01 / ( 343.0 / ( 2.0 * half ) ) ) ), 12, 80 );
+        std::clamp( static_cast<int>( std::lround( length * 0.01 / ( SpeedOfSound / ( 2.0 * half ) ) ) ), 12, 80 );
     m_throatClock += n / fs;
-    const float drift = 0.08f * static_cast<float>( std::sin( 2.0 * 3.14159265358979 * m_throatClock / 23.0 ) );
+    const float drift = 0.08f * static_cast<float>( std::sin( TwoPiD * m_throatClock / 23.0 ) );
     if ( std::abs( length - m_throatKey[0] ) > 0.2f || std::abs( vowel + drift - m_throatKey[1] ) > 0.01f )
     {   // shaped again (its waves kept where the length stays)
         for ( int v = 0; v < 4; ++v )
@@ -4634,7 +4633,7 @@ void Engine::renderThroat( float *L, float *R, int n )
             {   // a half-rate step of the tract
                 const double want =
                     frequencyOf( root + steps[v] ) *
-                    ( 1.0 + 0.003 * std::sin( 2.0 * 3.14159265358979 * ( 4.3 + 0.4 * v ) * m_throatClock ) );
+                    ( 1.0 + 0.003 * std::sin( TwoPiD * ( 4.3 + 0.4 * v ) * m_throatClock ) );
                 th.m_hz = th.m_hz <= 0.0 ? want : th.m_hz + ( want - th.m_hz ) * 0.0005;
                 th.m_phase += th.m_hz / half;
                 if ( th.m_phase >= 2.0 ) th.m_phase -= 2.0;
@@ -4642,9 +4641,9 @@ void Engine::renderThroat( float *L, float *R, int n )
                 const double u = th.m_phase - std::floor( th.m_phase );
                 double       pulse = 0.0;
                 if ( u < 0.4 )
-                    pulse = 0.5 * ( 1.0 - std::cos( 3.14159265358979 * u / 0.4 ) );
+                    pulse = 0.5 * ( 1.0 - std::cos( PiD * u / 0.4 ) );
                 else if ( u < 0.6 )
-                    pulse = std::cos( 3.14159265358979 * ( u - 0.4 ) / 0.4 );
+                    pulse = std::cos( PiD * ( u - 0.4 ) / 0.4 );
                 if ( th.m_phase >= 1.0 ) pulse *= 1.0 - 0.75 * sub;
                 const int    N = static_cast<int>( th.m_fwd.size() );
                 const float *k = th.m_k.data();
@@ -4731,11 +4730,11 @@ float bandFor( double f, double q, double fs, double height, float &b0, float &a
         b0 = a1 = a2 = 0.0f;
         return 0.0f;
     }
-    const double w = 2.0 * 3.14159265358979 * f / fs, alpha = std::sin( w ) / ( 2.0 * q );
+    const double w = TwoPiD * f / fs, alpha = std::sin( w ) / ( 2.0 * q );
     b0 = static_cast<float>( alpha / ( 1.0 + alpha ) );
     a1 = static_cast<float>( -2.0 * std::cos( w ) / ( 1.0 + alpha ) );
     a2 = static_cast<float>( ( 1.0 - alpha ) / ( 1.0 + alpha ) );
-    return static_cast<float>( height / std::sqrt( 3.14159265358979 * f / ( q * fs ) ) );
+    return static_cast<float>( height / std::sqrt( PiD * f / ( q * fs ) ) );
 }
 
 }   // namespace
@@ -4809,8 +4808,8 @@ void Engine::renderPulsar( float *L, float *R, int n )
             }
             // t(f) = len (f^-2 - top^-2) / (bottom^-2 - top^-2): the highs first, the lows drawn out
             const double u = p.m_t / p.m_len, q = top2 + u * span2, f = 1.0 / std::sqrt( q );
-            p.m_phase += 2.0 * 3.14159265358979 * f / fs;
-            if ( p.m_phase > 6.283185307179586 ) p.m_phase -= 6.283185307179586;
+            p.m_phase += TwoPiD * f / fs;
+            if ( p.m_phase > TwoPiD ) p.m_phase -= TwoPiD;
             // a millisecond in, its last tenth out; f^0.3 so the lows, where it lingers, do not drown the rest
             const double env = std::min( 1.0, p.m_t * 1000.0 ) * std::min( 1.0, ( 1.0 - u ) * 10.0 ) *
                                std::pow( q * 1.0e6, -0.15 );
@@ -4889,8 +4888,8 @@ void Engine::renderMeteors( float *L, float *R, int n )
                 const double t = m.m_t - m.m_head;
                 if ( t < m.m_hold )
                 {   // an overdense trail: Fresnel's ripple as it forms, a slow fading, the wind's drift
-                    a = 1.0 + 0.4 * std::exp( -t / 0.25 ) * std::cos( 2.0 * 3.14159265358979 * 6.0 * std::sqrt( t ) ) +
-                        0.15 * std::sin( 2.0 * 3.14159265358979 * 0.7 * t );
+                    a = 1.0 + 0.4 * std::exp( -t / 0.25 ) * std::cos( TwoPiD * 6.0 * std::sqrt( t ) ) +
+                        0.15 * std::sin( TwoPiD * 0.7 * t );
                     f *= 1.0 + m.m_drift * t / m.m_hold;
                 }
                 else
@@ -4905,8 +4904,8 @@ void Engine::renderMeteors( float *L, float *R, int n )
                     if ( m.m_hold > 0.0 ) f *= 1.0 + m.m_drift;
                 }
             }
-            m.m_phase += 2.0 * 3.14159265358979 * f / fs;
-            if ( m.m_phase > 6.283185307179586 ) m.m_phase -= 6.283185307179586;
+            m.m_phase += TwoPiD * f / fs;
+            if ( m.m_phase > TwoPiD ) m.m_phase -= TwoPiD;
             const float v = m.m_amp * static_cast<float>( a * std::sin( m.m_phase ) );
             l += v * ( 1.0f - m.m_pan ) * 0.5f;
             r += v * ( 1.0f + m.m_pan ) * 0.5f;
@@ -4940,7 +4939,7 @@ void Engine::renderPrimordial( float *L, float *R, int n )
     for ( int layer = 0; layer < 2; ++layer )
     {
         const double u = std::fmod( m_primClock + 0.5 * layer, 1.0 );
-        const double s = std::sin( 3.14159265358979 * u );
+        const double s = std::sin( PiD * u );
         w[layer] = static_cast<float>( s * s );
         const double f1 = root * std::exp2( 2.0 * fall * ( 1.0 - u ) );
         for ( int b = 0; b < 6; ++b )
@@ -4949,7 +4948,7 @@ void Engine::renderPrimordial( float *L, float *R, int n )
             band.m_gain = bandFor( f1 * PrimRatio[b], q, fs, PrimHeight[b], band.m_b0, band.m_a1, band.m_a2 );
         }
         // the plateau: a one-pole low pass at half the first peak, its noise brought to PrimPlateau
-        const double a = std::exp( -2.0 * 3.14159265358979 * 0.5 * f1 / fs );
+        const double a = std::exp( -TwoPiD * 0.5 * f1 / fs );
         low[layer] = static_cast<float>( a );
         lowGain[layer] = static_cast<float>( PrimPlateau / std::sqrt( ( 1.0 - a ) / ( 1.0 + a ) ) * ( 1.0 - a ) );
     }
@@ -4995,14 +4994,14 @@ void Engine::renderRings( float *L, float *R, float *farL, float *farR, int n )
     if ( !m_clumpsSet )
     {   // the ring's clumps: each at its radius, somewhere round
         for ( RingClump &c : m_clumps )
-            c = RingClump{ 6.283185307179586 * m_skyRng.uniform(), m_skyRng.uniform(), 0.3f + 0.7f * m_skyRng.uniform() };
+            c = RingClump{ TwoPiD * m_skyRng.uniform(), m_skyRng.uniform(), 0.3f + 0.7f * m_skyRng.uniform() };
         m_clumpsSet = true;
     }
     // Kepler's shear: the outer edge once round in 150 s at Shear 0 and 15 s at 1; the inner edge eight times faster
     const double shear = std::clamp( static_cast<double>( cur( ParamIdE::RING_SHEAR ) ), 0.0, 1.0 );
-    const double outer = 6.283185307179586 / ( 150.0 - 135.0 * shear );
+    const double outer = TwoPiD / ( 150.0 - 135.0 * shear );
     for ( RingClump &c : m_clumps )
-        c.m_angle = std::fmod( c.m_angle + outer * std::pow( 0.25 + 0.75 * c.m_radius, -1.5 ) * dt, 6.283185307179586 );
+        c.m_angle = std::fmod( c.m_angle + outer * std::pow( 0.25 + 0.75 * c.m_radius, -1.5 ) * dt, TwoPiD );
     if ( level > 0.0f )
     {
         const double density = std::max( 0.5, static_cast<double>( cur( ParamIdE::RING_DENSITY ) ) );
@@ -5015,7 +5014,7 @@ void Engine::renderRings( float *L, float *R, float *farL, float *farR, int n )
         {
             m_ringWait += -std::log( std::max( 1.0e-6, static_cast<double>( m_skyRng.uniform() ) ) ) / density;
             // in a clump (Clumps of them) or anywhere round; its place heard: the side by the sine, behind farther
-            double angle = 6.283185307179586 * m_skyRng.uniform();
+            double angle = TwoPiD * m_skyRng.uniform();
             if ( m_skyRng.uniform() < clumps )
             {
                 float pick = m_skyRng.uniform() * total;
@@ -5046,9 +5045,9 @@ void Engine::renderRings( float *L, float *R, float *farL, float *farR, int n )
             {
                 const double f = f0 * RingRatio[m];
                 const double r =
-                    f < 0.45 * fs ? std::exp( -6.907755 / ( ring * std::pow( RingRatio[m], -0.7 ) * fs ) ) : 0.0;
-                h.m_cr[m] = static_cast<float>( r * std::cos( 2.0 * 3.14159265358979 * f / fs ) );
-                h.m_ci[m] = static_cast<float>( r * std::sin( 2.0 * 3.14159265358979 * f / fs ) );
+                    f < 0.45 * fs ? std::exp( -Ln1000D / ( ring * std::pow( RingRatio[m], -0.7 ) * fs ) ) : 0.0;
+                h.m_cr[m] = static_cast<float>( r * std::cos( TwoPiD * f / fs ) );
+                h.m_ci[m] = static_cast<float>( r * std::sin( TwoPiD * f / fs ) );
                 h.m_re[m] = amp * RingShare[m] * ( m_skyRng.uniform() < 0.5f ? -1.0f : 1.0f );
                 h.m_im[m] = 0.0f;
             }
@@ -5140,10 +5139,10 @@ void Engine::stepNight( float dt )
         for ( int k = 0; k < K; ++k )
         {
             const float  pos = static_cast<float>( k ) + 1.0f - m_rissetU;
-            const float  s = std::sin( 3.1415927f * pos / static_cast<float>( K ) );
+            const float  s = std::sin( Pi * pos / static_cast<float>( K ) );
             const float  w = s * s;
             const double ph = std::fmod( std::ldexp( m_rissetPhase, k ), 1.0 );
-            const float  bump = 0.5f - 0.5f * static_cast<float>( std::cos( 6.283185307179586 * ph ) );
+            const float  bump = 0.5f - 0.5f * static_cast<float>( std::cos( TwoPiD * ph ) );
             const float  b2 = bump * bump;
             sum += w * b2 * b2;   // sin^8: a pulse about a quarter of its period wide
             weight += w;
@@ -5256,14 +5255,14 @@ void Engine::stepNight( float dt )
                 auto gauss = [this]
                 {
                     const float u1 = std::max( 1.0e-6f, m_stormRng.uniform() ), u2 = m_stormRng.uniform();
-                    return std::sqrt( -2.0f * std::log( u1 ) ) * std::cos( 6.2831853f * u2 );
+                    return std::sqrt( -2.0f * std::log( u1 ) ) * std::cos( TwoPi * u2 );
                 };
                 const float rumble = cur( ParamIdE::THUNDER_RUMBLE );
                 T.m_strike = 1;
                 T.m_seed = static_cast<int>( m_stormRng.next() & 0x7FFFFFFF );
                 T.m_distance = std::clamp( 1000.0f * cur( ParamIdE::THUNDER_DISTANCE ) * std::exp( 0.4f * gauss() ),
                                            300.0f, 20000.0f );
-                T.m_azimuth = 6.2831853f * m_stormRng.uniform() - 3.1415927f;
+                T.m_azimuth = TwoPi * m_stormRng.uniform() - Pi;
                 T.m_height = 1500.0f + 2500.0f * m_stormRng.uniform();
                 T.m_energy = std::exp( 0.5f * gauss() );
                 T.m_tortuosity = 0.12f + 0.3f * rumble;
@@ -5386,13 +5385,13 @@ void Engine::stepRooms( float dt )
                     H.m_clear |= 1 << slot;
                     cv.m_haloHz[slot] = static_cast<float>( v.m_hz );
                     // where it is struck: the rim site nearest its direction
-                    const float a = std::fmod( static_cast<float>( v.m_note ) * 2.3999632f, 6.2831853f ) - 3.1415927f;
+                    const float a = std::fmod( static_cast<float>( v.m_note ) * 2.3999632f, TwoPi ) - Pi;
                     int         best = 0;
                     float       bestD = 1.0e9f;
                     for ( int k = 0; k < m_haloRimCount; ++k )
                     {
                         float d = std::fabs( m_haloRimAngle[static_cast<size_t>( k )] - a );
-                        d = std::min( d, 6.2831853f - d );
+                        d = std::min( d, TwoPi - d );
                         if ( d < bestD )
                         {
                             bestD = d;
@@ -5449,7 +5448,7 @@ void Engine::stepRooms( float dt )
         const float want = cur( ParamIdE::WAVE_ROOM );
         glide( m_roomLevel, want, 0.5f );
         constexpr float Cell = 0.1143f;   // m: the grid at 48 kHz, a Courant number of a half
-        const float     lambda = 343.0f * RoomDecim / ( static_cast<float>( m_cfg.m_sampleRate ) * Cell );
+        const float     lambda = SpeedOfSound * RoomDecim / ( static_cast<float>( m_cfg.m_sampleRate ) * Cell );
         W.m_on = ( ( want > 0.0f || m_roomLevel > 0.0f ) && lambda < 0.57f ) ? 1 : 0;
         if ( W.m_on )
         {
@@ -5481,8 +5480,8 @@ void Engine::stepRooms( float dt )
                 W.m_mirrorOn = mirror > 0.0f ? 1 : 0;
                 W.m_mirrorGain = MirrorShare * mirror * m_mirrorGovern;
                 {   // the recording's high pass (RBJ, Q 0.707) at the room's rate
-                    const double w = 2.0 * 3.14159265358979 * MirrorHighPass * RoomDecim / m_cfg.m_sampleRate;
-                    const double c = std::cos( w ), al = std::sin( w ) / ( 2.0 * 0.7071067811865476 ), a0 = 1.0 + al;
+                    const double w = TwoPiD * MirrorHighPass * RoomDecim / m_cfg.m_sampleRate;
+                    const double c = std::cos( w ), al = std::sin( w ) / ( 2.0 * SqrtHalfD ), a0 = 1.0 + al;
                     W.m_mirrorB0 = static_cast<float>( 0.5 * ( 1.0 + c ) / a0 );
                     W.m_mirrorA1 = static_cast<float>( -2.0 * c / a0 );
                     W.m_mirrorA2 = static_cast<float>( ( 1.0 - al ) / a0 );
@@ -5502,7 +5501,7 @@ void Engine::stepRooms( float dt )
                 const float radius = 0.35f * static_cast<float>( std::min( nx, ny ) );
                 for ( int k = 0; k < RoomMirrors; ++k )
                 {
-                    const float a = 6.2831853f * static_cast<float>( k ) / RoomMirrors;
+                    const float a = TwoPi * static_cast<float>( k ) / RoomMirrors;
                     const int   x =
                         std::clamp( static_cast<int>( std::lround( xl + radius * std::cos( a ) ) ), 1, nx - 2 );
                     const int y =
@@ -5555,14 +5554,14 @@ void Engine::stepRooms( float dt )
             for ( int k = 0; k < 12; ++k )
                 for ( int j = 0; j < 12; ++j )
                 {
-                    const double a = -6.283185307179586 * k * j / 12.0;
+                    const double a = -TwoPiD * k * j / 12.0;
                     hat[2 * k] += m_qwPsi[2 * j] * std::cos( a ) - m_qwPsi[2 * j + 1] * std::sin( a );
                     hat[2 * k + 1] += m_qwPsi[2 * j] * std::sin( a ) + m_qwPsi[2 * j + 1] * std::cos( a );
                 }
             for ( int k = 0; k < 12; ++k )
             {
                 double l = 0.0;
-                for ( int s : { 3, 4, 7 } ) l += 2.0 * std::cos( 6.283185307179586 * k * s / 12.0 );
+                for ( int s : { 3, 4, 7 } ) l += 2.0 * std::cos( TwoPiD * k * s / 12.0 );
                 const double ph = -l * w * dt, c = std::cos( ph ), sn = std::sin( ph );
                 const double re = hat[2 * k] * c - hat[2 * k + 1] * sn, im = hat[2 * k] * sn + hat[2 * k + 1] * c;
                 hat[2 * k] = re;
@@ -5573,7 +5572,7 @@ void Engine::stepRooms( float dt )
                 double re = 0.0, im = 0.0;
                 for ( int k = 0; k < 12; ++k )
                 {
-                    const double a = 6.283185307179586 * k * j / 12.0;
+                    const double a = TwoPiD * k * j / 12.0;
                     re += hat[2 * k] * std::cos( a ) - hat[2 * k + 1] * std::sin( a );
                     im += hat[2 * k] * std::sin( a ) + hat[2 * k + 1] * std::cos( a );
                 }
@@ -6226,7 +6225,7 @@ void Engine::renderBlock()
         cv.m_gain = gain * m_rissetGain;   // Risset's pulse (Phase 30), 1 when it is off
         if ( v.m_swellDb > 0.0f )   // Vary (plan M6): the note's slow swell; the card ramps the gain across the block
             cv.m_gain *= std::exp2( 0.16609640f * v.m_swellDb *
-                                    std::sin( 6.2831853f * v.m_swellHz * static_cast<float>( v.m_age ) + v.m_swellPhase ) );
+                                    std::sin( TwoPi * v.m_swellHz * static_cast<float>( v.m_age ) + v.m_swellPhase ) );
         // The layers' mixer (18.12.2026): the floor's voices or the cloud's (a guest's too), through the gain the card
         // ramps across the block -- so the halls and echoes on the card hear them fade as well.
         cv.m_gain *=
@@ -6399,7 +6398,7 @@ void Engine::renderBlock()
             }
             g.m_age += dtf;
             g.m_env = std::min( 1.0f, g.m_age / g.m_bloom ) *
-                      std::exp( -6.9077553f * std::max( 0.0f, g.m_age - g.m_bloom ) / g.m_life );
+                      std::exp( -Ln1000 * std::max( 0.0f, g.m_age - g.m_bloom ) / g.m_life );
             if ( g.m_hasNext && ( g.m_fade <= 0.0f || ( g.m_age > g.m_bloom && g.m_env < 1.0e-4f ) ) )
             {   // it has made room (its last block ended at nothing): the waiting ghost begins in its place
                 g.m_base = g.m_nextBase;
@@ -6683,10 +6682,10 @@ void Engine::renderBlock()
                 L.m_steps = 1;
                 m_pictureTime += ( 0.01 + 0.5 * static_cast<double>( rate ) * rate ) * dt;
                 m_pictureAngle +=
-                    2.0 * 3.14159265358979 * static_cast<double>( cur( ParamIdE::LIFE_TURN ) ) / 60.0 * dt;
+                    TwoPiD * static_cast<double>( cur( ParamIdE::LIFE_TURN ) ) / 60.0 * dt;
                 m_pictureSeconds += dt;
                 m_pictureAngle =
-                    std::remainder( m_pictureAngle, 2.0 * 3.14159265358979 * 60.0 );   // whole turns away, kept small
+                    std::remainder( m_pictureAngle, TwoPiD * 60.0 );   // whole turns away, kept small
                 L.m_time = static_cast<float>( std::fmod( m_pictureTime, 4096.0 ) );
                 L.m_angle = static_cast<float>( m_pictureAngle );
                 L.m_seconds = static_cast<float>( std::fmod( m_pictureSeconds, 600000.0 ) );
@@ -6694,7 +6693,7 @@ void Engine::renderBlock()
                 L.m_character = std::clamp( cur( ParamIdE::LIFE_CHARACTER ), 0.0f, 1.0f );
                 L.m_drops = static_cast<float>( ( 0.5 + 30.0 * static_cast<double>( rate ) * rate ) * dt /
                                                 ( LifeW * LifeH ) );   // drops a second, over every cell
-                L.m_turnStep = static_cast<float>( 2.0 * 3.14159265358979 *
+                L.m_turnStep = static_cast<float>( TwoPiD *
                                                    static_cast<double>( cur( ParamIdE::LIFE_TURN ) ) / 60.0 * dt );
             }
             else if ( L.m_mode == LifeModeE::ISLANDS )
@@ -6908,9 +6907,9 @@ void Engine::renderBlock()
         b.m_on = cur( ParamIdE::BINAURAL ) >= 0.5f ? 1 : 0;
         b.m_span = cur( ParamIdE::BINAURAL_SPAN );
         b.m_height = cur( ParamIdE::BINAURAL_HEIGHT );
-        m_binAngle += 6.2831853f * cur( ParamIdE::BINAURAL_ORBIT ) * dtf;
-        if ( m_binAngle > 3.14159265f ) m_binAngle -= 6.2831853f;
-        if ( m_binAngle < -3.14159265f ) m_binAngle += 6.2831853f;
+        m_binAngle += TwoPi * cur( ParamIdE::BINAURAL_ORBIT ) * dtf;
+        if ( m_binAngle > Pi ) m_binAngle -= TwoPi;
+        if ( m_binAngle < -Pi ) m_binAngle += TwoPi;
         b.m_angle = m_binAngle - m_headYaw;   // the head's turn held off (Phase 30, the headset)
         SpectralEcho &se = m_cloud.spectralEcho();
         const bool    on = cur( ParamIdE::SPEC_MIX ) > 0.0f ||
@@ -6939,7 +6938,7 @@ void Engine::renderBlock()
         me.m_keep = std::pow( 10.0f, -6.0f * hopS / std::max( cur( ParamIdE::MELT_TIME ), 0.1f ) );
         me.m_widen = spread * 0.693147f * std::sqrt( hopS );
         me.m_pull = 1.0f - std::exp( -2.0f * spread * hopS );
-        me.m_detune = ( 0.1f + 0.4f * std::min( spread, 1.0f ) ) * 6.2831853f / static_cast<float>( MeltN );
+        me.m_detune = ( 0.1f + 0.4f * std::min( spread, 1.0f ) ) * TwoPi / static_cast<float>( MeltN );
     }
 
     // 5. The GPU: near and far, left and right, the modal hall and the spectral echo.
@@ -7249,7 +7248,7 @@ void Engine::renderBlock()
         const float fc = cur( ParamIdE::FAR_LOWCUT );
         if ( fc > 21.0f )
         {
-            m_farLp[0].setQ( fc, 0.7071f, static_cast<float>( m_cfg.m_sampleRate ) );
+            m_farLp[0].setQ( fc, SqrtHalf, static_cast<float>( m_cfg.m_sampleRate ) );
             m_farLp[1].copyCoefficients( m_farLp[0] );
             for ( int s = 0; s < G; ++s )
             {

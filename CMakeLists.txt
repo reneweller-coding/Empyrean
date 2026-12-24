@@ -182,6 +182,11 @@ if(ADDITIV_BUILD_TOOLS)
         # copied from Noctuary, its home of record. The copy in Core must be what Tools/family/sync_brain.py writes.
         add_test(NAME brain_in_sync COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/Tools/family/sync_brain.py"
                  --check "${CMAKE_SOURCE_DIR}/Core/include/additiv/ClusterBrain.h" --product additiv)
+        # What the family shares (24.12.2026): the files Tools/family/sync_shared.py copies from their one home, and the
+        # values of Constants.h (sample rate, reference pitch, pi), written nowhere else. A second each.
+        add_test(NAME shared_in_sync COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/Tools/family/sync_shared.py"
+                 --check)
+        add_test(NAME constants_once COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/Tools/family/check_constants.py")
         # Noctuary's near layer (29.11.2026): Core/near must be Noctuary's files byte for byte (Tools/family/sync_near.py),
         # checked where Noctuary's repository stands beside this one (the family's working folder).
         if(EXISTS "${CMAKE_SOURCE_DIR}/../AmbientSynth/Core/src/Voice.cpp")
