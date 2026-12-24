@@ -408,6 +408,7 @@ public:
     unsigned layerMuteMask() const { return m_mixMute.load( std::memory_order_relaxed ); }
     /** @return the solo mask setLayerMix() was last given (bit k: layer k soloed) */
     unsigned layerSoloMask() const { return m_mixSolo.load( std::memory_order_relaxed ); }
+    static constexpr double FloorWaitSec = 45.0;   ///< s: the longest wait of a foundation that would rub
     static constexpr double MixFadeSec = 0.1;   ///< s: a layer's fade when it is muted, soloed or let go
 
     /**
@@ -1327,6 +1328,7 @@ private:
     float  m_fifthOver = 0.0f;           ///< s the fifth's target has stood over 0.02
     float  m_octaveOver = 0.0f;          ///< s the octave's
     double m_fifthClear = 0.0;           ///< on Breath's clock: when the fifth may sound again after a rub
+    double m_floorWaitFrom = -1.0;       ///< on Breath's clock: since when the foundation waits for the music, -1: not
     float  m_spreadDeliver5 = 0.0f;   ///< the fifth voice's envelope against the foundation's (what it can take over)
     float  m_spreadDeliver8 = 0.0f;   ///< the octave voice's
     /**
@@ -1349,14 +1351,16 @@ private:
      */
     int spreadNote( int want, int semis ) const;
     /**
-     * @brief Whether a note that sounds, or sounds out within 22 dB of its peak, rubs with the foundation's fifth.
+     * @brief Whether a note that sounds, or sounds out within 22 dB of its peak, rubs with a note of the floor.
      *
      * A rub is a semitone, a minor ninth or a mistuned unison: 15 .. 150 or 1225 .. 1350 cents apart. The foundation's
      * own voices do not count.
-     * @param[in] note  the fifth's note
+     * @param[in] note  the floor's note, -1 for none
      * @return true if one does
      */
-    bool fifthRubs( int note ) const;
+    bool floorRubs( int note ) const;
+    /** @brief The foundation's note as the root asks for it now. @return the MIDI note, -1 without a foundation */
+    int wantedFoundation() const;
     /** @brief The root the foundation stands on: the conductor's, or the pitch class Pedal holds. @return a MIDI note or pitch class (only its class counts) */
     int floorRoot() const { return m_pedalPc >= 0 ? m_pedalPc : m_brain.root(); }
     /**

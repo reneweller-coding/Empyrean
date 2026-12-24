@@ -1605,10 +1605,26 @@ int Engine::audibleFoundation( int f ) const
     return f;
 }
 
+int Engine::wantedFoundation() const
+{
+    return m_bp.m_on && m_foundation > 0.0f ? audibleFoundation( foundationNote( floorRoot(), m_foundationLow ) ) : -1;
+}
+
 void Engine::updateFoundation()
 {
-    const int want =
-        m_bp.m_on && m_foundation > 0.0f ? audibleFoundation( foundationNote( floorRoot(), m_foundationLow ) ) : -1;
+    int want = wantedFoundation();
+    // A root that moves waits for the music over it (24.12.2026): while a note of the chord before would rub with the
+    // new foundation and does not with the old one, the old one stays, at most FloorWaitSec. The conductors know both
+    // (hearFloor() in stepConductors()), so nothing new comes that would keep it waiting.
+    if ( want >= 0 && m_foundationNote >= 0 && std::abs( want - m_foundationNote ) % 12 != 0 &&
+         !floorRubs( m_foundationNote ) &&
+         ( floorRubs( want ) || ( m_spreadOctaveHold && floorRubs( spreadNote( want, 12 ) ) ) ) )
+    {
+        if ( m_floorWaitFrom < 0.0 ) m_floorWaitFrom = m_breathClock;
+        if ( m_breathClock - m_floorWaitFrom < FloorWaitSec ) want = m_foundationNote;
+    }
+    else
+        m_floorWaitFrom = -1.0;
     // Beside it (Phase 32): the sub octave and the fifth. The sub a period of the scale under the foundation, and only
     // where it can be heard (30.11.2026: never under FoundationMinHz -- Tritave Series' sub, a tritave under its
     // foundation, had sounded at 16 Hz).
@@ -1634,7 +1650,7 @@ void Engine::updateFoundation()
     // it -- the E over a foundation gone to A, under the F of the chord before -- and that was nine tenths of the
     // semitones and minor ninths heard in the instrument. While a note rubs with it the foundation stands alone (Spread
     // gives it the power back), and for a second after.
-    if ( fifth >= 0 && fifthRubs( fifth ) ) m_fifthClear = m_breathClock + 1.0;
+    if ( fifth >= 0 && floorRubs( fifth ) ) m_fifthClear = m_breathClock + 1.0;
     if ( m_breathClock < m_fifthClear ) fifth = -1;
     holdFloorVoice( m_floorFifthNote, fifth, 3 );
     holdFloorVoice( m_floorOctaveNote, want >= 0 && m_spreadOctaveHold ? spreadNote( want, 12 ) : -1, 4 );
@@ -1696,8 +1712,9 @@ void Engine::holdFloorVoice( int &note, int want, int role )
     note = want;
 }
 
-bool Engine::fifthRubs( int note ) const
+bool Engine::floorRubs( int note ) const
 {
+    if ( note < 0 ) return false;
     const double at = frequencyOf( note );
     if ( !( at > 0.0 ) ) return false;
     auto rubs = [at]( double hz )
@@ -2684,6 +2701,7 @@ void Engine::purge()
     m_spreadFifthHold = m_spreadOctaveHold = false;
     m_fifthOver = m_octaveOver = 0.0f;
     m_fifthClear = 0.0;
+    m_floorWaitFrom = -1.0;
     // Notes not yet due belong to what was silenced -- unless one was played after the panic and wakes the instrument.
     if ( !m_resumeLater ) m_pending.clear();
     // The conductors: no note of theirs sounds any more; their roots and their dice stay (reset() would begin the
@@ -5729,6 +5747,20 @@ void Engine::stepConductors( double dt )
         }
     }
     m_brain.hearAlso( m_jamHeard, m_jamHeardCount );
+    // Both hear the floor they stand on (24.12.2026): the foundation and its octave as they sound, and as the root wants
+    // them -- a minor second or ninth over either is out. (The fifth gives way by itself, updateFoundation().)
+    double floorHz[ClusterBrain::FloorMax];
+    auto   hearFloor = [this, &floorHz]( ClusterBrain &brain )
+    {
+        const int want = wantedFoundation();
+        const int notes[] = { m_foundationNote, m_floorOctaveNote, want,
+                              want >= 0 && m_spreadOctaveHold ? spreadNote( want, 12 ) : -1 };
+        int       n = 0;
+        for ( int note : notes )
+            if ( note >= 0 ) floorHz[n++] = frequencyOf( note );
+        brain.hearFloor( floorHz, n );
+    };
+    hearFloor( m_brain );
     // Under a near sequence the first conductor takes twice as long between its events (Noctuary's bpSlow).
     const BrainParams *bpNow = &m_bp;
     BrainParams        bpSlow;
@@ -5767,6 +5799,7 @@ void Engine::stepConductors( double dt )
     m_brain2.listenTo( &m_brain, freqOf );
     m_brain2.followFrame( &m_brain );   // the second conductor keeps to the first one's chord (25.11.2026)
     m_brain2.hearAlso( m_jamHeard, m_jamHeardCount );
+    hearFloor( m_brain2 );
     m_brain2.update( dt, m_bp2, -1, freqOf2,
                      [this]( const BrainEvent &e )
                      {

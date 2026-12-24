@@ -6717,6 +6717,85 @@ int main( int argc, char **argv )
                     kept, away, still, back ) );
     }
 
+    // 138. The conductor hears the floor (24.12.2026): with the foundation's G2 handed to it no note of two hours is a
+    //      minor second or ninth over it, without there are some. And a foundation whose root moves waits for a key it
+    //      would rub with: C under a held G#, the root sent to G -- it stays on C; the key let go, it goes.
+    if ( wanted( 138, "The conductor hears the foundation, and it waits for the music (24.12.2026)" ) )
+    {
+        auto freqOf = []( int n ) { return 440.0 * std::pow( 2.0, ( n - 69 ) / 12.0 ); };
+        int  rubs[2] = { 0, 0 }, notes[2] = { 0, 0 };
+        for ( int with = 0; with < 2; ++with )
+            for ( std::uint64_t seed = 1; seed <= 4; ++seed )
+            {
+                ClusterBrain b;
+                BrainParams  p;
+                p.m_on = true;
+                p.m_consonance = 0.6f;
+                p.m_low = 48;
+                p.m_high = 72;
+                b.reset( seed, 43 );
+                const double floor[2] = { freqOf( 31 ), freqOf( 43 ) };
+                for ( double t = 0.0; t < 1800.0; t += 0.05 )
+                {
+                    b.setRoot( 43 );
+                    b.hearFloor( floor, with ? 2 : 0 );
+                    b.update( 0.05, p, -1, freqOf,
+                              [&]( const BrainEvent &e )
+                              {
+                                  if ( e.m_type != BrainEvent::TypeE::NOTE_ON ) return;
+                                  ++notes[with];
+                                  rubs[with] += e.m_note == 44 || e.m_note == 56;
+                              } );
+                }
+            }
+        check( rubs[0] > 0 && rubs[1] == 0 && notes[1] > notes[0] * 8 / 10,
+               "conductor: no minor second or ninth over the foundation it hears",
+               fmt( "deaf to it %d of %d notes, hearing it %d of %d", rubs[0], notes[0], rubs[1], notes[1] ) );
+
+        static int floorNote = -1;   // the foundation's note while it sounds
+        floorNote = -1;
+        Engine::M_NoteTrace = []( double, int note, int source, bool on, double )
+        {
+            if ( source != 4 ) return;
+            if ( on ) floorNote = note;
+            else if ( floorNote == note ) floorNote = -1;
+        };
+        auto    held = std::make_unique<Engine>();
+        Engine &e = *held;
+        e.setParam( ParamIdE::SCALE, 0.0f );
+        e.setParam( ParamIdE::ROOT_NOTE, 0.0f );
+        e.setParam( ParamIdE::BRAIN_FOUNDATION, 0.7f );
+        e.setParam( ParamIdE::FLOOR_FIFTH, 0.0f );
+        e.setParam( ParamIdE::FLOOR_SPREAD, 0.0f );
+        e.setParam( ParamIdE::FLOOR_SUB, 0.0f );
+        e.setParam( ParamIdE::BRAIN_DENSITY, 1.0f );
+        e.setParam( ParamIdE::AUTO_RATE, 60.0f );
+        e.setParam( ParamIdE::RELEASE, 0.5f );
+        e.setJamRoot( 0 );
+        const bool opened = openOffline( e, true, 138 );
+        int        at = -1, waits = -1, goes = -1;
+        if ( opened )
+        {
+            for ( int k = 0; k < 20 && floorNote < 0; ++k ) (void)render( e, 1.0 );
+            at = floorNote;
+            // the G nearest under the C, and the G# a semitone over it and over its octave: one of them rubs wherever
+            // audibleFoundation() puts the G
+            for ( int k : { 32, 44, 56 } ) e.noteOn( k, 0.8f, 0 );
+            (void)render( e, 1.0 );
+            e.setJamRoot( 7 );
+            (void)render( e, 5.0 );
+            waits = floorNote;
+            for ( int k : { 32, 44, 56 } ) e.noteOff( k, 0 );
+            (void)render( e, 5.0 );
+            goes = floorNote;
+        }
+        Engine::M_NoteTrace = nullptr;
+        if ( !opened ) return 1;
+        check( at >= 0 && at % 12 == 0 && waits == at && goes >= 0 && goes % 12 == 7,
+               "floor: the foundation waits for a note it would rub with",
+               fmt( "on key %d; the root gone to G under a held G#: %d; let go: %d", at, waits, goes ) );
+    }
+
     finishTest();
     if ( g_sel.m_list ) return 0;
     for ( size_t r = 0; r < g_sel.m_only.size(); ++r )
