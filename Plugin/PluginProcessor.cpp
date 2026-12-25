@@ -131,6 +131,9 @@ AdditivProcessor::AdditivProcessor()
         m_cameBack = m_back != nullptr;
     }
     startTimerHz( 30 );
+    m_cues = std::make_unique<frame::ScoreCues>( frame::ScoreCues::Host{
+        App, "/phos", [this]( frame::ScoreCues::Now &now ) { fillScore( now ); },
+        [this]( bool on ) { m_engine.setScoreMeters( on ); } } );
 }
 
 void AdditivProcessor::openDesk()
@@ -299,8 +302,22 @@ void AdditivProcessor::pollHeadset()
     if ( e.m_next ) choosePreset( ( currentPreset() + 1 ) % additiv::numPresets() );
 }
 
+void AdditivProcessor::fillScore( frame::ScoreCues::Now &now )
+{
+    now.m_root = ( ( m_engine.brainRoot() % 12 ) + 12 ) % 12;
+    now.m_tuning = additiv::ScaleNames[std::clamp( juce::roundToInt( value( static_cast<int>( ParamIdE::SCALE ) ) ), 0,
+                                             additiv::NumScaleChoices - 1 )];
+    const int preset = currentPreset();
+    now.m_scene = m_currentUser.isNotEmpty() ? m_currentUser
+                  : preset >= 0              ? juce::String::fromUTF8( additiv::preset( preset ).m_name )
+                                             : juce::String();
+    now.m_count = m_engine.scoreNotes( now.m_notes, additiv::ScoreHeardMost );
+    m_engine.scoreLayers( now.m_layers );
+}
+
 AdditivProcessor::~AdditivProcessor()
 {
+    m_cues.reset();   // first: it asks the engine
     m_engine.release();
 }
 
@@ -1790,6 +1807,7 @@ void AdditivProcessor::processBlock( juce::AudioBuffer<float> &buffer, juce::Mid
         R = m_spare.getWritePointer( 0 );
     }
     m_engine.process( L, R, n );
+    m_cues->alive();   // a visualiser is told what sounds only while something does
     m_desk->process( L, R, n );   // last of all: the tape, quiet listening, the night's curve, the sleep timer
     {   // the meters' peaks, the larger kept until its reader takes them
         float pl = 0.0f, pr = 0.0f;

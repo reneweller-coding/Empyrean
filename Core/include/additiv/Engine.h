@@ -40,6 +40,7 @@
 #include "additiv/Morph.h"
 #include "additiv/NearLayer.h"
 #include "additiv/Params.h"
+#include "additiv/ScoreNotes.h"
 #include "additiv/Sea.h"
 #include "additiv/Tuning.h"
 
@@ -977,6 +978,39 @@ public:
         v.m_tune = m_viewTune[static_cast<size_t>( i )].load( std::memory_order_relaxed );
         return v;
     }
+
+    /** @brief The parts of the sound a visualiser is told about (scoreLayers()), in the protocol's order. */
+    enum ScorePartE
+    {
+        SCORE_CONDUCTOR = 0,   ///< the first conductor's voices
+        SCORE_SECOND,          ///< the second's
+        SCORE_KEYS,            ///< the played notes
+        SCORE_NEAR,            ///< the near layer
+        SCORE_FOUNDATION,      ///< the foundation's voices: the floor
+        SCORE_WORLD,           ///< the world on the card: chimes, weather, the night
+        SCORE_SPACE,           ///< the sounds of space
+        SCORE_PARTS            ///< how many there are
+    };
+    /**
+     * @brief Listens to the parts of the sound for scoreLayers(), or stops. Any thread. It changes not a sample; while it
+     *        is off it costs nothing.
+     * @param[in] on  whether to listen
+     */
+    void setScoreMeters( bool on ) { m_scoreOn.store( on, std::memory_order_relaxed ); }
+    /**
+     * @brief The notes that sound, for a visualiser (25.12.2026, ScoreNotes.h): the cloud's voices and the near layer's.
+     *        The memory's ghosts are echoes of notes that were said, so they are left out. Any thread.
+     * @param[out] out   receives them
+     * @param[in]  most  room in out
+     * @return how many were written
+     */
+    int scoreNotes( ScoreNote *out, int most ) const;
+    /**
+     * @brief The parts of the sound as they stand, for the same: the voices' together as they came from the card, shared
+     *        out by their notes, the others each by itself.
+     * @param[out] out  receives ScoreLayers entries
+     */
+    void scoreLayers( ScoreLayer *out ) const;
 
     /**
      * @brief The partials as the picture draws them: every SnapStride-th partial of every voice (and
@@ -2516,6 +2550,13 @@ private:
     std::array<std::atomic<float>, MaxViewVoices> m_viewSlide{};      ///< its MPE slide
     std::array<std::atomic<float>, MaxViewVoices> m_viewBend{};       ///< its MPE bend, semitones
     std::array<std::atomic<float>, MaxViewVoices> m_viewTune{};       ///< Self-Tune's pull on it, cents
+    std::array<std::atomic<float>, MaxViewVoices> m_scoreGain{};      ///< how loud it is, 1 at a voice's full level
+    std::array<std::atomic<std::uint32_t>, MaxViewVoices> m_scoreBorn{};   ///< notes it has begun
+    std::array<std::atomic<bool>, MaxViewVoices>  m_scoreGround{};    ///< it is the foundation's
+    std::atomic<bool>  m_scoreOn{ false };        ///< a visualiser listens (setScoreMeters)
+    ScoreMeter         m_scoreVoices;             ///< all of the cloud's voices, as they come from the card
+    ScoreMeter         m_scoreMeter[SCORE_PARTS];   ///< the near layer's, the world's and space's (the others unused)
+    std::vector<float> m_scoreWas[4];             ///< the planes before a part joined them (near, far; left, right)
     std::array<std::atomic<float>, 48>
                        m_viewScale{};             ///< the scale folded into an octave, cents over the root (scaleCents)
     std::atomic<int>   m_viewScaleCount{ 0 };     ///< how many

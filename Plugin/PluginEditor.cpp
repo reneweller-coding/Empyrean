@@ -152,7 +152,7 @@ static void findParamPages( juce::Component *c, std::vector<ParamPage *> &out );
 
 AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEditor( proc ), m_proc( proc )
 {
-    setLookAndFeel( &m_lnf );
+    setLookAndFeel( &m_house->m_look );
     m_actions.m_learn = [this]( int id ) { m_proc.learn( id ); };
     m_actions.m_controllerFor = [this]( int id ) { return m_proc.controllerFor( id ); };
     m_actions.m_forget = [this]( int id ) { m_proc.forget( id ); };
@@ -1486,6 +1486,15 @@ void AdditivEditor::shootStep()
     }
     if ( m_shotPrefix.isEmpty() || ++m_shotTick < start || ( m_shotTick - start ) % 3 != 0 ) return;
     const int t = ( m_shotTick - start ) / 3;
+    if ( t == 1 && juce::SystemStats::getEnvironmentVariable( "ADDITIV_SHOT_MENU", {} ).isNotEmpty() )
+    {   // ADDITIV_SHOT_MENU: the settings' menu over the first page as well, as <prefix>-Menu.png (25.12.2026)
+        const juce::File f( m_shotPrefix + "-Menu.png" );
+        f.deleteFile();
+        juce::FileOutputStream out( f );
+        if ( out.openedOk() )
+            juce::PNGImageFormat().writeImageToStream(
+                frame::settingsPicture( *this, m_settings, [this] { showSettings(); }, m_proc.desk() ), out );
+    }
     if ( t == 1 && m_mixer != nullptr && m_mixer->getContentComponent() != nullptr )
     {
         juce::Component      &c = *m_mixer->getContentComponent();
@@ -2367,6 +2376,7 @@ void AdditivEditor::showSettings()
     {   // Phase 30: the head and the hands in the cloud
         h.addItem( m_proc.pose().statusText(), false, false, nullptr );
     };
+    m.m_cueStatus = [this] { return m_proc.cueStatus(); };   // notes and layers for a visualiser (ScoreCues.h)
     m.m_jamStatus = [this] { return m_proc.jamStatus(); };   // the family jam: Off, Lead, Follow
     m.m_jamHear = true;                                      // and "Hear leader" (plan E3)
     m.m_keys = frame::NightDesk::keysText() + frame::keysText();

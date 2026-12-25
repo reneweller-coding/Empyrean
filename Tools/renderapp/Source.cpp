@@ -188,11 +188,23 @@ std::vector<std::string> neverAgain()
 }
 
 /**
- * @brief How long a rendering of a journey lasts: its dwells as the seed draws them, for so many passes (one for a
- *        journey that does not cycle) -- exactly what the rendering then writes.
+ * @brief A journey as a rendering plays it: it begins again only when several passes are asked for.
+ * @param[in] journey  the journey, whatever it says of its end itself
+ * @param[in] passes   how many times it is played
+ * @return it
+ */
+additiv::Journey forPasses( additiv::Journey journey, int passes )
+{
+    journey.m_cyclic = passes > 1;
+    return journey;
+}
+
+/**
+ * @brief How long a rendering of a journey lasts: its dwells as the seed draws them, for so many passes -- exactly what
+ *        the rendering then writes.
  * @param[in] journey  the journey
  * @param[in] seed     the dice (JourneyPlayer's)
- * @param[in] passes   passes of a cyclic journey (at least one)
+ * @param[in] passes   how many times it is played (at least one)
  * @param[in] skip     the presets passed over (neverAgain)
  * @return seconds
  */
@@ -200,8 +212,8 @@ double lengthOf( const additiv::Journey &journey, std::uint64_t seed, int passes
 {
     additiv::JourneyPlayer p;
     p.setSkip( skip );
-    p.start( journey, seed );
-    const int            steps = p.playedSteps() * ( journey.m_cyclic ? std::max( passes, 1 ) : 1 );
+    p.start( forPasses( journey, passes ), seed );
+    const int            steps = p.playedSteps() * std::max( passes, 1 );
     additiv::JourneyStep st;
     double               fade = 0.0, total = 0.0;
     if ( !p.advance( 0.0, st, fade ) ) return 0.0;
@@ -226,7 +238,7 @@ public:
      */
     JourneyRendering( const additiv::Journey &journey, const renderkit::Request &r, std::uint64_t seed,
                       juce::String &why )
-        : m_journey( journey ), m_own( ownPresets() ), m_skip( neverAgain() )
+        : m_journey( forPasses( journey, r.option( "passes" ) + 1 ) ), m_own( ownPresets() ), m_skip( neverAgain() )
     {
         m_seed = seed;
         m_passes = r.option( "passes" ) + 1;
@@ -235,11 +247,11 @@ public:
         m_engine = std::make_unique<additiv::Engine>();   // on the heap: it is large
         m_engine->setRealtime( false );
         m_player.setSkip( m_skip );
-        m_player.start( journey, seed );
+        m_player.start( m_journey, seed );
         additiv::JourneyStep st;
         double               glide = 0.0;
         if ( m_player.advance( 0.0, st, glide ) )
-            m_keyed = applyStep( *m_engine, journey, st, m_player.step(), glide, true, false, m_own );
+            m_keyed = applyStep( *m_engine, m_journey, st, m_player.step(), glide, true, false, m_own );
         m_step = st.m_preset;
         additiv::EngineConfig c;
         c.m_sampleRate = SampleRate;
@@ -295,13 +307,13 @@ public:
     }
     /**
      * @brief The journey's time line: every step a new section for Kaleidoscope -- the first an intro, the fade over the
-     *        end an outro -- and a chapter with its preset's name, the pass named when a cyclic journey goes round more
-     *        than once; drawn as the rendering draws them (the same dice).
+     *        end an outro -- and a chapter with its preset's name, the pass named when it is played more than
+     *        once; drawn as the rendering draws them (the same dice).
      * @param[out] sheet  receives it
      */
     void timeline( renderkit::CueSheet &sheet ) const override
     {
-        const int              passes = m_journey.m_cyclic ? std::max( m_passes, 1 ) : 1;
+        const int              passes = std::max( m_passes, 1 );
         additiv::JourneyPlayer p;
         p.setSkip( m_skip );
         p.start( m_journey, m_seed );
@@ -320,6 +332,13 @@ public:
         if ( m_fade > 0.0 ) sheet.section( std::max( 0.0, m_seconds - m_fade ), "Outro", 0.2 );
     }
 
+    void listen() override { m_engine->setScoreMeters( true ); }
+    int sounding( additiv::ScoreNote *notes, int most, additiv::ScoreLayer *layers ) override
+    {
+        m_engine->scoreLayers( layers );
+        return m_engine->scoreNotes( notes, most );
+    }
+
 private:
     additiv::Journey                 m_journey;         ///< the journey
     std::map<std::string, OwnPreset> m_own;             ///< the player's presets
@@ -327,7 +346,7 @@ private:
     std::unique_ptr<additiv::Engine> m_engine;          ///< the instrument offline
     additiv::JourneyPlayer           m_player;          ///< the journey's clock
     std::uint64_t                    m_seed = 1;        ///< its dice
-    int                              m_passes = 1;      ///< passes of a cyclic journey
+    int                              m_passes = 1;      ///< how many times it is played
     double                           m_seconds = 0.0;   ///< the length
     double                           m_fade = 0.0;      ///< the fade over the end, s
     double                           m_time = 0.0;      ///< s rendered
@@ -407,8 +426,7 @@ public:
     {
         renderkit::Option passes{ "passes",
                                   "Passes",
-                                  "How many times a cyclic journey goes round (one that does not cycle "
-                                  "plays once).",
+                                  "How many times the journey is played, one pass after the other.",
                                   {},
                                   0,
                                   true };
@@ -439,10 +457,6 @@ public:
             renderkit::nightCurveOption()
         };
     }
-    bool applies( const renderkit::Item &item, const juce::String &key ) const override
-    {
-        return key != "passes" || journey( item )->m_cyclic;
-    }
     double length( const renderkit::Item &item, const renderkit::Request &r ) override
     {
         return lengthOf( *journey( item ), renderkit::seedFor( item, r ), r.option( "passes" ) + 1, neverAgain() );
@@ -458,11 +472,11 @@ public:
         }
         juce::String s;
         s << juce::String( static_cast<int>( j->m_steps.size() ) ) << " steps"
-          << ( j->m_cyclic ? ", cyclic" : ", once through" ) << "\n"
+          << "\n"
           << "A pass: " << renderkit::clockText( shortest ) << " .. " << renderkit::clockText( longest ) << " (about "
           << renderkit::clockText( j->meanLength() ) << ")";
         const int passes = r.option( "passes" ) + 1;
-        if ( j->m_cyclic && passes > 1 ) s << "\n" << juce::String( passes ) << " passes";
+        if ( passes > 1 ) s << "\n" << juce::String( passes ) << " passes";
         return s;
     }
     std::unique_ptr<renderkit::Rendering> open( const renderkit::Item &item, const renderkit::Request &r,

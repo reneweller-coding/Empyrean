@@ -22,6 +22,8 @@
  */
 #pragma once
 
+#include "additiv/ScoreNotes.h"
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -199,12 +201,28 @@ public:
     /** @return the notes begun since the reset (any thread) */
     int notesBegun() const { return m_notesView.load( std::memory_order_relaxed ); }
     /**
+     * @brief The notes that sound, for a visualiser (25.12.2026, ScoreNotes.h). Any thread.
+     * @param[out] out   receives them, their slots from 0
+     * @param[in]  most  room in out
+     * @return how many
+     */
+    int scoreNotes( ScoreNote *out, int most ) const;
+    /**
      * @brief The source the running event plays, for the tests and the logs: a held event's own, else the parameters'.
      * @return the source type (fore_type's choice), -1 when no event runs
      */
     int eventSource() const { return m_sourceView.load( std::memory_order_relaxed ); }
 
 private:
+    /** @brief A voice as scoreNotes() shows it, written once a block. */
+    struct ScoreView
+    {
+        std::atomic<float>         m_hz{ 0.0f };     ///< what it sounds at, 0 silent
+        std::atomic<float>         m_gain{ 0.0f };   ///< how loud
+        std::atomic<std::uint32_t> m_born{ 0 };      ///< which of its notes
+        std::atomic<int>           m_kind{ 0 };      ///< 0 a Note, 1 a Phrase, 2 a sequence step, 3 a ghost
+    };
+    std::array<ScoreView, Voices> m_scoreView;   ///< the voices
     struct Impl;
     std::unique_ptr<Impl> m_impl;                ///< Noctuary's objects (NearLayer.cpp)
     std::atomic<float>    m_guardFade{ 0.0f };   ///< the night guard's row: seconds of fade-in

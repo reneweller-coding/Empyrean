@@ -12,6 +12,7 @@
 
 #include "Jam.h"
 #include "NightDesk.h"
+#include "ScoreCues.h"
 #include "Pose.h"
 #include "Relaunch.h"
 
@@ -769,6 +770,8 @@ public:
 
     /** @brief The family jam's line for the settings menu. @return who leads, who follows, what is heard */
     juce::String jamStatus() const { return m_jam.status(); }
+    /** @brief The score cues for a visualiser (ScoreCues.h). @return their state for the settings' menu */
+    juce::String cueStatus() const { return m_cues != nullptr ? m_cues->status() : juce::String( "off" ); }
     /** @brief Why the GPU engine did not open, for the status line. @return the reason, empty when it runs */
     juce::String engineError() const
     {
@@ -826,6 +829,8 @@ private:
      * @pre called on the message thread
      */
     void timerCallback() override;
+    /** @brief What the instrument plays, for the visualiser. @param[out] now  receives it */
+    void fillScore( frame::ScoreCues::Now &now );
     /** @brief Scene (20.10.2026, Scene.h): a newly chosen scene sets its knobs; not after a preset or a state load. */
     void sceneTick();
     int    m_scene = 0;               ///< the scene the knobs were last set to (or loaded with)
@@ -982,6 +987,8 @@ private:
      * @pre called on the audio thread
      */
     bool mpeController( int ch, int cc, int value );
+
+    std::unique_ptr<frame::ScoreCues> m_cues;   ///< the score cues for a visualiser: last, it asks all the others
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR( AdditivProcessor )
 };

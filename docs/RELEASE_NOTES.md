@@ -1,5 +1,18 @@
 # Release notes
 
+## 1.7.0: every journey has an end, and the pictures see each note
+
+- **A journey has an end.** The built-in journeys went round until somebody stopped them. Now a night ends with its last
+  step, as in Zodiacal: the sleep timer can follow it, and the night's curve knows when it is morning; the last preset plays
+  on until you choose otherwise. "Journeys begin again at their end" (Settings, Night and listening) brings the endless ones
+  back, and Empyrean Journeys goes round as often as you ask it to.
+- **KaleidoscopeEnhanced plays along** (Settings, Score cues for a visualiser; as in Noctuary). On the same computer it is
+  told the key, a scene for every new preset, every note -- when it begins, glides, swells and ends, how loud it is and what
+  plays it -- and seven layers of the sound: the conductors, the keys, the near voices, the foundation, the world and the
+  sounds of space. Off until you switch it on; the sound is the same either way. A rendering with `--cues` writes the notes
+  into a file beside them, `name.notes.tsv`.
+- **The menus look like the instrument**: the panel's colours and type instead of the toolkit's grey.
+
 ## 1.6.0 (25.12.2026): a night's listening
 
 - **The sleep timer and the night's curve** (Settings, Night and listening; as in Noctuary). Silence in a quarter of an hour

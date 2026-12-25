@@ -826,6 +826,7 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
             v->setNearGuard( m.m_guardEvOn, m.m_near.elapsed(), m.m_guardEvFade, m.m_guardEvLevel, m.m_sr );
             v->noteOn( e.m_note, host.nearFrequencyOf( e.m_note ), e.m_velocity, OwnerNear, e.m_distance, vp,
                        vp.m_strikeLevel > 0.0f, 0.0f );
+            v->setKind( e.m_ghost ? 3 : m.m_near.kind() );
             m_notesView.store( ++m.m_notes, std::memory_order_relaxed );
             break;
         }
@@ -862,6 +863,22 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
         std::memory_order_relaxed );
 }
 
+int NearLayer::scoreNotes( ScoreNote *out, int most ) const
+{
+    static const char *const Words[] = { "bell", "lead", "seq", "bell" };   // by the event's kind, as in Noctuary
+    int                      n = 0;
+    for ( size_t at = 0; at < m_scoreView.size() && n < most; ++at )
+    {
+        const ScoreView &v = m_scoreView[at];
+        const float      hz = v.m_hz.load( std::memory_order_relaxed );
+        if ( hz <= 0.0f ) continue;
+        out[n++] = { static_cast<std::uint32_t>( at ), v.m_born.load( std::memory_order_relaxed ),
+                     static_cast<double>( hz ), v.m_gain.load( std::memory_order_relaxed ),
+                     Words[std::clamp( v.m_kind.load( std::memory_order_relaxed ), 0, 3 )] };
+    }
+    return n;
+}
+
 bool NearLayer::render( int n, float *nearL, float *nearR, float *farL, float *farR, float *dryL, float *dryR,
                         float *sendL, float *sendR, float *hallL, float *hallR, float gFrom, float gTo )
 {
@@ -872,6 +889,21 @@ bool NearLayer::render( int n, float *nearL, float *nearR, float *farL, float *f
     int         sounding = 0;
     for ( const auto &v : m.m_voices ) sounding += v.isActive() || v.isStriking() ? 1 : 0;
     m_soundingView.store( sounding, std::memory_order_relaxed );
+    for ( size_t at = 0; at < m.m_voices.size(); ++at )
+    {   // for scoreNotes()
+        const ambient::Voice      &v = m.m_voices[at];
+        const ambient::SlotParams &s = ( m.m_sounding[at].m_held ? m.m_own[at] : m.m_vp ).m_slot[NearSlot];
+        const bool                 on = v.isActive() && v.note() >= 0;
+        ScoreView                 &view = m_scoreView[at];
+        view.m_hz.store( on ? static_cast<float>( std::ldexp( v.frequency() * ambient::SlotRatios[std::clamp(
+                                                                  s.m_ratio, 0, ambient::NumSlotRatios - 1 )],
+                                                              std::clamp( s.m_octave, -2, 2 ) ) )
+                            : 0.0f,
+                         std::memory_order_relaxed );
+        view.m_gain.store( on ? v.level() * v.placeGain() : 0.0f, std::memory_order_relaxed );
+        view.m_born.store( v.born(), std::memory_order_relaxed );
+        view.m_kind.store( v.kind(), std::memory_order_relaxed );
+    }
     if ( sounding == 0 ) return false;
     for ( int p = 0; p < n; p += ControlBlock )
     {

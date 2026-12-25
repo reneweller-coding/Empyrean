@@ -424,6 +424,7 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
             &m_bloomL, &m_bloomR, &m_roomL, &m_roomR, &m_farLowL, &m_farLowR, &m_nearDryL, &m_nearDryR,
             &m_nearSendL, &m_nearSendR, &m_nearHallL, &m_nearHallR, &m_mixL,   &m_mixR,   &m_mixFarL,  &m_mixFarR } )
         b->assign( static_cast<size_t>( G ), 0.0f );
+    for ( std::vector<float> &b : m_scoreWas ) b.assign( static_cast<size_t>( G ), 0.0f );
     m_nearLayer.prepare( m_cfg.m_sampleRate, static_cast<std::uint64_t>( m_cfg.m_seed ) );   // Noctuary's near voices
     m_farLp[0].reset();
     m_farLp[1].reset();
@@ -6593,6 +6594,10 @@ void Engine::renderBlock()
         const CloudVoice &cv = m_cloud.voice( i );
         const bool        on = v.m_note >= 0 && cv.m_active;
         m_viewHz[static_cast<size_t>( i )].store( on ? cv.m_hz : 0.0f, std::memory_order_relaxed );
+        m_scoreGain[static_cast<size_t>( i )].store( on ? cv.m_gain * cv.m_level / VoiceLevel : 0.0f,
+                                                     std::memory_order_relaxed );
+        if ( cv.m_restart != 0 ) m_scoreBorn[static_cast<size_t>( i )].fetch_add( 1, std::memory_order_relaxed );
+        m_scoreGround[static_cast<size_t>( i )].store( v.m_source == FoundationSource, std::memory_order_relaxed );
         m_viewGain[static_cast<size_t>( i )].store( on ? cv.m_gain : 0.0f, std::memory_order_relaxed );
         m_viewDistance[static_cast<size_t>( i )].store( v.m_distance, std::memory_order_relaxed );
         m_viewTime[static_cast<size_t>( i )].store( cv.m_time, std::memory_order_relaxed );
@@ -7203,6 +7208,24 @@ void Engine::renderBlock()
         m_phantomL[k] = f[14];   // the phantom layer, heard dry at the end
         m_phantomR[k] = f[15];
     }
+    const bool score = m_scoreOn.load( std::memory_order_relaxed );   // a visualiser is told what sounds (ScoreNotes.h)
+    auto       keepPlanes = [this]
+    {
+        const std::vector<float> *planes[4] = { &m_nearL, &m_nearR, &m_farL, &m_farR };
+        for ( int c = 0; c < 4; ++c ) std::copy( planes[c]->begin(), planes[c]->end(), m_scoreWas[c].begin() );
+    };
+    auto joined = [this, G]( ScorePartE part )
+    {
+        const std::vector<float> *planes[4] = { &m_nearL, &m_nearR, &m_farL, &m_farR };
+        for ( int c = 0; c < 4; ++c ) m_scoreMeter[part].addChange( planes[c]->data(), m_scoreWas[c].data(), G );
+    };
+    if ( score )
+    {
+        for ( int c = 0; c < 4; ++c ) m_scoreVoices.add( q + c, G, c < 2 ? 1.0f : m_blk.m_farLevel, CloudOutChannels );
+        for ( int c : { 10, 16, 24 } )   // the chime field, the weather and the night: near and far, left and right
+            for ( int k = 0; k < 4; ++k )
+                m_scoreMeter[SCORE_WORLD].add( q + c + k, G, k < 2 ? 1.0f : m_blk.m_farLevel, CloudOutChannels );
+    }
     for ( int s = 0; s < G; ++s )
     {   // the wave room's output without its uniform pressure (Phase 36): a one-pole high pass at 10 Hz
         const size_t k = static_cast<size_t>( s );
@@ -7256,6 +7279,7 @@ void Engine::renderBlock()
     float *spL = spaceApart ? m_mixL.data() : m_nearL.data(), *spR = spaceApart ? m_mixR.data() : m_nearR.data();
     float *spFarL = spaceApart ? m_mixFarL.data() : m_farL.data();
     float *spFarR = spaceApart ? m_mixFarR.data() : m_farR.data();
+    if ( score ) keepPlanes();
     renderWreck( spL, spR, G );     // the wreck (Phase 34), into the near plane as the voices
     renderMagneto( spL, spR, G );   // the magnetosphere and the throats (Phase 35), likewise
     renderThroat( spL, spR, G );
@@ -7273,6 +7297,11 @@ void Engine::renderBlock()
             m_farL[k] += g * m_mixFarL[k];
             m_farR[k] += g * m_mixFarR[k];
         }
+    if ( score )
+    {
+        joined( SCORE_SPACE );
+        keepPlanes();
+    }
     // The near layer (29.11.2026): Noctuary's voices, on the CPU, into the planes as the card's voices are; their Dry
     // share waits for the end of the effects, their sends for the second echo and the far hall.
     for ( std::vector<float> *b : { &m_nearDryL, &m_nearDryR, &m_nearSendL, &m_nearSendR, &m_nearHallL, &m_nearHallR } )
@@ -7289,6 +7318,13 @@ void Engine::renderBlock()
             m_farL[k] += m_nearHallL[k];
             m_farR[k] += m_nearHallR[k];
         }
+    if ( score )
+    {
+        joined( SCORE_NEAR );
+        for ( const std::vector<float> *b : { &m_nearDryL, &m_nearDryR } ) m_scoreMeter[SCORE_NEAR].add( b->data(), G );
+        for ( ScoreMeter &m : m_scoreMeter ) m.close( G, m_cfg.m_sampleRate );
+        m_scoreVoices.close( G, m_cfg.m_sampleRate );
+    }
     // A level from the last block's to this one's, across the block (no zipper when it is modulated).
     auto ramp = [G]( float from, float to, int s )
     { return from + ( to - from ) * static_cast<float>( s + 1 ) / static_cast<float>( G ); };
@@ -7549,6 +7585,48 @@ void Engine::renderBlock()
     keepWorst( m_worstPrepUs, qpcStart.QuadPart, qpcLaunch.QuadPart );
     keepWorst( m_worstWaitUs, qpcLaunch.QuadPart, qpcBack.QuadPart );
     keepWorst( m_worstPostUs, qpcBack.QuadPart, qpcEnd.QuadPart );
+}
+
+int Engine::scoreNotes( ScoreNote *out, int most ) const
+{
+    int n = m_nearLayer.scoreNotes( out, most );   // first: they are the ones the ear follows
+    for ( int k = 0; k < n; ++k ) out[k].m_slot += static_cast<std::uint32_t>( MaxViewVoices );
+    for ( size_t i = 0; i < static_cast<size_t>( MaxViewVoices ) && n < most; ++i )
+    {
+        const float hz = m_viewHz[i].load( std::memory_order_relaxed );
+        const int   source = m_viewSource[i].load( std::memory_order_relaxed );
+        if ( hz <= 0.0f || source > 2 ) continue;
+        const bool ground = m_scoreGround[i].load( std::memory_order_relaxed );
+        out[n++] = { static_cast<std::uint32_t>( i ), m_scoreBorn[i].load( std::memory_order_relaxed ),
+                     static_cast<double>( hz ), m_scoreGain[i].load( std::memory_order_relaxed ),
+                     ground ? "foundation" : source == 0 ? "keys" : "pad" };
+    }
+    return n;
+}
+
+void Engine::scoreLayers( ScoreLayer *out ) const
+{
+    static const char *const Names[SCORE_PARTS] = { "Conductor pad", "Second pad", "Played pad", "Near voices",
+                                                    "Foundation",    "World",      "Space" };
+    static_assert( SCORE_PARTS <= ScoreLayers, "a layer for every part" );
+    ScoreShares shares;
+    ScoreNote   notes[ScoreHeardMost];
+    const int   n = scoreNotes( notes, ScoreHeardMost );
+    for ( int k = 0; k < n; ++k )
+        if ( notes[k].m_slot < static_cast<std::uint32_t>( MaxViewVoices ) )
+        {
+            const int source = m_viewSource[notes[k].m_slot].load( std::memory_order_relaxed );
+            shares.add( m_scoreGround[notes[k].m_slot].load( std::memory_order_relaxed ) ? SCORE_FOUNDATION
+                        : source == 0                                                    ? SCORE_KEYS
+                        : source == 1                                                    ? SCORE_CONDUCTOR
+                                                                                         : SCORE_SECOND,
+                        notes[k].m_gain, notes[k].m_hz );
+        }
+    const ScoreLayer voices = m_scoreVoices.layer( "" );
+    for ( int k = 0; k < ScoreLayers; ++k ) out[k] = ScoreLayer{};
+    for ( int k : { SCORE_CONDUCTOR, SCORE_SECOND, SCORE_KEYS, SCORE_FOUNDATION } )
+        out[k] = shares.of( k, voices, Names[k] );
+    for ( int k : { SCORE_NEAR, SCORE_WORLD, SCORE_SPACE } ) out[k] = m_scoreMeter[k].layer( Names[k] );
 }
 
 }   // namespace additiv

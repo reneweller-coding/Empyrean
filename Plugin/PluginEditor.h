@@ -200,7 +200,8 @@ private:
     void setInspector( bool open );
 
     AdditivProcessor      &m_proc;                       ///< the instrument
-    frame::LookAndFeel     m_lnf{ additivui::skin() };   ///< first, so it outlives every component that uses it
+    /// the look, the menus' too; first, so it outlives every component that uses it
+    juce::SharedResourcePointer<frame::HouseLook<additivui::Look>> m_house;
     juce::TooltipWindow    m_tooltips{ nullptr, 700 };   ///< tooltips after 700 ms
     frame::ControlActions  m_actions;                    ///< the controls' right-click menu
     frame::Backdrop        m_backdrop;                   ///< the window's background

@@ -1,7 +1,7 @@
 """make_journeys.py: the journeys Empyrean comes with -- into Core/src/Journeys.inc.
 
 A journey (Core/include/additiv/Journey.h) is presets in a row, each held for a while drawn from a
-range and glided into the next; cyclic, so a night plays itself. After Noctuary's
+range and glided into the next; the last one plays on when it is over. After Noctuary's
 Tools/make_journeys.py, which stands on its library's measurement. Here every preset is a point in two spaces at once
 (19.11.2026; before, in the second alone):
   what it measures -- work/presets/descriptors.json (or its checked-in copy, descriptors.py), what
@@ -318,7 +318,7 @@ def timings(names, moving, kind):
         cls[i] = 0
     for i in rank[n - third:]:
         cls[i] = 2
-    # No two long and no two short ones in a row (the journeys are cyclic: the last meets the first).
+    # No two long and no two short ones in a row (the last meets the first: a journey can be played round and round).
     for i in range(n):
         j = (i + 1) % n
         if j != i and cls[i] == cls[j] and cls[j] != 1:
@@ -337,7 +337,7 @@ def spread(points, names, count):
 
 
 def chain(points, names, cost=None):
-    """The names as a chain of nearest neighbours, from the first; then untangled (2-opt): a journey is cyclic, and
+    """The names as a chain of nearest neighbours, from the first; then untangled (2-opt): a journey can be played round and round, and
     the greedy chain's last step back to the first was its longest -- a section turned round wherever that makes the
     whole round shorter, the first staying first. `cost(a, b)` (step_cost), when given, is added to every step: the
     tunings a glide crosses and the pairs measured as broken; it is the same either way round, as 2-opt needs."""
@@ -364,7 +364,7 @@ def chain(points, names, cost=None):
 def journey(title, names, moving, kind):
     lines = ["# Empyrean journey: <preset> | <dwell m:ss or a range> | <glide m:ss or a range>",
              "# Made by Tools/presets/make_journeys.py from how the presets measure and how they are set; copy it and edit it freely.",
-             f"journey {title}", "cyclic on"]
+             f"journey {title}", "cyclic off"]
     lines += [f"{n} | {dwell} | {glide}" for n, (dwell, glide) in zip(names, timings(names, moving, kind))]
     return "\n".join(lines) + "\n"
 

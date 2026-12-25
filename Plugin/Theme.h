@@ -32,6 +32,13 @@ const juce::Colour Bad{ 0xffe06a5f };           ///< a meter over
 /** @brief The skin (built once). @return the skin */
 const frame::Skin &skin();
 
+/** @brief The family's look in Empyrean's colours. */
+struct Look final : frame::LookAndFeel
+{
+    /** @brief The look, drawing with skin(). */
+    Look() : frame::LookAndFeel( additivui::skin() ) {}   // named in full: the base has a skin() too
+};
+
 /**
  * @brief Draws the logo: the overtone ladder, ten partials as lights on stalks falling as the harmonic series does.
  * @param[in,out] g  where

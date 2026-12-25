@@ -315,7 +315,9 @@ EmpyreanJourneys --selftest 6
 
 [Noctuary, Ephemeris, Phosphene, Totality and Parhelion](https://reneweller-coding.github.io/VRAudio/): the same window
 frame, the same keys, the family jam (one leads, the others follow its root) and the Meta Quest app's hands in bridge
-mode. The Quest itself has no card for twenty thousand partials per voice; this instrument stays on the computer, and
+mode. With **Score cues for a visualiser** (Settings) [KaleidoscopeEnhanced](https://github.com/reneweller-coding/KaleidoscopeEnhanced)
+on the same computer is told its key, its scenes, every note and the layers of the sound, and its pictures answer them;
+`EmpyreanJourneys --cues track.cues.tsv` writes the same beside a rendering. The Quest itself has no card for twenty thousand partials per voice; this instrument stays on the computer, and
 its own Quest app brings the head and the hands into the cloud.
 
 ## Licence
