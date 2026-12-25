@@ -5,9 +5,13 @@
  *
  * @par Compile Flags:
  *   @arg @c ADDITIV_VERSION - the project's version (the top CMakeLists.txt), written into the saved state
+ *   @arg @c JucePlugin_Build_Standalone - JUCE's: the standalone is built, and its holder's settings can be reached
  */
 #include "additiv/Scene.h"
 #include "PluginProcessor.h"
+#if JucePlugin_Build_Standalone
+  #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+#endif
 
 #include "PluginEditor.h"
 
@@ -70,6 +74,18 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter( const ParamDesc &d )
     }
 }
 
+/**
+ * @brief Whether this run is the player's own, and keeps what it changes in their settings.
+ * @return false for a test's or a picture's run: muted, photographed, measured, or with a card made to fail. The process
+ *         that takes over after a card has really failed is the player's.
+ */
+bool usesPlayersSettings()
+{
+    for ( const char *v : { "ADDITIV_MUTE", "ADDITIV_SHOT", "ADDITIV_LAYOUT", "ADDITIV_FAIL_CARD" } )
+        if ( juce::SystemStats::getEnvironmentVariable( v, {} ).isNotEmpty() ) return false;
+    return true;
+}
+
 }   // namespace
 
 AdditivProcessor::AdditivProcessor()
@@ -100,6 +116,13 @@ AdditivProcessor::AdditivProcessor()
         const juce::String     lat = st.value( "night_lat" ), lon = st.value( "night_lon" );
         if ( lat.isNotEmpty() && lon.isNotEmpty() ) m_engine.setLocation( lat.getDoubleValue(), lon.getDoubleValue() );
     }
+#if JucePlugin_Build_Standalone
+    // A test's or a picture's run gets a copy of the settings (25.12.2026, as in Noctuary): JUCE's holder saves the
+    // session and the window into them on closing, and the player's next evening opened with what a test had left.
+    if ( auto *holder = juce::StandalonePluginHolder::getInstance();
+         !usesPlayersSettings() && holder != nullptr && holder->settings != nullptr )
+        holder->settings.setOwned( new juce::PropertySet( *holder->settings ) );
+#endif
     openDesk();
     if ( wrapperType == wrapperType_Standalone )
     {   // the process before this one lost its card and left a note: wait until it is gone, before the card is opened
@@ -138,7 +161,7 @@ void AdditivProcessor::openDesk()
         if ( neverAgain( name ) != ( verdict < 0 ) ) setNeverAgain( name, verdict < 0 );
         if ( favorite( name ) != ( verdict > 0 ) ) setFavorite( name, verdict > 0 );
     };
-    m_desk = std::make_unique<frame::NightDesk>( std::move( h ), !m_muted );   // muted: a test or the manual's pictures
+    m_desk = std::make_unique<frame::NightDesk>( std::move( h ), usesPlayersSettings() );
 }
 
 double AdditivProcessor::nightLeft() const
@@ -606,7 +629,19 @@ juce::PropertiesFile &AdditivProcessor::userSettings()
         o.folderName = "Empyrean";
         o.filenameSuffix = ".settings";
         o.osxLibrarySubFolder = "Application Support";
-        m_userSettings = std::make_unique<juce::PropertiesFile>( o );
+        if ( usesPlayersSettings() )
+        {
+            m_userSettings = std::make_unique<juce::PropertiesFile>( o );
+        }
+        else
+        {   // a test's run reads a copy, and what it plays does not become the player's recent
+            const juce::File copy =
+                juce::File::getSpecialLocation( juce::File::tempDirectory ).getChildFile( "Empyrean test/player.settings" );
+            copy.getParentDirectory().createDirectory();
+            copy.deleteFile();
+            (void)o.getDefaultFile().copyFileTo( copy );
+            m_userSettings = std::make_unique<juce::PropertiesFile>( copy, o );
+        }
     }
     return *m_userSettings;
 }
