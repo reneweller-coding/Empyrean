@@ -19,6 +19,7 @@
  * @author Rene Weller
  */
 #include "additiv/Cloud.h"
+#include "additiv/Pinna.h"
 #include "additiv/Spectrum.h"
 #include "gpu/Kernels.cuh"
 
@@ -1063,7 +1064,8 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
                 const double rms = std::sqrt( sq / ScintScreen );
                 for ( float &v : screen ) v = static_cast<float>( v / std::max( rms, 1e-12 ) );
             }
-            good = good && ok( uploadVoiceTables( xy, linesF, screen.data() ), "cudaMemcpyToSymbol halo", error ) &&
+            good = good && ok( uploadVoiceTables( xy, linesF, screen.data(), pinnaEven( LandLowHz ) ),
+                                "cudaMemcpyToSymbol halo", error ) &&
                    ok( uploadRoomTables( xy, nbr, fir ), "cudaMemcpyToSymbol halo, room", error );
         }
         m.m_lifeCells.assign( static_cast<size_t>( LifeCells ), 0.0f );

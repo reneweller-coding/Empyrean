@@ -100,6 +100,7 @@ add_library(AdditivCore STATIC
     Core/src/Journeys.cpp
     Core/src/Handover.cpp
     Core/src/Sea.cpp
+    Core/src/Pinna.cpp
     Core/src/NightDirector.cpp
     Core/src/PresetMap.cpp
     Core/src/Route.cpp

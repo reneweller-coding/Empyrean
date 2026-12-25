@@ -401,8 +401,9 @@ static_assert( sizeof( ModalHall ) % 16 == 0, "ModalHall rides in the block head
  * the time the sound takes round the head (Woodworth) as a phase. No convolution: the update kernel
  * works out the two gains per partial per block, the render kernel adds a cosine to the sine it
  * already has. Only the near plane is placed so; the far plane goes into the far reverb, which is
- * diffuse anyway. The two ears' power is kept where the stereo pan law had it, so switching changes
- * the place, not the level.
+ * diffuse anyway. The two ears' shadows are kept where the stereo pan law had their power, the pinna at a
+ * mean of one over all directions (Pinna.h), so switching changes the place, not the level, and a place in
+ * front sounds other than one behind.
  */
 struct Binaural
 {

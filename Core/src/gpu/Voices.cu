@@ -20,6 +20,7 @@
  */
 #include "Kernels.cuh"
 
+#include "additiv/Pinna.h"
 #include "additiv/Spectrum.h"
 
 namespace additiv::gpu
@@ -32,6 +33,7 @@ namespace
 __constant__ signed char cHaloXY[HaloSites][2];
 __constant__ float       cLines[LineCount];       ///< hydrogen's lines over the lowest (Pfund alpha), rising (Phase 34)
 __device__ float         gScreen[ScintScreen];    ///< the scintillation's phase screen, unit RMS (Phase 34)
+__device__ float         gPinna[PinnaBins];       ///< one over the pinna's mean over all directions, per band (Pinna.h)
 __device__ float         gScint[ScintBins];       ///< its intensity in each band this block, mean 1
 __device__ float         gScintMean[ScintBins];   ///< each band's intensity followed over eight seconds (its mean)
 __device__ float         gAbsorb[AbsorbBins];     ///< the absorption's transmission in each band this block, 0 .. 1
@@ -340,8 +342,10 @@ __device__ float orbitStep( const SpectralField &F, const float4 *prev, float4 *
 }
 
 /**
- * @brief One partial's complex gain at each ear: the head's shadow, the pinna and the time round
- *        the head (Brown and Duda 1998; Woodworth), the pair normalised to the pan law's power.
+ * @brief One partial's complex gain at each ear: the head's shadow, the pinna and the time round the head (Brown and
+ *        Duda 1998; Woodworth). The shadows' pair is brought to the pan law's power, the pinna to a mean of one over all
+ *        directions (Pinna.h) -- until 25.12.2026 the pair was normalised with the pinna in it, and since both ears
+ *        have the same pinna it cancelled: front, back and height sounded alike.
  * @param[in]  B      the binaural settings
  * @param[in]  place  the partial's place, -1 .. 1 (its azimuth over the span, plus the orbit)
  * @param[in]  u      its own die, 0 .. 1 (its elevation)
@@ -352,31 +356,14 @@ __device__ float orbitStep( const SpectralField &F, const float4 *prev, float4 *
 __device__ void earGains( const Binaural &B, float place, float u, float f, float *gl, float *gr )
 {
     const float az = place * 0.5f * Pi * ( 1.0f + fminf( fmaxf( B.m_span, 0.0f ), 1.0f ) ) + B.m_angle;
-    const float el = fminf( fmaxf( B.m_height, 0.0f ), 1.0f ) * 1.0471976f * ( 2.0f * u - 1.0f );
+    const float el = fminf( fmaxf( B.m_height, 0.0f ), 1.0f ) * PinnaSteep * ( 2.0f * u - 1.0f );
     float       sa, ca, se, ce;
     sincosf( az, &sa, &ca );
     sincosf( el, &se, &ce );
-    // The pinna, the same at both ears here: five reflections whose times follow azimuth and
-    // elevation (samples at 44.1 kHz), normalised by its mean power (1 + sum of rho^2 = 2.625).
-    const float PinnaRate = 44100.0f;   // the rate Brown and Duda's delays are counted at -- the model's, not ours
-    const float rho[5] = { 0.5f, -1.0f, 0.5f, -0.25f, 0.25f };
-    const float A[5] = { 1.0f, 5.0f, 5.0f, 5.0f, 5.0f };
-    const float Bn[5] = { 2.0f, 4.0f, 7.0f, 11.0f, 13.0f };
-    const float D[5] = { 1.0f, 0.5f, 0.5f, 0.5f, 0.5f };
-    const float half = fabsf( cosf( 0.5f * az ) );
-    float       pr = 1.0f, pim = 0.0f;
-    for ( int k = 0; k < 5; ++k )
-    {
-        const float tk = A[k] * half * sinf( D[k] * ( 0.5f * Pi - el ) ) + Bn[k];
-        float       s, c;
-        sincosf( -TwoPi * f * tk * ( 1.0f / PinnaRate ), &s, &c );
-        pr += rho[k] * c;
-        pim += rho[k] * s;
-    }
-    pr *= 0.6172134f;
-    pim *= 0.6172134f;
+    float pr, pim;
+    pinna( az, el, f, &pr, &pim );
     const float x = sa * ce;   // towards the right ear
-    float       g[2][2];
+    float       g[2][2], power = 1.0e-20f;
     for ( int e = 0; e < 2; ++e )
     {   // 0 left, 1 right
         const float beta = acosf(
@@ -385,6 +372,7 @@ __device__ void earGains( const Binaural &B, float place, float u, float f, floa
         const float w = f * 8.0143e-4f;   // pi f a / c, a = 8.75 cm, c = 343 m/s
         const float den = 1.0f / ( 1.0f + w * w );
         const float hr = ( 1.0f + alpha * w * w ) * den, hi = ( alpha - 1.0f ) * w * den;
+        power += hr * hr + hi * hi;
         const float tau = beta < 0.5f * Pi ? -2.551e-4f * cosf( beta ) : 2.551e-4f * ( beta - 0.5f * Pi );
         float       s, c;
         sincosf( -TwoPi * f * tau, &s, &c );
@@ -393,8 +381,7 @@ __device__ void earGains( const Binaural &B, float place, float u, float f, floa
         g[e][0] = r1 * c - i1 * s;
         g[e][1] = r1 * s + i1 * c;
     }
-    const float norm =
-        rsqrtf( g[0][0] * g[0][0] + g[0][1] * g[0][1] + g[1][0] * g[1][0] + g[1][1] * g[1][1] + 1.0e-20f );
+    const float norm = rsqrtf( power ) * logTable( gPinna, PinnaBins, LandLowHz, PinnaOctaves, f );
     gl[0] = g[0][0] * norm;
     gl[1] = g[0][1] * norm;
     gr[0] = g[1][0] * norm;
@@ -1930,13 +1917,16 @@ __global__ void absorbKernel( const BlockHeader *hdr )
  * @param[in] xy      per site across and from front to back, HaloSites
  * @param[in] lines   LineCount ratios over the lowest line, rising
  * @param[in] screen  ScintScreen phases, unit RMS
+ * @param[in] pinnaEven  one over the pinna's mean over all directions, PinnaBins gains (Pinna.h)
  * @return the first failing CUDA call's result, or success
  */
-cudaError_t uploadVoiceTables( const signed char ( *xy )[2], const float *lines, const float *screen )
+cudaError_t uploadVoiceTables( const signed char ( *xy )[2], const float *lines, const float *screen,
+                               const float *pinnaEven )
 {
     cudaError_t e = cudaMemcpyToSymbol( cHaloXY, xy, sizeof( cHaloXY ) );
     if ( e == cudaSuccess ) e = cudaMemcpyToSymbol( cLines, lines, sizeof( cLines ) );
     if ( e == cudaSuccess ) e = cudaMemcpyToSymbol( gScreen, screen, sizeof( gScreen ) );
+    if ( e == cudaSuccess ) e = cudaMemcpyToSymbol( gPinna, pinnaEven, sizeof( gPinna ) );
     return e;
 }
 
