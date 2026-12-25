@@ -767,11 +767,11 @@ struct Physarum
     int   m_count = 0;                   ///< food lines in `food`
     int   m_pad0 = 0;                    ///< keeps the floats 16-byte aligned
     float m_share = 0.3f;                ///< 0 .. 1: the share of the partials that crawl
-    float m_speed = 0.2f;                ///< trail cells an agent moves a block
+    float m_speed = 0.2f;                ///< trail cells an agent moves in a tick (FieldTicksPerSecond)
     float m_sensor = 5.0f;               ///< cells ahead it senses
     float m_spring = 0.0f;               ///< per second: how fast an agent is drawn back to its partial's own place
-    float m_keep = 0.99f;                ///< the trail's share kept a block (its fading)
-    float m_spread = 0.15f;              ///< the share of the trail that spreads to the neighbours a block
+    float m_keep = 0.99f;                ///< the trail's share kept in a tick (its fading)
+    float m_spread = 0.15f;              ///< the share of the trail that spreads to the neighbours in a tick
     float m_pad1 = 0.0f;                 ///< keeps the arrays 16-byte aligned
     float m_pad2 = 0.0f;                 ///< likewise
     float m_food[PhysFood] = {};         ///< food lines: trail cells across (0 .. PhysW)
@@ -1081,7 +1081,7 @@ __host__ __device__
  * @brief The living landscape: a field on a torus the GPU steps every block, and every partial reads.
  *
  * Where the landscapes are pictures that loop, this one lives: a Lenia field or a Gray-Scott
- * field of LifeW x LifeH cells, stepped up to twice a block in the graph before the partials are
+ * field of LifeW x LifeH cells, stepped in the graph (up to LifeStepsPerSecond) before the partials are
  * updated. Each partial reads it at its frequency (across, log, `zoom` of the field spanning the
  * range) and at its place in its cloud (along), so every harmonic is a slice through the living
  * pattern and the pattern's motion is the partials' loudness. Made up by the field's own power
@@ -1091,7 +1091,7 @@ __host__ __device__
 struct LifeField
 {
     LifeModeE m_mode = LifeModeE::OFF;   ///< what lives in it
-    int       m_steps = 0;               ///< steps this block, 0 .. 2
+    int       m_steps = 0;               ///< steps this block, 0 .. CloudEngine::lifeStepsMost()
     int       m_reseed = 0;              ///< 1 for one block: seeded again first (the engine asks)
     int       m_salt = 0;                ///< the seeding's dice, counted up at every seeding
     float     m_depth = 0.0f;            ///< 0 .. 1: how far the partials' loudness follows the field
@@ -1106,12 +1106,12 @@ struct LifeField
     float     m_sides = 6.0f;            ///< pictures: mirror wedges, spiral arms, grating lines (Sides)
     float     m_character = 0.3f;        ///< pictures: how strongly the transform distorts (Character)
     float     m_seconds = 0.0f;          ///< pictures: real seconds, for the centre's slow wander
-    float     m_drops = 0.0f;            ///< Rain: the chance a cell is struck this block
-    float     m_turnStep = 0.0f;         ///< pictures: the turn this block, radians (Feedback turns by it)
+    float     m_drops = 0.0f;            ///< Rain: the chance a cell is struck in a tick (FieldTicksPerSecond)
+    float     m_turnStep = 0.0f;         ///< pictures: the turn in a tick, radians (Feedback turns by it)
     float     m_fade = 0.999f;           ///< Fluid: the share of the ink kept each step
     float     m_tau = 0.53f;             ///< Fluid: the lattice's relaxation time (its viscosity: (tau - 1/2) / 3)
     float     m_push = 0.004f;           ///< Fluid: the jets' force, lattice units at full strength
-    int       m_substeps = 1;            ///< Islands: steps of the separation this block
+    int       m_substeps = 1;            ///< Islands: steps of the separation in a tick
     float     m_mean = 0.0f;             ///< Islands: the field's mean (0: a labyrinth; below: islands of the minority)
     float m_eps = 0.001f;   ///< Islands: Oono and Puri's long-range term (more: smaller domains, which stop growing)
     float m_drift = 0.0f;   ///< Islands: how far the field has drifted across, cells of its grid
@@ -1269,6 +1269,16 @@ struct SpectralField
 };
 static_assert( sizeof( SpectralField ) % 16 == 0, "SpectralField rides in the block header" );
 
+/**
+ * @brief How often the fields that move by a rule of their own take a step, a second (25.12.2026): the showers, the
+ *        physarum, video feedback, the pond and the islands once, the wind twice. It is the instrument's own block at
+ *        48 kHz (128 samples), at which they were tuned -- but a clock now, not a block: until then they stepped once a
+ *        block, and the renderer's blocks of 512 samples ran them at a quarter of the instrument's speed, a card at
+ *        96 kHz at twice.
+ */
+constexpr int FieldTicksPerSecond = 375;
+constexpr int LifeStepsPerSecond = 2 * FieldTicksPerSecond;   ///< the most steps a second a growing field takes
+
 /** @brief How an engine is laid out; fixed between open() and close(). */
 struct CloudConfig
 {
@@ -1347,6 +1357,9 @@ public:
 
     /** @brief The host's copy of the living landscape's settings, edited between wait() and the next launch(). @return the settings */
     LifeField &life();
+
+    /** @brief The most steps the living field can take in one block (LifeStepsPerSecond over the block). @return the steps */
+    int lifeStepsMost() const;
 
     /** @brief The host's copy of the partial sync's settings, edited between wait() and the next launch(). @return the settings */
     PartialSync &sync();

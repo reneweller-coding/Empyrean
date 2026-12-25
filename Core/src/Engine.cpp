@@ -980,6 +980,27 @@ void Engine::loadPreset( int index, double glideSeconds )
     setModText( mod );
 }
 
+void Engine::applyStep( const StepPlan &plan )
+{
+    if ( !plan.m_ok ) return;
+    if ( plan.m_glide > 0.0 ) beginMorph( plan.m_glide );   // first: from what sounds now (beginMorph)
+    for ( const auto &[id, v] : plan.m_set ) setParam( id, v );
+    finishStep( plan );
+}
+
+void Engine::finishStep( const StepPlan &plan )
+{
+    if ( !plan.m_ok ) return;
+    setModText( plan.m_mod );
+    if ( plan.m_near >= 0 )
+    {
+        setNearGuard( nearGuardOf( plan.m_near ) );
+        loadNearClips( plan.m_near );   // its recordings, or none
+    }
+    setCastPresets( plan.m_cast );
+    if ( plan.m_fill ) requestFill();
+}
+
 bool Engine::applyNearPreset( int index )
 {
     float values[NumParams];
@@ -994,13 +1015,12 @@ bool Engine::applyNearPreset( int index )
 
 int Engine::applyNearAuto( int presetIndex )
 {
-    if ( param( ParamIdE::FORE_AUTO ) < 0.5f ) return -1;
-    float     factor = 1.0f;
-    const int pick = nearAutoPick( presetIndex, factor );
+    StepPlan  plan;
+    const int pick = composeNear( presetIndex, knobs(), plan );
     if ( pick < 0 ) return -1;
-    applyNearPreset( pick );
-    if ( pick > 0 )   // its own Every, scaled by the draw (Noctuary's applyNearAuto)
-        setParam( ParamIdE::FORE_RATE, std::clamp( param( ParamIdE::FORE_RATE ) * factor, 10.0f, 900.0f ) );
+    for ( const auto &[id, v] : plan.m_set ) setParam( id, v );
+    setNearGuard( nearGuardOf( pick ) );
+    loadNearClips( pick );
     return pick;
 }
 
@@ -2251,6 +2271,20 @@ void Engine::setCastGuests( const float *const *values, int count, const int *pr
         m_castPendingCount = n;
     }
     m_castVersion.fetch_add( 1, std::memory_order_release );
+}
+
+void Engine::setCastPresets( const std::vector<int> &presets )
+{
+    const int          n = std::min( static_cast<int>( presets.size() ), CastGuests );
+    std::vector<float> values( static_cast<size_t>( CastGuests * NumParams ) );
+    const float       *ptr[CastGuests] = {};
+    for ( int k = 0; k < n; ++k )
+    {
+        float *v = values.data() + static_cast<size_t>( k ) * NumParams;
+        presetValues( presets[static_cast<size_t>( k )], v, nullptr );
+        ptr[k] = v;
+    }
+    setCastGuests( ptr, n, presets.data() );   // taken by the renderer at its next block (stepCast)
 }
 
 bool Engine::castFits( const float *home, const float *guest )
@@ -6566,12 +6600,12 @@ void Engine::renderBlock()
             if ( P.m_on )
             {
                 const float cellCents = 1200.0f * 9.96578428f / static_cast<float>( PhysW );
-                const float dtb = static_cast<float>( dt );
+                constexpr float tick = 1.0f / static_cast<float>( FieldTicksPerSecond );   // its step, not the block
                 P.m_share = cur( ParamIdE::PHYSARUM_SHARE );
-                P.m_speed = ( 20.0f + 580.0f * pull * pull ) * dtb / cellCents;
+                P.m_speed = ( 20.0f + 580.0f * pull * pull ) * tick / cellCents;
                 P.m_sensor = std::max( F.m_radius / cellCents, 1.0f );
                 P.m_spring = F.m_spring;
-                P.m_keep = std::exp( -dtb / std::max( cur( ParamIdE::PHYSARUM_TRAIL ), 0.1f ) );
+                P.m_keep = std::exp( -tick / std::max( cur( ParamIdE::PHYSARUM_TRAIL ), 0.1f ) );
                 P.m_spread = 0.15f;
                 int count = 0;
                 for ( const Voice &v : m_voices )
@@ -6659,8 +6693,8 @@ void Engine::renderBlock()
         }
     }
 
-    // The living landscape: its mode (a change seeds it), its steps (up to two a block: Lenia 2 to 40
-    // a second, the Turing field 20 to 750, by Life Rate), its character (Lenia's growth; the
+    // The living landscape: its mode (a change seeds it), its steps (Lenia 2 to 40 a second, the Fluid 30 to 430,
+    // the Turing field 20 to 750, by Life Rate), its character (Lenia's growth; the
     // Turing field along spots, mitosis, coral, worms, mazes in Pearson's map), the make-up from
     // the field's measured power, and a new seeding when it has died or filled up.
     {
@@ -6683,8 +6717,9 @@ void Engine::renderBlock()
             const float rate = cur( ParamIdE::LIFE_RATE );
             if ( lifeIsPicture( L.m_mode ) )
             {
-                // The animated pictures: a step every block; the flow at Life Rate (squared: slow at
-                // the bottom), the turn at Turn, Rain's drops by Life Rate too.
+                // The animated pictures: drawn every block (Feedback and Rain step with the fields' ticks,
+                // Cloud.cu); the flow at Life Rate (squared: slow at the bottom), the turn at Turn, Rain's drops by
+                // Life Rate too.
                 L.m_steps = 1;
                 m_pictureTime += ( 0.01 + 0.5 * static_cast<double>( rate ) * rate ) * dt;
                 m_pictureAngle +=
@@ -6697,14 +6732,15 @@ void Engine::renderBlock()
                 L.m_seconds = static_cast<float>( std::fmod( m_pictureSeconds, 600000.0 ) );
                 L.m_sides = std::round( cur( ParamIdE::LIFE_SIDES ) );
                 L.m_character = std::clamp( cur( ParamIdE::LIFE_CHARACTER ), 0.0f, 1.0f );
-                L.m_drops = static_cast<float>( ( 0.5 + 30.0 * static_cast<double>( rate ) * rate ) * dt /
+                constexpr double tick = 1.0 / FieldTicksPerSecond;
+                L.m_drops = static_cast<float>( ( 0.5 + 30.0 * static_cast<double>( rate ) * rate ) * tick /
                                                 ( LifeW * LifeH ) );   // drops a second, over every cell
                 L.m_turnStep = static_cast<float>( TwoPiD *
-                                                   static_cast<double>( cur( ParamIdE::LIFE_TURN ) ) / 60.0 * dt );
+                                                   static_cast<double>( cur( ParamIdE::LIFE_TURN ) ) / 60.0 * tick );
             }
             else if ( L.m_mode == LifeModeE::ISLANDS )
             {
-                // The separation: the field drawn every block, Life Rate's substeps of it (squared: slow
+                // The separation: the field drawn every block, Life Rate's substeps a tick of it (squared: slow
                 // at the bottom), drifting across.
                 L.m_steps = 1;
                 L.m_substeps = std::clamp( 1 + static_cast<int>( std::lround( 15.0f * rate * rate ) ), 1, 16 );
@@ -6720,7 +6756,7 @@ void Engine::renderBlock()
                         ? 2.0f + 38.0f * rate
                         : ( L.m_mode == LifeModeE::FLUID ? 30.0f + 400.0f * rate : 20.0f + 730.0f * rate );
                 m_lifeAcc += perSecond * dtf;
-                const int steps = std::min( 2, static_cast<int>( m_lifeAcc ) );
+                const int steps = std::min( m_cloud.lifeStepsMost(), static_cast<int>( m_lifeAcc ) );
                 m_lifeAcc = std::min( m_lifeAcc - static_cast<float>( steps ), 2.0f );
                 L.m_steps = steps;
                 L.m_fade = std::exp( -1.0f / ( 25.0f * perSecond ) );   // the Fluid's ink lasts about 25 s

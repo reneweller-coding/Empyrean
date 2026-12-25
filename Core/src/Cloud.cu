@@ -190,6 +190,10 @@ struct CloudEngine::Impl
     float        *m_dGainRing = nullptr;         ///< device: per voice GainRing levels, for the dispersion
     SpectralField m_field;                       ///< the host's copy of the field and the dispersion
     std::uint32_t m_blockIndex = 0;              ///< blocks launched since open()
+    std::uint32_t m_fieldTick = 0;               ///< ticks the fields have taken since open() (FieldTicksPerSecond)
+    std::int64_t  m_samples = 0;                 ///< samples launched since open(), the ticks' clock
+    int           m_tickNodes = 1;               ///< the most ticks a block holds: the graph's steps of the wind and the rest
+    int           m_lifeNodes = 2;               ///< the most steps of the living field a block holds
     float        *m_dModalScratch = nullptr;     ///< device: per modal CUDA block two channels of sums
     float        *m_dWindA = nullptr;            ///< device: the wind's lattice, nine directions a cell, buffer A
     float        *m_dWindB = nullptr;            ///< device: buffer B
@@ -629,6 +633,10 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
 
     auto im = std::make_unique<Impl>();
     im->m_cfg = config;
+    const auto perBlock = [&config]( int perSecond )
+    { return std::max( static_cast<int>( std::ceil( config.m_blockSize * perSecond / config.m_sampleRate - 1e-9 ) ), 1 ); };
+    im->m_tickNodes = perBlock( FieldTicksPerSecond );
+    im->m_lifeNodes = std::max( perBlock( LifeStepsPerSecond ), im->m_tickNodes );
     im->m_pcap = ( config.m_partialsPerVoice + Chunk - 1 ) / Chunk * Chunk;
     im->m_chunks = config.m_voices * im->m_pcap / Chunk;
     im->m_voices.assign( config.m_voices, CloudVoice{} );
@@ -1086,27 +1094,35 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
             cudaMemsetAsync( m.m_dOut, 0, sizeof( float ) * CloudOutChannels * n, m.m_stream );
             constexpr unsigned lifeGrid = ( LifeCells + 255 ) / 256;
             lifeSeedKernel<<<lifeGrid, 256, 0, m.m_stream>>>( hdr, m.m_dLifeA, m.m_dLifeB );
-            lifeStepKernel<<<lifeGrid, 256, 0, m.m_stream>>>( hdr, 0, m.m_dLifeA, m.m_dLifeB, m.m_dLand );
-            lifeStepKernel<<<lifeGrid, 256, 0, m.m_stream>>>( hdr, 1, m.m_dLifeA, m.m_dLifeB, m.m_dLand );
+            for ( int step = 0; step < m.m_lifeNodes; ++step )
+                lifeStepKernel<<<lifeGrid, 256, 0, m.m_stream>>>( hdr, step, m.m_dLifeA, m.m_dLifeB, m.m_dLand );
             fluidSeedKernel<<<lifeGrid, 256, 0, m.m_stream>>>( hdr, m.m_dFluidA, m.m_dFluidB );
-            fluidStepKernel<<<lifeGrid, 256, 0, m.m_stream>>>( hdr, 0, m.m_dFluidA, m.m_dFluidB, m.m_dLifeA,
-                                                               m.m_dLifeB );
-            fluidStepKernel<<<lifeGrid, 256, 0, m.m_stream>>>( hdr, 1, m.m_dFluidA, m.m_dFluidB, m.m_dLifeA,
-                                                               m.m_dLifeB );
+            for ( int step = 0; step < m.m_lifeNodes; ++step )
+                fluidStepKernel<<<lifeGrid, 256, 0, m.m_stream>>>( hdr, step, m.m_dFluidA, m.m_dFluidB, m.m_dLifeA,
+                                                                   m.m_dLifeB );
             islandsKernel<<<1, 1024, 0, m.m_stream>>>( hdr, m.m_dIsles, m.m_dLifeA, m.m_dLifeB );
             lifeStatsKernel<<<1, 256, 0, m.m_stream>>>( hdr, m.m_dLifeA, m.m_dLifeB, m.m_dLifeStats );
-            windStepKernel<<<( WindCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, 0, m.m_dWindA, m.m_dWindB );
-            windStepKernel<<<( WindCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, 1, m.m_dWindA, m.m_dWindB );
+            // The wind and the showers it carries, tick by tick (FieldTicksPerSecond).
+            for ( int tick = 0; tick < m.m_tickNodes; ++tick )
+            {
+                windStepKernel<<<( WindCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, 2 * tick, m.m_dWindA,
+                                                                                   m.m_dWindB );
+                windStepKernel<<<( WindCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, 2 * tick + 1, m.m_dWindA,
+                                                                                   m.m_dWindB );
+                rainFieldKernel<<<( WindCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, tick, m.m_dWindA,
+                                                                                    m.m_dShowers );
+            }
             chimeStepKernel<<<( ChimeCount + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, m.m_dWindA, m.m_dChimeState,
                                                                                  m.m_dChimeHit, m.m_dMeta );
-            rainFieldKernel<<<( WindCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, m.m_dWindA, m.m_dShowers );
             swarmForceKernel<<<dim3( SwarmN / SwarmThreads, SwarmChunks ), SwarmThreads, 0, m.m_stream>>>(
                 hdr, m.m_dSwarmA, m.m_dSwarmB, m.m_dSwarmForce );
             swarmStepKernel<<<SwarmN / SwarmThreads, SwarmThreads, 0, m.m_stream>>>( hdr, m.m_dSwarmA, m.m_dSwarmB,
                                                                                      m.m_dSwarmForce );
             swarmViewKernel<<<1, SwarmN, 0, m.m_stream>>>( hdr, m.m_dSwarmA, m.m_dSwarmB, m.m_dSwarmView,
                                                            m.m_dLifeStats );
-            physTrailKernel<<<( PhysCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, m.m_dPhysTrail, m.m_dPhysDeposit );
+            for ( int tick = 0; tick < m.m_tickNodes; ++tick )
+                physTrailKernel<<<( PhysCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, tick, m.m_dPhysTrail,
+                                                                                    m.m_dPhysDeposit );
             haloKernel<<<HaloCarriers, HaloThreads, 0, m.m_stream>>>( hdr, m.m_dHalo, m.m_dLifeStats );
 
             // Phase 34: the screen's intensity per band and the absorption's transmission, read by the voices.
@@ -1678,6 +1694,11 @@ bool CloudEngine::takeSnapshot( const float *&dots, int &perVoice )
     return true;
 }
 
+int CloudEngine::lifeStepsMost() const
+{
+    return m_impl->m_lifeNodes;
+}
+
 void CloudEngine::launch()
 {
     Impl     &m = *m_impl;
@@ -1699,6 +1720,18 @@ void CloudEngine::launch()
     hdr->m_field.m_count = std::clamp( m.m_field.m_count, 0, pitches ? FieldPoints : FieldAttractors );
     hdr->m_field.m_dispersion = std::clamp( m.m_field.m_dispersion, -2.0f, 2.0f );
     hdr->m_blockIndex = m.m_blockIndex++;
+    {   // The fields' ticks in this block (25.12.2026): counted from the samples, so any block and any rate give the same
+        // motion. A field that begins afresh takes its first step at once.
+        const std::int64_t fs = std::max<std::int64_t>( std::llround( m.m_cfg.m_sampleRate ), 1 );
+        const auto due = [fs]( std::int64_t s ) { return ( s * FieldTicksPerSecond + fs - 1 ) / fs; };
+        const int  ticks = static_cast<int>( due( m.m_samples + n ) - due( m.m_samples ) );
+        const bool fresh =
+            m.m_weather.m_reset || m.m_weather.m_rainFresh || m.m_weather.m_windFresh || m.m_phys.m_fresh;
+        m.m_samples += n;
+        hdr->m_fieldTick = m.m_fieldTick;
+        hdr->m_fieldTicks = std::clamp( ticks, fresh ? 1 : 0, m.m_tickNodes );
+        m.m_fieldTick += static_cast<std::uint32_t>( hdr->m_fieldTicks );
+    }
     hdr->m_binaural = m.m_binaural;
     hdr->m_echo = m.m_echo;
     m.m_echo.m_clear = 0;   // asked for once
@@ -1794,7 +1827,13 @@ void CloudEngine::launch()
     hdr->m_dreamVoice = m.m_dreamVoice >= 0 && m.m_dreamVoice < m.m_cfg.m_voices ? m.m_dreamVoice : -1;
     m.m_melt.m_clear = 0;   // asked for once
     hdr->m_life = m.m_life;
-    hdr->m_life.m_steps = m.m_life.m_mode == LifeModeE::OFF ? 0 : std::clamp( m.m_life.m_steps, 0, 2 );
+    // Video feedback and the pond take their steps from the ticks; the grown fields from Life Rate (the caller's).
+    const bool ticked = m.m_life.m_mode == LifeModeE::FEEDBACK || m.m_life.m_mode == LifeModeE::RAIN;
+    hdr->m_life.m_steps =
+        m.m_life.m_mode == LifeModeE::OFF
+            ? 0
+            : std::clamp( ticked ? hdr->m_fieldTicks : m.m_life.m_steps, 0, m.m_lifeNodes );
+    hdr->m_life.m_substeps = std::max( m.m_life.m_substeps, 1 );
     hdr->m_lifeParity = m.m_lifeParity;
     m.m_lifeParity = ( m.m_lifeParity + hdr->m_life.m_steps ) & 1;   // where the field is after this block
     m.m_life.m_reseed = 0;                                           // asked for once

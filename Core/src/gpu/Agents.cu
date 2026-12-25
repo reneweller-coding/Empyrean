@@ -174,26 +174,27 @@ __global__ void __launch_bounds__( SwarmN )
 }
 
 /**
- * @brief The physarum's trail (Phase 28): each block it spreads (a share to the mean of its 3 x 3 neighbourhood),
- *        fades, takes in what the agents left in the last block (whole numbers, so in any order the same) and the
- *        food at the notes' harmonics -- a line across the field at each, two cells wide, a fifth of a visit a block
- *        (stronger, it held the agents on the lines: measured 0.1 % of the power between the harmonics; so, with a
- *        sensor of 200 cents, a quarter). Two buffers, by the block's parity; the update kernel reads the one written
- *        here.
+ * @brief The physarum's trail (Phase 28): each tick (FieldTicksPerSecond) it spreads (a share to the mean of its 3 x 3
+ *        neighbourhood), fades, takes in what the agents left since the last (whole numbers, so in any order the
+ *        same) and the food at the notes' harmonics -- a line across the field at each, two cells wide, a fifth of a
+ *        visit a tick (stronger, it held the agents on the lines: measured 0.1 % of the power between the harmonics;
+ *        so, with a sensor of 200 cents, a quarter). Two buffers, by the tick's parity; the update kernel reads the one
+ *        written last.
  * @param[in]     hdr      the block header
+ * @param[in]     node     the tick in the block; past the block's ticks it does nothing
  * @param[in,out] trail    two buffers of PhysCells
  * @param[in,out] deposit  per cell what the agents left, 256 a visit (cleared here)
  */
-__global__ void physTrailKernel( const BlockHeader *hdr, float *trail, unsigned int *deposit )
+__global__ void physTrailKernel( const BlockHeader *hdr, int node, float *trail, unsigned int *deposit )
 {
     const Physarum &P = hdr->m_phys;
-    if ( !P.m_on ) return;
+    if ( !P.m_on || node >= hdr->m_fieldTicks ) return;
     const int idx = static_cast<int>( blockIdx.x ) * blockDim.x + threadIdx.x;
     if ( idx >= PhysCells ) return;
-    const bool   odd = ( hdr->m_blockIndex & 1U ) != 0;
+    const bool   odd = ( ( hdr->m_fieldTick + static_cast<std::uint32_t>( node ) ) & 1U ) != 0;
     const float *src = trail + ( odd ? PhysCells : 0 );
     float       *dst = trail + ( odd ? 0 : PhysCells );
-    if ( P.m_fresh )
+    if ( P.m_fresh && node == 0 )
     {
         dst[idx] = 0.0f;
         deposit[idx] = 0U;
@@ -231,8 +232,7 @@ __global__ void __launch_bounds__( 1024 ) physStatsKernel( const BlockHeader *hd
     __shared__ float s1[1024], s2[1024];
     const Physarum  &P = hdr->m_phys;
     if ( !P.m_on ) return;
-    const bool   odd = ( hdr->m_blockIndex & 1U ) != 0;
-    const float *t = trail + ( odd ? 0 : PhysCells );
+    const float *t = fieldCurrent( hdr, trail, PhysCells );
     float        a = 0.0f, b = 0.0f;
     for ( int k = static_cast<int>( threadIdx.x ); k < PhysCells; k += 1024 )
     {

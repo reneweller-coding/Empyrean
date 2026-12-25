@@ -273,38 +273,59 @@ const juce::String AdditivProcessor::getProgramName( int index )
 
 void AdditivProcessor::applyPreset( int index, double glide )
 {
-    m_sceneQuietUntil = juce::Time::getMillisecondCounterHiRes() + 1500.0;   // its scene is the preset's, not a choice
     if ( index < 0 || index >= additiv::numPresets() ) return;
+    (void)arrive( stepRequest( index, glide ), {} );
+}
+
+additiv::StepRequest AdditivProcessor::stepRequest( int preset, double glide ) const
+{
+    additiv::StepRequest r;
+    r.m_preset = preset;
+    r.m_glide = glide >= 0.0 ? glide : static_cast<double>( value( static_cast<int>( ParamIdE::PRESET_GLIDE ) ) );
+    if ( m_journeyPlayer.running() )
+    {
+        for ( const additiv::JourneyStep &st : m_journey.m_steps )
+            r.m_steps.push_back( additiv::findPreset( st.m_preset.c_str() ) );
+        r.m_step = std::max( m_journeyPlayer.step(), 0 );
+        r.m_cyclic = m_journey.m_cyclic;
+    }
+    return r;
+}
+
+bool AdditivProcessor::arrive( const additiv::StepRequest &request, const juce::String &user )
+{
+    const additiv::StepPlan plan =
+        additiv::composeStep( request, [this]( ParamIdE id ) { return value( static_cast<int>( id ) ); } );
+    if ( !plan.m_ok ) return false;
+    if ( plan.m_preset >= 0 )   // its scene is the preset's, not a choice
+        m_sceneQuietUntil = juce::Time::getMillisecondCounterHiRes() + 1500.0;
     m_engine.resume();   // after a panic: a preset chosen is to be heard
-    float       values[additiv::NumParams];
-    std::string mod;
-    additiv::presetValues( index, values, &mod );
     // The glide is asked for first: the engine starts it from what it played the block before,
     // whatever of the new preset has reached it by then (Engine::beginMorph).
-    const double g = glide >= 0.0 ? glide : static_cast<double>( value( static_cast<int>( ParamIdE::PRESET_GLIDE ) ) );
-    // With the map on, a preset chosen is a place: the cursor goes there and the sound follows it.
-    if ( value( static_cast<int>( ParamIdE::MAP_ACTIVE ) ) >= 0.5f && !m_route.running() )
+    // With the map on, a factory preset chosen is a place: the cursor goes there and the sound follows it.
+    if ( plan.m_preset >= 0 && value( static_cast<int>( ParamIdE::MAP_ACTIVE ) ) >= 0.5f && !m_route.running() )
     {
         float x = 0.0f, y = 0.0f;
-        additiv::presetMapPosition( index, x, y );
+        additiv::presetMapPosition( plan.m_preset, x, y );
         setValue( static_cast<int>( ParamIdE::MAP_X ), x );
         setValue( static_cast<int>( ParamIdE::MAP_Y ), y );
     }
-    else if ( g > 0.0 )
+    else if ( plan.m_glide > 0.0 )
     {
-        m_engine.beginMorph( g );
+        m_engine.beginMorph( plan.m_glide );
     }
-    for ( int i = 0; i < additiv::NumParams; ++i )
-        if ( !additiv::keptByPresets( static_cast<additiv::ParamIdE>( i ) ) ) setValue( i, values[i] );
-    m_engine.setModText( mod );
-    if ( g <= 0.0 )
-        m_engine
-            .requestFill();   // the arriving preset's chord within seconds (Noctuary's way); a glide keeps the chord
-    m_current.store( index, std::memory_order_relaxed );
-    m_currentUser.clear();
-    applyNearAuto( index );   // its foreground, from its group's artist table (29.11.2026)
+    for ( const auto &[id, v] : plan.m_set ) setValue( static_cast<int>( id ), v );
+    m_engine.finishStep( plan );
+    m_current.store( plan.m_preset, std::memory_order_relaxed );
+    m_currentUser = user;
+    if ( plan.m_near >= 0 )
+    {
+        m_nearPreset.store( plan.m_near, std::memory_order_relaxed );
+        m_nearAuto.store( true, std::memory_order_relaxed );
+    }
+    // The preset as it now plays is its reference: not "modified" for the key a journey kept, and a revert keeps it.
     setReference();
-    castFor( index );
+    return true;
 }
 
 void AdditivProcessor::applyNearPreset( int index )
@@ -325,19 +346,11 @@ void AdditivProcessor::applyNearPreset( int index )
 
 void AdditivProcessor::applyNearAuto( int index )
 {
-    if ( value( static_cast<int>( ParamIdE::FORE_AUTO ) ) < 0.5f ) return;
-    float     factor = 1.0f;
-    const int pick = additiv::nearAutoPick( index, factor );
-    if ( pick < 0 ) return;   // a group without a table: the foreground stays as it is
-    std::vector<float> v = knobValues();
-    additiv::nearPresetValues( pick, v.data() );
-    if ( pick > 0 )   // its own Every scaled by the draw, read from the values just written (Noctuary's applyNearAuto)
-        v[static_cast<size_t>( ParamIdE::FORE_RATE )] =
-            juce::jlimit( 10.0f, 900.0f, v[static_cast<size_t>( ParamIdE::FORE_RATE )] * factor );
-    for ( int k = 0; k < additiv::NumParams; ++k )
-        if ( additiv::isNearParam( k ) && k != static_cast<int>( ParamIdE::FORE_AUTO ) &&
-             k != static_cast<int>( ParamIdE::FORE_NIGHT ) )
-            setValue( k, v[static_cast<size_t>( k )] );
+    additiv::StepPlan plan;
+    const int         pick =
+        additiv::composeNear( index, [this]( ParamIdE id ) { return value( static_cast<int>( id ) ); }, plan );
+    if ( pick < 0 ) return;   // Auto off, or a group without a table: the foreground stays as it is
+    for ( const auto &[id, v] : plan.m_set ) setValue( static_cast<int>( id ), v );
     m_engine.setNearGuard( additiv::nearGuardOf( pick ) );
     m_engine.loadNearClips( pick );
     m_nearPreset.store( pick, std::memory_order_relaxed );
@@ -346,25 +359,10 @@ void AdditivProcessor::applyNearAuto( int index )
 
 void AdditivProcessor::castFor( int index )
 {
-    std::vector<int> steps;
-    int              step = 0;
-    if ( m_journeyPlayer.running() )
-    {
-        for ( const additiv::JourneyStep &st : m_journey.m_steps )
-            steps.push_back( additiv::findPreset( st.m_preset.c_str() ) );
-        step = std::max( m_journeyPlayer.step(), 0 );
-    }
-    int       pool[additiv::Engine::CastGuests] = {};
-    const int n = additiv::Engine::castPool( index, steps, step, m_journey.m_cyclic, pool );
-    std::vector<float> values( static_cast<size_t>( additiv::Engine::CastGuests * additiv::NumParams ) );
-    const float       *ptr[additiv::Engine::CastGuests] = {};
-    for ( int k = 0; k < n; ++k )
-    {
-        float *v = values.data() + static_cast<size_t>( k ) * additiv::NumParams;
-        additiv::presetValues( pool[k], v, nullptr );
-        ptr[k] = v;
-    }
-    m_engine.setCastGuests( ptr, n, pool );   // taken by the renderer at its next block (Engine::stepCast)
+    const additiv::StepRequest r = stepRequest( index, 0.0 );
+    int                        pool[additiv::Engine::CastGuests] = {};
+    const int n = additiv::Engine::castPool( index, r.m_steps, r.m_step, r.m_cyclic, pool );
+    m_engine.setCastPresets( std::vector<int>( pool, pool + n ) );
 }
 
 // ---- the player's own presets
@@ -457,19 +455,11 @@ bool AdditivProcessor::saveUserPreset( const juce::String &name, juce::String &w
 void AdditivProcessor::applyUserPreset( int i, double glide )
 {
     if ( i < 0 || i >= static_cast<int>( m_userPresets.size() ) ) return;
-    const UserPreset &u = m_userPresets[static_cast<size_t>( i )];
-    m_engine.resume();   // after a panic: a preset chosen is to be heard
-    const double g = glide >= 0.0 ? glide : static_cast<double>( value( static_cast<int>( ParamIdE::PRESET_GLIDE ) ) );
-    if ( g > 0.0 ) m_engine.beginMorph( g );
-    for ( int k = 0; k < additiv::NumParams; ++k )
-        if ( !additiv::keptByPresets( static_cast<ParamIdE>( k ) ) )
-            setValue( k, u.m_values[static_cast<size_t>( k )] );
-    m_engine.setModText( u.m_mod );
-    if ( g <= 0.0 ) m_engine.requestFill();
-    m_current.store( -1, std::memory_order_relaxed );
-    m_currentUser = u.m_name;
-    setReference();
-    castFor( -1 );   // a player's own preset has no neighbours on the map: no guests (plan M8)
+    const UserPreset    &u = m_userPresets[static_cast<size_t>( i )];
+    additiv::StepRequest r = stepRequest( -1, glide );
+    r.m_values = u.m_values.data();
+    r.m_mod = u.m_mod;
+    (void)arrive( r, u.m_name );
 }
 
 void AdditivProcessor::chooseUserPreset( int i )
@@ -1352,23 +1342,21 @@ void AdditivProcessor::journeyTick()
     const int index = additiv::findPreset( st.m_preset.c_str() );
     const int own =
         index < 0 ? findUserPreset( juce::String( st.m_preset ) ) : -1;   // one of the player's presets by that name
-    // A step comes in the key of the one before it or a fifth from it (journeyKey, 27.11.2026); the first its own.
-    const int from = m_journeyKeyed ? juce::roundToInt( value( static_cast<int>( ParamIdE::ROOT_NOTE ) ) ) : -1;
-    if ( index >= 0 )
-        applyPreset( index,
-                     std::max( glide, 0.5 ) );   // a name the bank no longer has: nothing changes until the next step
-    else if ( own >= 0 )
-        applyUserPreset( own, std::max( glide, 0.5 ) );
-    // A journey is listened to, not played: the conductor plays on through a preset made for the
-    // hands (it would stop for the whole of that step).
-    if ( index >= 0 || own >= 0 ) setValue( static_cast<int>( ParamIdE::BRAIN_ON ), 1.0f );
-    if ( ( index >= 0 || own >= 0 ) && from >= 0 )
-        setValue( static_cast<int>( ParamIdE::ROOT_NOTE ),
-                  static_cast<float>( additiv::journeyKey(
-                      from, juce::roundToInt( value( static_cast<int>( ParamIdE::ROOT_NOTE ) ) ) ) ) );
-    m_journeyKeyed = m_journeyKeyed || index >= 0 || own >= 0;
-    // The step as it now plays is its reference: not "modified" for the key it kept, and a revert keeps that key.
-    if ( index >= 0 || own >= 0 ) setReference();
+    // What a step brings -- the glide, the conductor on, the key of the step before or a fifth from it, its near events,
+    // the cast -- is composeStep()'s to say, for the programs that render as well (25.12.2026).
+    additiv::StepRequest r = stepRequest( index, std::max( glide, 0.0 ) );
+    r.m_journey = true;
+    r.m_keyed = m_journeyKeyed;
+    juce::String user;
+    if ( own >= 0 )
+    {
+        const UserPreset &u = m_userPresets[static_cast<size_t>( own )];
+        r.m_values = u.m_values.data();
+        r.m_mod = u.m_mod;
+        user = u.m_name;
+    }
+    if ( arrive( r, user ) )
+        m_journeyKeyed = true;   // a name the bank no longer has: nothing changes until the next step
 }
 
 juce::String AdditivProcessor::journeyStatus() const

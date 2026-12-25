@@ -473,6 +473,7 @@ int main( int argc, char **argv )
     }
     Journey       journey;
     JourneyPlayer player;
+    bool          keyed = false;   // a step has played: the next comes in its key
     if ( !journeyName.empty() )
     {
         if ( !findJourney( journeyName, journey ) )
@@ -483,11 +484,17 @@ int main( int argc, char **argv )
         player.start( journey, journeySeed );
         JourneyStep st;
         double      glide = 0.0;
-        if ( player.advance( 0.0, st, glide ) && findPreset( st.m_preset.c_str() ) >= 0 )
+        if ( player.advance( 0.0, st, glide ) )
         {   // the first at once
-            e.loadPreset( findPreset( st.m_preset.c_str() ) );
-            e.applyNearAuto( findPreset( st.m_preset.c_str() ) );
-            e.setParam( ParamIdE::BRAIN_ON, 1.0f );   // a journey keeps the conductor playing (as the instrument does)
+            StepRequest r;
+            r.m_preset = findPreset( st.m_preset.c_str() );
+            r.m_journey = true;
+            r.m_atOnce = true;
+            StepPlan plan = composeStep( r, e.knobs() );
+            plan.m_fill = false;   // --fill's to ask for, below
+            plan.m_cast.clear();   // --cast's to choose, below
+            e.applyStep( plan );
+            keyed = plan.m_ok;
         }
         std::printf( "journey %s: %zu steps, a pass about %s\n", journey.m_name.c_str(), journey.m_steps.size(),
                      Journey::timeText( journey.meanLength() ).c_str() );
@@ -750,17 +757,18 @@ int main( int argc, char **argv )
             double      glide = 0.0;
             if ( player.advance( n / c.m_sampleRate, st, glide ) )
             {
-                const int index = findPreset( st.m_preset.c_str() );
-                if ( index >= 0 )
-                {   // the step in the key of the one before it or a fifth from it (journeyKey), as the instrument
-                    const int from = static_cast<int>( std::lround( e.param( ParamIdE::ROOT_NOTE ) ) );
-                    e.loadPreset( index, std::max( glide, 0.5 ) );
-                    e.applyNearAuto( index );
-                    e.setParam( ParamIdE::ROOT_NOTE,
-                                static_cast<float>( journeyKey(
-                                    from, static_cast<int>( std::lround( e.param( ParamIdE::ROOT_NOTE ) ) ) ) ) );
-                    e.setParam( ParamIdE::BRAIN_ON, 1.0f );
-                    if ( cast != "off" ) castNow( index, player.step() );
+                StepRequest r;   // what a step brings, as in the instrument (Handover.h)
+                r.m_preset = findPreset( st.m_preset.c_str() );
+                r.m_glide = glide;
+                r.m_journey = true;
+                r.m_keyed = keyed;
+                StepPlan plan = composeStep( r, e.knobs() );
+                plan.m_cast.clear();   // --cast's to choose
+                if ( plan.m_ok )
+                {
+                    e.applyStep( plan );
+                    if ( cast != "off" ) castNow( r.m_preset, player.step() );
+                    keyed = true;
                 }
                 std::printf( "  %5.0f s: step %d, %s, glide %.0f s\n", done / c.m_sampleRate, player.step() + 1,
                              st.m_preset.c_str(), glide );

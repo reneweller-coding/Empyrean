@@ -64,21 +64,24 @@ __device__ __forceinline__ bool windHand( const Weather &W, int x, int y )
 /**
  * @brief One step of the wind (Phase 27): a D2Q9 lattice Boltzmann flow (BGK) on the torus, pulled cell by cell from
  *        its neighbours (a post's side bounces back), pushed to the right by the field's force, relaxed towards its
- *        equilibrium. Two steps a block: the first reads buffer A and writes B, the second back into A.
+ *        equilibrium. Two steps a tick (FieldTicksPerSecond): the first reads buffer A and writes B, the second back
+ *        into A.
  * @param[in]     hdr   the block header
- * @param[in]     node  0 or 1, the step in the block
+ * @param[in]     node  the step in the block; past the block's ticks it does nothing
  * @param[in,out] a     the lattice, nine directions a cell, buffer A
  * @param[in,out] b     buffer B
  */
 __global__ void windStepKernel( const BlockHeader *hdr, int node, float *a, float *b )
 {
     const ChimeField &C = hdr->m_chimes;
-    if ( !hdr->m_weather.m_wind ) return;   // blowing for the chimes or the weather (Phase 28)
+    if ( !hdr->m_weather.m_wind || node >= 2 * hdr->m_fieldTicks )
+        return;   // blowing for the chimes or the weather (Phase 28)
     const int idx = static_cast<int>( blockIdx.x ) * blockDim.x + threadIdx.x;
     if ( idx >= WindCells ) return;
     const int      x = idx % WindW, y = idx / WindW;
-    const float   *src = node == 0 ? a : b;
-    float         *dst = node == 0 ? b : a;
+    const bool     back = ( node & 1 ) != 0;
+    const float   *src = back ? b : a;
+    float         *dst = back ? a : b;
     const Weather &W = hdr->m_weather;
     if ( ( W.m_windFresh && node == 0 ) || windPost( x, y ) || windHand( W, x, y ) )
     {   // at rest (a post's cells stay so, and a hand's)
@@ -387,24 +390,26 @@ __device__ __forceinline__ float2 windAt( const float *wind, int idx )
 /**
  * @brief The showers (Phase 28): the rain's density over the field, carried by the wind -- semi-Lagrangian, from
  *        where the wind brought it, bilinear on the torus -- and fed at the windward side (the left) by the host's
- *        slow randoms, drifting back to even slowly. Two buffers, by the block's parity.
+ *        slow randoms, drifting back to even slowly. One tick of it (FieldTicksPerSecond); two buffers, by the tick's
+ *        parity.
  * @param[in]     hdr      the block header
- * @param[in]     wind     the wind's lattice after this block's steps
+ * @param[in]     node     the tick in the block; past the block's ticks it does nothing
+ * @param[in]     wind     the wind's lattice after this tick's steps
  * @param[in,out] showers  two buffers of WindCells
  */
-__global__ void rainFieldKernel( const BlockHeader *hdr, const float *wind, float *showers )
+__global__ void rainFieldKernel( const BlockHeader *hdr, int node, const float *wind, float *showers )
 {
     const Weather &W = hdr->m_weather;
-    if ( !W.m_rainOn ) return;
+    if ( !W.m_rainOn || node >= hdr->m_fieldTicks ) return;
     const int idx = static_cast<int>( blockIdx.x ) * blockDim.x + threadIdx.x;
     if ( idx >= WindCells ) return;
-    const bool   odd = ( hdr->m_blockIndex & 1U ) != 0;
+    const bool   odd = ( ( hdr->m_fieldTick + static_cast<std::uint32_t>( node ) ) & 1U ) != 0;
     const float *src = showers + ( odd ? WindCells : 0 );
     float       *dst = showers + ( odd ? 0 : WindCells );
     const int    x = idx % WindW, y = idx / WindW;
     float        c = 1.0f;
-    if ( !W.m_reset && !W.m_rainFresh )
-    {
+    if ( node > 0 || ( !W.m_reset && !W.m_rainFresh ) )
+    {   // carried by the tick's two steps of the wind
         const float2 u = windAt( wind, idx );
         const float  sx = static_cast<float>( x ) - 2.0f * W.m_advect * u.x;
         const float  sy = static_cast<float>( y ) - 2.0f * W.m_advect * u.y;
@@ -569,7 +574,7 @@ __global__ void rainSpawnKernel( const BlockHeader *hdr, const float *showers, i
         count = max( 0, static_cast<int>( lambda + sqrtf( lambda ) * z + 0.5f ) );
     }
     count = min( count, 256 );
-    const float *dens = showers + ( ( hdr->m_blockIndex & 1U ) ? 0 : WindCells );
+    const float *dens = fieldCurrent( hdr, showers, WindCells );
     int          ring = ( ( meta[9] % RainSlots ) + RainSlots ) % RainSlots;
     int          born = 0;
     for ( int k = 0; k < count; ++k )

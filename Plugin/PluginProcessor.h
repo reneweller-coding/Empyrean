@@ -897,6 +897,21 @@ private:
     /** @brief The sound now is what "changed" is measured against (after a preset arrives or is saved). */
     void setReference();
     /**
+     * @brief A request for a preset to arrive (additiv::composeStep), with the running journey's steps for the cast.
+     * @param[in] preset  the factory preset, -1 a player's own (its values and matrix are then the caller's to add)
+     * @param[in] glide   seconds; below 0 the Glide knob's; 0 at once
+     * @return the request
+     */
+    additiv::StepRequest stepRequest( int preset, double glide ) const;
+    /**
+     * @brief A preset arrives: what additiv::composeStep() says it brings, written to the knobs and handed to the
+     *        engine -- the same a journey's step brings in the programs that render (25.12.2026). Message thread.
+     * @param[in] request  what arrives
+     * @param[in] user     the player's own preset's name, "" for a factory preset
+     * @return false for a preset nobody knows (nothing changed)
+     */
+    bool arrive( const additiv::StepRequest &request, const juce::String &user );
+    /**
      * @brief The cast's guests for a factory preset (plan M8, Engine::castPool): a journey's other steps while one
      *        runs, else the preset's neighbours on the map; none for -1 (a player's own preset). Message thread.
      * @param[in] index  the preset that plays, -1 none

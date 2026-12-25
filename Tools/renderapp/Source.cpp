@@ -1,9 +1,9 @@
 /**
  * @file Source.cpp
  * @brief Empyrean Journeys: the render app's source for Empyrean -- its journeys (the instrument's and the player's
- *        files in Documents/Empyrean/Journeys), each rendered as the instrument plays it: every step's preset glided
- *        into (Engine::loadPreset, or the player's own preset by Engine::beginMorph and its knobs), the conductor on,
- *        the engine offline as fast as the card allows.
+ *        files in Documents/Empyrean/Journeys), each rendered as the instrument plays it: every step brings what it
+ *        brings there -- its glide, its near events, its key, the cast, the conductor on --, said by the same function
+ *        (Handover.h), the engine offline as fast as the card allows.
  *
  * Besides the journeys that come with the instrument, three nights of the night director (NightDirector.h): 6, 8 and
  * 10 hours with a form, from the groups the Whole Nights draw from. The presets the player marked "never again" in the
@@ -44,7 +44,9 @@ constexpr int    Block = 4096;           ///< samples a call of the engine at mo
  *         5.1 .. 8.3x, 1024 8.2 .. 11.6x, 2048 12 .. 15.6x). Six journeys at 512 against 128, the same seed: level
  *         within 0.2 dB, third octaves within 0.1 .. 0.3 dB RMS (another seed: 2.5 .. 8.7), the envelope's
  *         fluctuation within 0.5 dB -- only Scintillation's quickest twinkle (in the gaps between partials, -3 dB
- *         there) is smoothed; at 1024 and beyond that grew to -5 .. -8 dB and took sub-bass sidebands. */
+ *         there) is smoothed; at 1024 and beyond that grew to -5 .. -8 dB and took sub-bass sidebands. None of the six
+ *         had a field that steps by itself: the wind, the showers, the physarum, video feedback, the pond and the
+ *         islands ran at a quarter of their speed here until they were given a clock (FieldTicksPerSecond, 25.12.2026). */
 constexpr int FastGpuBlock = 512;
 
 /** @brief One of the player's own presets: its knobs and its matrix. */
@@ -91,62 +93,41 @@ std::map<std::string, OwnPreset> ownPresets()
 }
 
 /**
- * @brief A journey's step applied as the instrument applies it: the bank's preset, or else the player's own by that
- *        name, glided into (at once, the chord filled, when the glide is nothing); the conductor plays on. A name
- *        neither knows changes nothing.
- * @param[in,out] e      the engine
- * @param[in]     name   the step's preset
- * @param[in]     glide  seconds of the glide (0: at once)
- * @param[in]     own    the player's presets
- * @return true when a preset was applied
- */
-bool applyStep( additiv::Engine &e, const std::string &name, double glide, const std::map<std::string, OwnPreset> &own )
-{
-    const int index = additiv::findPreset( name.c_str() );
-    if ( index >= 0 )
-    {
-        e.loadPreset( index, glide );
-    }
-    else
-    {
-        const auto it = own.find( name );
-        if ( it == own.end() ) return false;
-        if ( glide > 0.0 ) e.beginMorph( glide );
-        for ( int k = 0; k < additiv::NumParams; ++k )
-            if ( !additiv::keptByPresets( static_cast<additiv::ParamIdE>( k ) ) )
-                e.setParam( static_cast<additiv::ParamIdE>( k ), it->second.m_values[static_cast<size_t>( k )] );
-        e.setModText( it->second.m_mod );
-    }
-    if ( glide <= 0.0 ) e.requestFill();   // the arriving preset's chord within seconds
-    e.setParam( additiv::ParamIdE::BRAIN_ON, 1.0f );
-    return true;
-}
-
-/**
- * @brief The cast's guests for a journey's step, chosen as the instrument chooses them (Engine::castPool, plan M8):
- *        the journey's other steps first; a step from the player's own presets has none.
+ * @brief A journey's step carried out as the instrument carries it out -- by the same function (Handover.h,
+ *        25.12.2026): the bank's preset, or else the player's own by that name, glided into (at once, the chord
+ *        filled, for the first), the conductor on, the key of the step before or a fifth from it, its near events with
+ *        their recordings, the cast's guests from the journey's other steps. A name neither knows changes nothing.
  * @param[in,out] e        the engine
  * @param[in]     journey  the journey
- * @param[in]     name     the step's preset
- * @param[in]     step     the step's index in the journey
+ * @param[in]     st       the step
+ * @param[in]     step     its index in the journey
+ * @param[in]     glide    seconds of the glide, as the player drew it
+ * @param[in]     first    nothing plays yet: at once
+ * @param[in]     keyed    a step has played before it
+ * @param[in]     own      the player's presets
+ * @return true when a preset was applied
  */
-void castStep( additiv::Engine &e, const additiv::Journey &journey, const std::string &name, int step )
+bool applyStep( additiv::Engine &e, const additiv::Journey &journey, const additiv::JourneyStep &st, int step,
+                double glide, bool first, bool keyed, const std::map<std::string, OwnPreset> &own )
 {
-    std::vector<int> steps;
-    for ( const additiv::JourneyStep &st : journey.m_steps )
-        steps.push_back( additiv::findPreset( st.m_preset.c_str() ) );
-    int       pool[additiv::Engine::CastGuests] = {};
-    const int n = additiv::Engine::castPool( additiv::findPreset( name.c_str() ), steps, std::max( step, 0 ),
-                                             journey.m_cyclic, pool );
-    std::vector<float> values( static_cast<size_t>( additiv::Engine::CastGuests * additiv::NumParams ) );
-    const float       *ptr[additiv::Engine::CastGuests] = {};
-    for ( int k = 0; k < n; ++k )
+    additiv::StepRequest r;
+    r.m_preset = additiv::findPreset( st.m_preset.c_str() );
+    r.m_glide = glide;
+    r.m_journey = true;
+    r.m_atOnce = first;
+    r.m_keyed = keyed;
+    for ( const additiv::JourneyStep &s : journey.m_steps )
+        r.m_steps.push_back( additiv::findPreset( s.m_preset.c_str() ) );
+    r.m_step = step;
+    r.m_cyclic = journey.m_cyclic;
+    if ( const auto it = own.find( st.m_preset ); r.m_preset < 0 && it != own.end() )
     {
-        float *v = values.data() + static_cast<size_t>( k ) * additiv::NumParams;
-        additiv::presetValues( pool[k], v, nullptr );
-        ptr[k] = v;
+        r.m_values = it->second.m_values.data();
+        r.m_mod = it->second.m_mod;
     }
-    e.setCastGuests( ptr, n );   // taken by the renderer at its next block (Engine::stepCast)
+    const additiv::StepPlan plan = additiv::composeStep( r, e.knobs() );
+    e.applyStep( plan );
+    return plan.m_ok;
 }
 
 /**
@@ -257,8 +238,8 @@ public:
         m_player.start( journey, seed );
         additiv::JourneyStep st;
         double               glide = 0.0;
-        if ( m_player.advance( 0.0, st, glide ) && applyStep( *m_engine, st.m_preset, 0.0, m_own ) )
-            castStep( *m_engine, journey, st.m_preset, m_player.step() );
+        if ( m_player.advance( 0.0, st, glide ) )
+            m_keyed = applyStep( *m_engine, journey, st, m_player.step(), glide, true, false, m_own );
         m_step = st.m_preset;
         additiv::EngineConfig c;
         c.m_sampleRate = SampleRate;
@@ -297,16 +278,8 @@ public:
         double               glide = 0.0;
         const double         dt = frames / SampleRate;
         if ( m_player.advance( dt, st, glide ) && m_time + dt < m_seconds )
-        {   // a step begins, as the instrument does it on a journey (not the one after the end), in the key of the one
-            // before it or a fifth from it (journeyKey, 27.11.2026)
-            const int from = static_cast<int>( std::lround( m_engine->param( additiv::ParamIdE::ROOT_NOTE ) ) );
-            const bool applied = applyStep( *m_engine, st.m_preset, std::max( glide, 0.5 ), m_own );
-            if ( applied ) castStep( *m_engine, m_journey, st.m_preset, m_player.step() );
-            if ( applied )
-                m_engine->setParam( additiv::ParamIdE::ROOT_NOTE,
-                                    static_cast<float>( additiv::journeyKey(
-                                        from, static_cast<int>( std::lround(
-                                                  m_engine->param( additiv::ParamIdE::ROOT_NOTE ) ) ) ) ) );
+        {   // a step begins, as the instrument does it on a journey (not the one after the end)
+            if ( applyStep( *m_engine, m_journey, st, m_player.step(), glide, false, m_keyed, m_own ) ) m_keyed = true;
             const std::lock_guard<std::mutex> hold( m_lock );
             m_step = st.m_preset;
         }
@@ -360,6 +333,7 @@ private:
     double                           m_time = 0.0;      ///< s rendered
     mutable std::mutex               m_lock;            ///< guards m_step
     std::string                      m_step;            ///< the step's preset
+    bool                             m_keyed = false;   ///< a step has played: the next comes in its key
 };
 
 /** @brief Empyrean's journeys for the render app. */
@@ -457,8 +431,8 @@ public:
             { "exact",
               "Exactly as the instrument plays (slower)",
               "The instrument sets every partial 375 times a second; a rendering does it 94 times, about three "
-              "times faster -- the same sound, only Scintillation's quickest twinkle a little smoother. On: as the "
-              "instrument plays, sample for sample.",
+              "times faster. The notes, the near events and every speed are the same; only Scintillation's quickest "
+              "twinkle is a little smoother. On: 375 times, as the instrument plays.",
               {},
               0,
               false }

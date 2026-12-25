@@ -57,7 +57,7 @@ __global__ void chimeStepKernel( const BlockHeader *hdr, const float *wind, floa
 __global__ void chimeKernel( const BlockHeader *hdr, const float2 *impulse, float2 *state, float *scratch, int maxN );
 __global__ void chimeReduceKernel( const BlockHeader *hdr, const float *scratch, int maxN, float *out );
 __global__ void phase27StatsKernel( int *meta, float *stats );
-__global__ void rainFieldKernel( const BlockHeader *hdr, const float *wind, float *showers );
+__global__ void rainFieldKernel( const BlockHeader *hdr, int node, const float *wind, float *showers );
 __global__ void rainSpawnKernel( const BlockHeader *hdr, const float *showers, int2 *birth, float2 *at, int *meta );
 __global__ void rainKernel( const BlockHeader *hdr, const float2 *at, float4 *drop, int2 *birth, float *scratch,
                             int maxN, int *meta );
@@ -83,7 +83,7 @@ __global__ void bloomReduceKernel( const BlockHeader *hdr, const float *scratch,
 __global__ void swarmForceKernel( const BlockHeader *hdr, const float4 *a, const float4 *b, float4 *partial );
 __global__ void swarmStepKernel( const BlockHeader *hdr, float4 *a, float4 *b, const float4 *partial );
 __global__ void swarmViewKernel( const BlockHeader *hdr, const float4 *a, const float4 *b, float4 *view, float *stats );
-__global__ void physTrailKernel( const BlockHeader *hdr, float *trail, unsigned int *deposit );
+__global__ void physTrailKernel( const BlockHeader *hdr, int node, float *trail, unsigned int *deposit );
 __global__ void physStatsKernel( const BlockHeader *hdr, const float *trail, float *stats );
 
 // Rooms.cu

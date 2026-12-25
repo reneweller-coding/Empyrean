@@ -116,7 +116,7 @@ struct BlockHeader
     std::uint32_t m_blockIndex;       ///< blocks launched since open(): where this block's levels go in the ring
     std::int32_t  m_phantomVoice;     ///< the GPU voice of the phantom layer (its chunks reduced apart), -1 none
     std::int32_t  m_dreamVoice;       ///< the GPU voice of the dream, -1 none
-    std::uint32_t m_hpad2;            ///< likewise
+    std::uint32_t m_fieldTick;        ///< the fields' first tick in this block, counted since open()
     ModalHall     m_modal;            ///< the modal hall's settings for this block
     SpectralField m_field;            ///< the field and the dispersion for this block
     Binaural      m_binaural;         ///< the binaural placement for this block
@@ -149,8 +149,8 @@ struct BlockHeader
     LayerMix      m_mix;              ///< the layers' mixer for this block: the world's and the star's gains
 
     std::int32_t m_lifeParity;   ///< which of the two field buffers holds the field before this block's steps
-    std::int32_t m_lpad0;        ///< keeps the header 16-byte aligned
-    std::int32_t m_lpad1;        ///< likewise
+    std::int32_t m_fieldTicks;   ///< how many ticks the fields take in this block (FieldTicksPerSecond), none too
+    std::int32_t m_lpad1;        ///< keeps the header 16-byte aligned
     std::int32_t m_lpad2;        ///< likewise
 };
 static_assert( sizeof( BlockHeader ) % 16 == 0, "the voices behind the header stay 16-byte aligned" );
@@ -250,6 +250,19 @@ __device__ __forceinline__ float lifeValue( LifeModeE mode, float2 c )
 __device__ __forceinline__ const float2 *lifeCurrent( const BlockHeader *hdr, const float2 *a, const float2 *b )
 {
     return ( ( hdr->m_lifeParity + hdr->m_life.m_steps ) & 1 ) ? b : a;
+}
+
+/**
+ * @brief Of the two buffers of a field that steps with the ticks (the showers, the physarum's trail), the one that
+ *        holds it after this block's ticks: an even tick writes the second, an odd one the first (25.12.2026).
+ * @param[in] hdr    the header
+ * @param[in] field  the two buffers, one behind the other
+ * @param[in] cells  the cells of one
+ * @return the current one
+ */
+__device__ __forceinline__ const float *fieldCurrent( const BlockHeader *hdr, const float *field, int cells )
+{
+    return field + ( ( ( hdr->m_fieldTick + static_cast<std::uint32_t>( hdr->m_fieldTicks ) ) & 1U ) ? cells : 0 );
 }
 
 }   // namespace additiv::gpu

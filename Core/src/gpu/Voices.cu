@@ -812,14 +812,14 @@ namespace
  * @param[in,out] place    the partial's place, -1 .. 1: moved by the agent's offset
  * @param[in]     seed     the voice's seed
  * @param[in]     up       the partial
- * @param[in]     block    the block's index (the dice for a turn)
+ * @param[in]     tick     the block's first tick (the dice for a turn)
+ * @param[in]     ticks    how many steps it takes: one a tick (FieldTicksPerSecond), none too
  * @param[in]     restart  a new note: the agent starts where its partial is
- * @param[in]     dt       the block's length, s
  * @return the new offset, cents
  */
 __device__ float physStep( const Physarum &P, const float *trail, const float4 *prev, float4 *next,
                            unsigned int *deposit, size_t me, float logHome, float off, float &place, std::uint32_t seed,
-                           std::uint32_t up, std::uint32_t block, bool restart, float dt )
+                           std::uint32_t up, std::uint32_t tick, int ticks, bool restart )
 {
     const bool fresh = restart || P.m_fresh;
     float4     s = fresh ? make_float4( TwoPi * hash01( seed, up, 91 ), 0.0f, 0.0f, 0.0f ) : prev[me];
@@ -835,47 +835,60 @@ __device__ float physStep( const Physarum &P, const float *trail, const float4 *
         return trail[y * PhysW + x];
     };
     const float SA = 0.7f, RA = fminf( 0.785f * P.m_speed, 0.785f );
-    const float f = sense( h ), l = sense( h + SA ), r = sense( h - SA );
-    if ( f >= l && f >= r )
+    const float keep = fmaxf( 1.0f - P.m_spring * ( 1.0f / static_cast<float>( FieldTicksPerSecond ) ), 0.0f );
+    const float homeX = ( logHome - 4.32192809f ) * PhysCellsPerOctave,
+                homeY = ( place + 1.0f ) * ( 0.5f * static_cast<float>( PhysH ) );
+    float       kept = 1.0f;   // the last step's spring, drawn into the offset below as one step's always was
+    for ( int k = 0; k < ticks; ++k )
     {
+        if ( k > 0 )
+        {   // the step before's spring towards home
+            cx = homeX + ( cx - homeX ) * keep;
+            cy = homeY + ( cy - homeY ) * keep;
+        }
+        kept = keep;
+        const float f = sense( h ), l = sense( h + SA ), r = sense( h - SA );
+        if ( f >= l && f >= r )
+        {
+        }
+        else if ( f < l && f < r )
+            h += hash01( seed ^ ( ( tick + static_cast<std::uint32_t>( k ) ) * 0x9E3779B9U ), up, 92 ) < 0.5f ? RA
+                                                                                                                 : -RA;
+        else if ( l > r )
+            h += RA;
+        else
+            h -= RA;
+        float sn, cs;
+        __sincosf( h, &sn, &cs );
+        cx += P.m_speed * cs;
+        cy += P.m_speed * sn;
+        if ( cy < 0.0f )
+        {
+            cy = -cy;
+            h = -h;
+        }
+        else if ( cy > static_cast<float>( PhysH ) )
+        {
+            cy = 2.0f * static_cast<float>( PhysH ) - cy;
+            h = -h;
+        }
+        if ( cx < 0.0f )
+        {
+            cx = -cx;
+            h = Pi - h;
+        }
+        else if ( cx > static_cast<float>( PhysW ) )
+        {
+            cx = 2.0f * static_cast<float>( PhysW ) - cx;
+            h = Pi - h;
+        }
+        h -= TwoPi * floorf( h * 0.15915494f );
+        atomicAdd( deposit + min( max( static_cast<int>( cy ), 0 ), PhysH - 1 ) * PhysW +
+                       min( max( static_cast<int>( cx ), 0 ), PhysW - 1 ),
+                   256U );
     }
-    else if ( f < l && f < r )
-        h += hash01( seed ^ ( block * 0x9E3779B9U ), up, 92 ) < 0.5f ? RA : -RA;
-    else if ( l > r )
-        h += RA;
-    else
-        h -= RA;
-    float sn, cs;
-    __sincosf( h, &sn, &cs );
-    cx += P.m_speed * cs;
-    cy += P.m_speed * sn;
-    if ( cy < 0.0f )
-    {
-        cy = -cy;
-        h = -h;
-    }
-    else if ( cy > static_cast<float>( PhysH ) )
-    {
-        cy = 2.0f * static_cast<float>( PhysH ) - cy;
-        h = -h;
-    }
-    if ( cx < 0.0f )
-    {
-        cx = -cx;
-        h = Pi - h;
-    }
-    else if ( cx > static_cast<float>( PhysW ) )
-    {
-        cx = 2.0f * static_cast<float>( PhysW ) - cx;
-        h = Pi - h;
-    }
-    h -= TwoPi * floorf( h * 0.15915494f );
-    atomicAdd( deposit + min( max( static_cast<int>( cy ), 0 ), PhysH - 1 ) * PhysW +
-                   min( max( static_cast<int>( cx ), 0 ), PhysW - 1 ),
-               256U );
-    const float keep = fmaxf( 1.0f - P.m_spring * dt, 0.0f );
-    const float newOff = ( cx / PhysCellsPerOctave + 4.32192809f - logHome ) * 1200.0f * keep;
-    const float py = ( cy * ( 2.0f / static_cast<float>( PhysH ) ) - 1.0f - place ) * keep;
+    const float newOff = ( cx / PhysCellsPerOctave + 4.32192809f - logHome ) * 1200.0f * kept;
+    const float py = ( cy * ( 2.0f / static_cast<float>( PhysH ) ) - 1.0f - place ) * kept;
     next[me] = make_float4( h, py, 0.0f, 0.0f );
     place = fminf( fmaxf( place + py, -1.0f ), 1.0f );
     return newOff;
@@ -1430,10 +1443,10 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             const bool  odd = ( hdr->m_blockIndex & 1U ) != 0;
             const float dtb = static_cast<float>( n ) / fs;
             if ( hdr->m_phys.m_on && hash01( seed, up, 90 ) < hdr->m_phys.m_share )
-                fieldOff = physStep( hdr->m_phys, physTrail + ( odd ? 0 : PhysCells ), odd ? orbitB : orbitA,
+                fieldOff = physStep( hdr->m_phys, fieldCurrent( hdr, physTrail, PhysCells ), odd ? orbitB : orbitA,
                                      odd ? orbitA : orbitB, physDeposit, static_cast<size_t>( gid ),
-                                     log2f( fmaxf( home, 1.0f ) ), fieldOff, place, seed, up, hdr->m_blockIndex,
-                                     cv.m_restart != 0, dtb );
+                                     log2f( fmaxf( home, 1.0f ) ), fieldOff, place, seed, up, hdr->m_fieldTick,
+                                     hdr->m_fieldTicks, cv.m_restart != 0 );
             else
                 fieldOff *= __expf( -2.0f * dtb );
         }

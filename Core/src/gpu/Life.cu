@@ -100,11 +100,12 @@ __device__ float pictureAt( const BlockHeader *hdr, const float *land, float u, 
  * @param[in] hdr   the header (its life: time, angle, sides, character)
  * @param[in] land  the landscape
  * @param[in] src   the field before this step
+ * @param[in] node  the step in the block (Feedback and Rain take one a tick, FieldTicksPerSecond)
  * @param[in] x     the cell across
  * @param[in] y     the cell along
  * @return the cell (x: the value, or Rain's height; y: Rain's height before)
  */
-__device__ float2 pictureCell( const BlockHeader *hdr, const float *land, const float2 *src, int x, int y )
+__device__ float2 pictureCell( const BlockHeader *hdr, const float *land, const float2 *src, int node, int x, int y )
 {
     const LifeField &L = hdr->m_life;
     const float      px = ( static_cast<float>( x ) + 0.5f ) / static_cast<float>( LifeW ),
@@ -160,7 +161,7 @@ __device__ float2 pictureCell( const BlockHeader *hdr, const float *land, const 
     {
         // Video feedback: this cell takes the field from a point turned and drawn towards the middle
         // (so everything spirals outward), fading a little, and the picture seeps in.
-        // A step every block (375 a second): it zooms out by 0.15 .. 0.6 a second and forgets in about three.
+        // A step every tick (375 a second): it zooms out by 0.15 .. 0.6 a second and forgets in about three.
         const float step = 0.0004f * ( 1.0f + 3.0f * ch ), rot = L.m_turnStep;
         const float cs = __cosf( rot ), sn = __sinf( rot );
         const float qx = ( dx * cs - dy * sn ) / ( 1.0f + step ), qy = ( dx * sn + dy * cs ) / ( 1.0f + step );
@@ -182,11 +183,12 @@ __device__ float2 pictureCell( const BlockHeader *hdr, const float *land, const 
                      rr = src[y * LifeW + ( ( x + 1 ) & ( LifeW - 1 ) )].x;
         const float  u = src[( ( y - 1 ) & ( LifeH - 1 ) ) * LifeW + x].x,
                      d = src[( ( y + 1 ) & ( LifeH - 1 ) ) * LifeW + x].x;
-        // A step every block: the rings cross the field in about three seconds; Character keeps them ringing.
+        // A step every tick: the rings cross the field in about three seconds; Character keeps them ringing.
         const float damp = 0.0005f + 0.004f * ( 1.0f - ch );
         float next = ( 2.0f * c.x - ( 1.0f - damp ) * c.y + 0.05f * ( l + rr + u + d - 4.0f * c.x ) ) / ( 1.0f + damp );
         const float roll = static_cast<float>( hash32( static_cast<std::uint32_t>( y * LifeW + x ) * 0x9E3779B9U ^
-                                                       hdr->m_blockIndex * 0x85EBCA6BU ) >>
+                                                       ( hdr->m_fieldTick + static_cast<std::uint32_t>( node ) ) *
+                                                           0x85EBCA6BU ) >>
                                                8 ) *
                            ( 1.0f / 16777216.0f );
         if ( roll < L.m_drops ) next += 1.5f;
@@ -286,7 +288,7 @@ __global__ void lifeSeedKernel( const BlockHeader *hdr, float2 *a, float2 *b )
  * dU = Du lap U - U V^2 + F (1 - U), dV = Dv lap V + U V^2 - (F + k) V, Du 0.2097, Dv 0.105, one
  * unit of time a step, the five-point Laplacian.
  * @param[in]     hdr   the header
- * @param[in]     node  this step's number in the block, 0 or 1
+ * @param[in]     node  this step's number in the block
  * @param[in,out] a     buffer A
  * @param[in,out] b     buffer B
  * @param[in]     land  the landscape (the animated pictures read it)
@@ -305,7 +307,7 @@ __global__ void lifeStepKernel( const BlockHeader *hdr, int node, float2 *a, flo
     const int     x = i & ( LifeW - 1 ), y = i >> 8;
     if ( lifeIsPicture( L.m_mode ) )
     {
-        dst[i] = pictureCell( hdr, land, src, x, y );
+        dst[i] = pictureCell( hdr, land, src, node, x, y );
     }
     else if ( L.m_mode == LifeModeE::LENIA )
     {
@@ -414,7 +416,7 @@ __global__ void fluidSeedKernel( const BlockHeader *hdr, float *fa, float *fb )
  *        ink carried back along the flow, the jets' ink added, a little of it fading. Reads one
  *        buffer, writes the other, as the field's steps do.
  * @param[in]     hdr    the header
- * @param[in]     node   this step's number in the block, 0 or 1
+ * @param[in]     node   this step's number in the block
  * @param[in,out] fa     the lattice, buffer A
  * @param[in,out] fb     buffer B
  * @param[in,out] lifeA  the field (the ink), buffer A
@@ -489,8 +491,8 @@ __global__ void fluidStepKernel( const BlockHeader *hdr, int node, float *fa, fl
 // ---- Islands: Cahn-Hilliard separation with Oono and Puri's long-range term, on a coarse grid ----
 
 /**
- * @brief The Islands, in one CUDA block: its 64 x 32 grid in shared memory, `substeps` explicit
- *        steps of dc = lap(c^3 - c - g lap c) - eps (c - mean) (g 0.6, a fiftieth of a unit each, a
+ * @brief The Islands, in one CUDA block: its 64 x 32 grid in shared memory, `substeps` explicit steps a tick
+ *        (FieldTicksPerSecond) of dc = lap(c^3 - c - g lap c) - eps (c - mean) (g 0.6, a fiftieth of a unit each, a
  *        grain of noise so it never quite freezes), then the field drawn from it: each of its cells
  *        read bilinearly, drifted across, as 0.5 + 0.5 tanh(2.5 c). Seeded with a little noise about
  *        the mean when asked.
@@ -517,7 +519,8 @@ __global__ void __launch_bounds__( 1024 )
                    : isles[k];
     __syncthreads();
     constexpr float g = 0.6f, dt = 0.02f;
-    for ( int s = 0; s < L.m_substeps; ++s )
+    const int substeps = L.m_substeps * hdr->m_fieldTicks;
+    for ( int s = 0; s < substeps; ++s )
     {
         for ( int k = t; k < N; k += blockDim.x )
         {
@@ -537,7 +540,9 @@ __global__ void __launch_bounds__( 1024 )
                                       mu[( ( y + 1 ) & ( IsleH - 1 ) ) * IsleW + x] +
                                       mu[( ( y - 1 ) & ( IsleH - 1 ) ) * IsleW + x] - 4.0f * mu[k];
             const std::uint32_t h =
-                hash32( ( hdr->m_blockIndex * 16U + static_cast<std::uint32_t>( s ) ) * 2654435761U ^
+                hash32( ( ( hdr->m_fieldTick + static_cast<std::uint32_t>( s / L.m_substeps ) ) * 16U +
+                          static_cast<std::uint32_t>( s % L.m_substeps ) ) *
+                            2654435761U ^
                         static_cast<std::uint32_t>( k ) ^ salt );
             const float noise = 0.004f * ( static_cast<float>( h >> 8 ) * ( 1.0f / 16777216.0f ) - 0.5f );
             c[k] = fminf( fmaxf( c[k] + dt * ( lap - L.m_eps * ( c[k] - L.m_mean ) ) + noise, -1.5f ), 1.5f );

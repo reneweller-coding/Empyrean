@@ -34,6 +34,7 @@
 #include "additiv/Image.h"
 #include "additiv/Limiter.h"
 #include "additiv/Focus.h"
+#include "additiv/Handover.h"
 #include "additiv/Landscape.h"
 #include "additiv/Modulation.h"
 #include "additiv/Morph.h"
@@ -488,6 +489,12 @@ public:
      */
     void setCastGuests( const float *const *values, int count, const int *presets = nullptr );
     /**
+     * @brief The cast's guests by name of their presets (castPool()'s): their values read and handed over. Any thread
+     *        but the renderer.
+     * @param[in] presets  the factory presets, CastGuests at most; none for no guests
+     */
+    void setCastPresets( const std::vector<int> &presets );
+    /**
      * @brief Diagnostics for the tools (empy_render --note-log): every conductor's note as it begins, with the sound it
      *        took (0 home, 1 .. 3 the guests). Never set in the instrument.
      */
@@ -574,6 +581,24 @@ public:
      * @param[in] glideSeconds  0: at once
      */
     void loadPreset( int index, double glideSeconds = 0.0 );
+    /**
+     * @brief Carries out what a step brings (Handover.h, 25.12.2026): the glide begun, the parameters, and the rest
+     *        (finishStep()). For a host whose knobs are the engine's own -- empy_render, the journeys' renderer, the
+     *        tests; one with parameters of its own writes plan.m_set to those and calls finishStep().
+     * @param[in] plan  composeStep()'s
+     */
+    void applyStep( const StepPlan &plan );
+    /**
+     * @brief What a step brings beside its glide and its parameters: the matrix, the near events' night guard and
+     *        recordings, the cast's guests, the chord filled when nothing glides. Message thread.
+     * @param[in] plan  composeStep()'s
+     */
+    void finishStep( const StepPlan &plan );
+    /** @return composeStep()'s reader for a host whose knobs are the engine's own: param() */
+    KnobReader knobs() const
+    {
+        return [this]( ParamIdE id ) { return param( id ); };
+    }
     /** @} */
     /**
      * @name The near layer (29.11.2026, NearLayer.h): Noctuary's near events, its voices and its bank

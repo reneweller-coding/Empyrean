@@ -98,6 +98,7 @@ add_library(AdditivCore STATIC
     Core/src/Presets.cpp
     Core/src/Morph.cpp
     Core/src/Journeys.cpp
+    Core/src/Handover.cpp
     Core/src/NightDirector.cpp
     Core/src/PresetMap.cpp
     Core/src/Route.cpp
