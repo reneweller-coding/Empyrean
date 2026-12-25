@@ -208,6 +208,9 @@ void AdditivProcessor::prepareToPlay( double sampleRate, int samplesPerBlock )
     {
         DBG( "Empyrean: the engine did not open: " << error );
     }
+    // ADDITIV_FAIL_CARD=seconds: the card seems to fail after so long, to see what the panel does then.
+    if ( const double at = juce::SystemStats::getEnvironmentVariable( "ADDITIV_FAIL_CARD", {} ).getDoubleValue(); at > 0.0 )
+        m_engine.failCardAfter( static_cast<int>( at * sampleRate / c.m_gpuBlock ) );
     {
         const std::lock_guard<std::mutex> lock( m_errorLock );
         m_engineError = m_engine.prepared() ? std::string() : error;

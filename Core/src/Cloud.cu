@@ -27,7 +27,10 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <immintrin.h>
 #include <vector>
@@ -52,6 +55,14 @@ bool ok( cudaError_t e, const char *what, std::string *error )
     if ( error ) *error = std::string( what ) + ": " + cudaGetErrorString( e );
     return false;
 }
+
+/** @brief The process' first failure of the card (CloudEngine::lost): the text, and whether it is there to be read. */
+struct Lost
+{
+    char             m_text[200] = {};      ///< which call and what CUDA said
+    std::atomic<int> m_state{ 0 };          ///< 0 nothing, 1 being written, 2 there
+};
+Lost g_lost;   ///< the one of the process
 
 }   // namespace
 
@@ -289,6 +300,45 @@ struct CloudEngine::Impl
                                     ///< mix, the chorus, the star, the scintillation, the absorption
     float m_gpuMs = 0.0f;           ///< GPU time of the last finished block
     bool  m_launched = false;       ///< a block is in flight
+    // The card's failure (25.12.2026)
+    bool m_dead = false;            ///< it failed: nothing more is asked of it
+    bool m_stuck = false;           ///< it never answered: not even its memory is asked back (that would wait for ever)
+    char m_fault[200] = {};         ///< which call and what CUDA said of it
+    int  m_failIn = -1;             ///< the tests' failure: blocks until it, -1 none
+
+    /**
+     * @brief Notes the card's failure; on the renderer, so without a lock and without memory from the heap.
+     * @param[in] what  the call
+     * @param[in] why   what became of it
+     * @param[in] real  false for the tests' failure: the process may go on using the card
+     */
+    void fail( const char *what, const char *why, bool real )
+    {
+        if ( m_dead ) return;
+        m_dead = true;
+        m_launched = false;
+        std::snprintf( m_fault, sizeof( m_fault ), "%s: %s", what, why );
+        std::memset( m_hOut, 0, sizeof( float ) * static_cast<size_t>( CloudOutChannels ) * m_cfg.m_blockSize );
+        int none = 0;
+        if ( real && g_lost.m_state.compare_exchange_strong( none, 1 ) )
+        {
+            std::memcpy( g_lost.m_text, m_fault, sizeof( m_fault ) );
+            g_lost.m_state.store( 2, std::memory_order_release );
+        }
+    }
+
+    /**
+     * @brief Looks at a call the sound depends on. CUDA's errors stay: whatever fails before one of these fails it too.
+     * @param[in] e     its result
+     * @param[in] what  its name
+     * @return true when it succeeded
+     */
+    bool good( cudaError_t e, const char *what )
+    {
+        if ( e == cudaSuccess ) return true;
+        fail( what, cudaGetErrorString( e ), true );
+        return false;
+    }
 
     /** @brief Bytes of the upload: the header and the voices. @return bytes */
     size_t uploadBytes() const
@@ -299,6 +349,7 @@ struct CloudEngine::Impl
     /** @brief Frees whatever was allocated, in any state. */
     void release()
     {
+        if ( m_stuck ) return;   // left to the end of the process, which is all that helps
         if ( m_stream ) cudaStreamSynchronize( m_stream );
         if ( m_exec ) cudaGraphExecDestroy( m_exec );
         if ( m_graph ) cudaGraphDestroy( m_graph );
@@ -495,6 +546,7 @@ struct CloudEngine::Impl
     /** @brief Waits for a block in flight, so the tables may be replaced. */
     void settle()
     {
+        if ( m_dead ) return;
         if ( m_stream ) cudaStreamSynchronize( m_stream );
         if ( m_launched )
         {
@@ -630,6 +682,11 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
     if ( config.m_voices < 1 || config.m_partialsPerVoice < 1 || config.m_sampleRate < 8000.0 )
     {
         if ( error ) *error = "voices, partials and sample rate must be positive";
+        return false;
+    }
+    if ( const char *gone = lost() )
+    {
+        if ( error ) *error = gone;
         return false;
     }
 
@@ -1336,6 +1393,7 @@ bool CloudEngine::setShapes( const EnvShape *shapes, int count )
 {
     Impl &m = *m_impl;
     count = std::clamp( count, 0, EnvShapes );
+    if ( m.m_dead ) return false;
     m.settle();
     if ( count > 0 && cudaMemcpyAsync( m.m_dShapes, shapes, sizeof( EnvShape ) * count, cudaMemcpyHostToDevice,
                                        m.m_stream ) != cudaSuccess )
@@ -1350,6 +1408,7 @@ bool CloudEngine::setLandscape( const float *amps, int columns, int rows, float 
     Impl &m = *m_impl;
     if ( columns < 2 || columns > LandMaxColumns || rows < 1 || rows > LandMaxRows || !( rowSeconds > 0.0f ) || !amps )
         return false;
+    if ( m.m_dead ) return false;
     m.settle();
     if ( cudaMemcpyAsync( m.m_dLand, amps, sizeof( float ) * static_cast<size_t>( columns ) * rows,
                           cudaMemcpyHostToDevice, m.m_stream ) != cudaSuccess )
@@ -1494,7 +1553,7 @@ SingingIce &CloudEngine::ice()
 int CloudEngine::dreamRead( std::vector<float> &out, int most )
 {
     out.clear();
-    if ( !m_impl || !m_impl->m_dDreamMem ) return 0;
+    if ( !m_impl || !m_impl->m_dDreamMem || m_impl->m_dead ) return 0;
     Impl &m = *m_impl;
     m.settle();
     int meta[3] = { 0, 0, 0 };
@@ -1533,7 +1592,7 @@ int CloudEngine::dreamRead( std::vector<float> &out, int most )
 
 void CloudEngine::dreamWrite( const float *in, int count )
 {
-    if ( !m_impl || !m_impl->m_dDreamMem ) return;
+    if ( !m_impl || !m_impl->m_dDreamMem || m_impl->m_dead ) return;
     Impl &m = *m_impl;
     m.settle();
     count = std::clamp( count, 0, DreamMemories );
@@ -1703,9 +1762,25 @@ int CloudEngine::lifeStepsMost() const
     return m_impl->m_lifeNodes;
 }
 
+const char *CloudEngine::fault() const
+{
+    return m_impl && m_impl->m_dead ? m_impl->m_fault : nullptr;
+}
+
+const char *CloudEngine::lost()
+{
+    return g_lost.m_state.load( std::memory_order_acquire ) == 2 ? g_lost.m_text : nullptr;
+}
+
+void CloudEngine::failAfter( int blocks )
+{
+    if ( m_impl ) m_impl->m_failIn = std::max( blocks, 0 );
+}
+
 void CloudEngine::launch()
 {
     Impl     &m = *m_impl;
+    if ( m.m_dead ) return;
     const int n = m.m_cfg.m_blockSize;
     auto     *hdr = reinterpret_cast<BlockHeader *>( m.m_hUpload );
     hdr->m_n = n;
@@ -1941,8 +2016,9 @@ void CloudEngine::launch()
             gate.m_enabled = on;
         }
     }
-    cudaEventRecord( m.m_evStart, m.m_stream );
-    cudaGraphLaunch( m.m_exec, m.m_stream );
+    if ( !m.good( cudaEventRecord( m.m_evStart, m.m_stream ), "cudaEventRecord" ) ||
+         !m.good( cudaGraphLaunch( m.m_exec, m.m_stream ), "cudaGraphLaunch" ) )
+        return;
     m.m_snapInFlight = m.m_snapAsked;
     if ( m.m_snapAsked )
     {   // the picture's snapshot behind the block, before the event wait() waits for
@@ -1956,14 +2032,14 @@ void CloudEngine::launch()
                              cudaMemcpyDeviceToHost, m.m_stream );
         m.m_snapAsked = false;
     }
-    cudaEventRecord( m.m_evStop, m.m_stream );
+    if ( !m.good( cudaEventRecord( m.m_evStop, m.m_stream ), "cudaEventRecord" ) ) return;
     m.m_nPrev = n;
     m.m_launched = true;
 }
 
 bool CloudEngine::ready() const
 {
-    return !m_impl->m_launched || cudaEventQuery( m_impl->m_evStop ) != cudaErrorNotReady;
+    return !m_impl->m_launched || m_impl->m_dead || cudaEventQuery( m_impl->m_evStop ) != cudaErrorNotReady;
 }
 
 const float *CloudEngine::wait()
@@ -1971,13 +2047,37 @@ const float *CloudEngine::wait()
     Impl &m = *m_impl;
     if ( m.m_launched )
     {
+        cudaError_t e = cudaSuccess;
         if ( m.m_cfg.m_spinWait )
         {
-            while ( cudaEventQuery( m.m_evStop ) == cudaErrorNotReady ) _mm_pause();
+            // Patience is counted in the time spent asking: a step of the clock over a tenth of a second is the machine
+            // having slept, not the card.
+            using Clock = std::chrono::steady_clock;
+            Clock::time_point last{};
+            double            waited = 0.0;
+            for ( int asked = 1; ( e = cudaEventQuery( m.m_evStop ) ) == cudaErrorNotReady; ++asked )
+            {
+                _mm_pause();
+                if ( asked % 1024 != 0 ) continue;
+                const Clock::time_point now = Clock::now();
+                if ( last != Clock::time_point{} )
+                    waited += std::min( std::chrono::duration<double>( now - last ).count(), 0.1 );
+                last = now;
+                if ( waited <= CardPatience ) continue;
+                m.m_stuck = true;
+                m.fail( "cudaEventQuery", "no answer for 20 seconds", true );
+                return m.m_hOut;
+            }
         }
         else
         {
-            cudaEventSynchronize( m.m_evStop );
+            e = cudaEventSynchronize( m.m_evStop );
+        }
+        if ( !m.good( e, "cudaEventQuery" ) ) return m.m_hOut;
+        if ( m.m_failIn >= 0 && m.m_failIn-- == 0 )
+        {   // the tests' failure: this block is as good as lost
+            m.fail( "cudaEventQuery", "a failure made for a test", false );
+            return m.m_hOut;
         }
         cudaEventElapsedTime( &m.m_gpuMs, m.m_evStart, m.m_evStop );
         m.m_launched = false;

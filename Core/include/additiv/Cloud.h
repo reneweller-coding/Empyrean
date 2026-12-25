@@ -1577,9 +1577,33 @@ public:
 
     /**
      * @brief Waits for the launched block.
-     * @return  blockSize frames of CloudOutChannels (near L, R, far L, R, modal hall L, R, spectral echo L, R, melt L, R), valid until the next launch()
+     * @return  blockSize frames of CloudOutChannels (near L, R, far L, R, modal hall L, R, spectral echo L, R, melt L, R), valid until the next launch();
+     *          silence once the card has failed (fault())
      */
     const float *wait();
+
+    /**
+     * @brief Whether the card has failed: a launch refused, a block that ended in an error, or none for CardPatience
+     *        seconds. From then on this engine asks the card for nothing more -- launch() does nothing, wait() gives
+     *        silence -- and every other engine of the process refuses to open (lost()).
+     * @return which call and what CUDA said of it, nullptr while all is well
+     */
+    const char *fault() const;
+
+    /**
+     * @brief The first failure of the card in this process. After one (a driver reset, a card gone) the process' CUDA
+     *        context is dead: NVIDIA's way back is a new process, so open() does not try.
+     * @return which call and what CUDA said of it, nullptr while there was none
+     */
+    static const char *lost();
+
+    /**
+     * @brief For the tests: lets the card seem to fail, as far as this engine sees; lost() stays as it was.
+     * @param[in] blocks  after how many more blocks
+     */
+    void failAfter( int blocks );
+
+    static constexpr double CardPatience = 20.0;   ///< seconds wait() gives a block before it takes the card for gone
 
     /** @brief GPU time of the last finished block, from the events around the graph. @return milliseconds */
     float lastGpuMs() const;

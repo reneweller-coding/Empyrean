@@ -1205,6 +1205,11 @@ void AdditivEditor::timerCallback()
         s << "MIDI learn: move a controller for "
           << additiv::paramDesc( static_cast<ParamIdE>( m_proc.learning() ) ).m_name;
     }
+    else if ( const std::string lost = e.cardError(); !lost.empty() )
+    {   // the card failed while playing: only a new process brings it back
+        s << lost;
+        m_status.setTooltip( s );
+    }
     else if ( !e.prepared() )
     {
         const juce::String why = m_proc.engineError();
@@ -1238,6 +1243,8 @@ void AdditivEditor::timerCallback()
         else if ( e.morphProgress() < 1.0f )
             s << "      gliding " << juce::roundToInt( 100.0f * e.morphProgress() ) << " %";
     }
+    m_status.setColour( juce::Label::textColourId,
+                        e.cardError().empty() ? additivui::skin().m_dim : additivui::skin().m_bad );
     m_status.setText( s, juce::dontSendNotification );
     {   // the meter, the comparison, the Step's countdown, the matrix's undo
         float pl = 0.0f, pr = 0.0f;

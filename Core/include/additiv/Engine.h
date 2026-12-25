@@ -179,6 +179,22 @@ public:
     bool prepared() const { return m_prepared; }
 
     /**
+     * @brief The card's failure while playing (25.12.2026): a driver reset, a card that fell off the bus. The sound then
+     *        ends in a short fade and stays silent, the worker goes on, and nothing more is asked of the card; only a new
+     *        process brings it back, so prepare() refuses from then on as well.
+     * @return what happened and what to do, for the panel; empty while all is well. From any thread
+     */
+    std::string cardError() const;
+
+    /**
+     * @brief For the tests: lets the card seem to fail while it plays. A prepare() makes it good again.
+     * @param[in] blocks  after how many more blocks
+     */
+    void failCardAfter( int blocks ) { m_cardFailAsked.store( blocks, std::memory_order_release ); }
+
+    static constexpr double BridgeSec = 0.05;   ///< seconds over which the sound ends where samples are missing, and comes back
+
+    /**
      * @brief Real time (a worker renders ahead) or offline (process() renders what it needs itself).
      * @param[in] realtime  true for live playing, false for a bounce, the renderer and the tests
      */
@@ -1139,6 +1155,32 @@ private:
     void startWorker();   ///< starts the worker (real-time mode)
     void stopWorker();    ///< stops and joins it
     void renderBlock();   ///< one GPU block of the timeline into the ring (renderer thread)
+    /** @brief A block of the timeline without the card (cardError): the end of the sound, then silence. */
+    void renderWithoutCard();
+    /**
+     * @brief The card's failure as the panel tells it; on the renderer, so without a lock and without the heap.
+     * @param[in] why  which call and what CUDA said
+     */
+    void noteCardError( const char *why );
+    /**
+     * @brief How the sound goes on where the ring has no more: backwards from its last sample, fading out over
+     *        BridgeSec -- no step in the wave, and no sound of its own.
+     * @param[in] from     the first missing sample's place on the timeline
+     * @param[in] at       samples past it
+     * @param[in] channel  0 left, 1 right
+     * @return the sample
+     */
+    float ringTail( std::int64_t from, int at, int channel ) const;
+    /**
+     * @brief process() around a gap (an underrun, a card that hangs): the last samples faded out over it, what comes after
+     *        it faded in.
+     * @param[out] L     left
+     * @param[out] R     right
+     * @param[in]  have  samples the ring has
+     * @param[in]  n     samples asked for
+     * @param[in]  out   the first one's place on the timeline
+     */
+    void bridge( float *L, float *R, int have, int n, std::int64_t out );
     void readParams();    ///< the parameters the block uses, read once per block, the modulation applied
     /** @brief The end of readParams(): the conductors', the foundation's and the floor's settings from the values read
      *         (they follow the conductor's root, so the audit reads them every step). */
@@ -2382,6 +2424,19 @@ private:
     std::int64_t              m_ringMask = 0;     ///< frames in the ring minus one (a power of two)
     std::atomic<std::int64_t> m_renderPos{ 0 };   ///< timeline samples rendered (renderer writes)
     std::atomic<std::int64_t> m_outPos{ 0 };      ///< timeline samples handed out (audio thread writes)
+    int                       m_bridgeLen = 0;    ///< BridgeSec in samples
+    bool                      m_gapOpen = false;  ///< the audio thread's: a gap is being bridged
+    std::int64_t              m_gapFrom = 0;      ///< its first missing sample
+    int                       m_gapAt = 0;        ///< samples past it, up to m_bridgeLen
+    int                       m_gapBack = 0;      ///< samples of the sound that came back, up to m_bridgeLen
+    float                     m_gapGain = 1.0f;   ///< the sound's gain where the gap began (it may have been coming back)
+
+    bool              m_cardOver = false;          ///< the renderer's: the card failed, the sound is ended or ending
+    std::int64_t      m_cardFrom = 0;              ///< where on the timeline
+    int               m_cardAt = 0;                ///< samples past it, up to m_bridgeLen
+    char              m_cardText[320] = {};        ///< what cardError() tells; written once, before m_cardFailed
+    std::atomic<bool> m_cardFailed{ false };       ///< it is there to be read
+    std::atomic<int>  m_cardFailAsked{ -1 };       ///< failCardAfter()'s blocks, -1 none
 
     std::thread        m_worker;                   ///< the renderer in real-time mode
     std::atomic<bool>  m_running{ false };         ///< the worker runs

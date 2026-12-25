@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 
@@ -344,7 +345,16 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     cc.m_voices = m_cfg.m_voices + std::max( 0, m_cfg.m_ghosts ) + 3;   // and the phantom layer, the dream, the halo
     cc.m_partialsPerVoice = m_cfg.m_partialsPerVoice;
     cc.m_spinWait = true;
+    if ( const char *gone = CloudEngine::lost() )
+    {   // the card failed in this process: only a new one can use it
+        noteCardError( gone );
+        if ( error ) *error = m_cardText;
+        return false;
+    }
     if ( !m_cloud.open( cc, error ) ) return false;
+    m_cardOver = false;
+    m_cardFailed.store( false, std::memory_order_release );
+    m_cardFailAsked.store( -1, std::memory_order_relaxed );
     m_cloud.setLayers( cc.m_voices - 3, cc.m_voices - 2 );
     m_cloud.halo().m_voice = cc.m_voices - 1;
     {   // the hall remembers across a new start (a new sample rate, a new block): its memory goes up again
@@ -579,8 +589,11 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     // the first GPU blocks are still slow. The latency the host is told stays; an event in the
     // reserve's first stretch comes up to the reserve later (stampFor), never late.
     m_startReserve = m_realtime ? m_latency : 0;   // offline, process() renders what it takes: nothing runs ahead
-    const std::int64_t frames =
-        nextPow2( static_cast<std::int64_t>( m_latency ) + m_startReserve + m_cfg.m_maxHostBlock + 2 * G );
+    m_bridgeLen = std::max( static_cast<int>( std::lround( BridgeSec * m_cfg.m_sampleRate ) ), 1 );
+    m_gapOpen = false;
+    const std::int64_t frames =   // and what bridge() reads back
+        nextPow2( static_cast<std::int64_t>( m_latency ) + m_startReserve + m_cfg.m_maxHostBlock + 2 * G +
+                  2 * m_bridgeLen );
     m_ring.assign( static_cast<size_t>( frames ) * 2, 0.0f );
     m_ringMask = frames - 1;
     m_renderPos.store( 0 );
@@ -915,21 +928,97 @@ void Engine::process( float *L, float *R, int n )
         while ( n > big && !m_maxCallback.compare_exchange_weak( big, n, std::memory_order_relaxed ) )
         {
         }
-        for ( int i = 0; i < take; ++i )
-        {
-            const size_t at = static_cast<size_t>( ( out + i ) & m_ringMask ) * 2;
-            L[done + i] = m_ring[at];
-            R[done + i] = m_ring[at + 1];
-        }
-        if ( take < len )
-        {
-            std::fill( L + done + take, L + done + len, 0.0f );
-            std::fill( R + done + take, R + done + len, 0.0f );
-            m_underruns.fetch_add( 1, std::memory_order_relaxed );
-        }
+        if ( take < len ) m_underruns.fetch_add( 1, std::memory_order_relaxed );
+        if ( take < len || m_gapOpen )
+            bridge( L + done, R + done, take, len, out );
+        else
+            for ( int i = 0; i < take; ++i )
+            {
+                const size_t at = static_cast<size_t>( ( out + i ) & m_ringMask ) * 2;
+                L[done + i] = m_ring[at];
+                R[done + i] = m_ring[at + 1];
+            }
         m_outPos.store( out + len, std::memory_order_release );
         done += len;
     }
+}
+
+float Engine::ringTail( std::int64_t from, int at, int channel ) const
+{
+    const std::int64_t back = from - 1 - at;
+    if ( at >= m_bridgeLen || back < 0 ) return 0.0f;
+    const float g = 0.5f + 0.5f * std::cos( Pi * static_cast<float>( at + 1 ) / static_cast<float>( m_bridgeLen ) );
+    return g * m_ring[static_cast<size_t>( back & m_ringMask ) * 2 + static_cast<size_t>( channel )];
+}
+
+void Engine::bridge( float *L, float *R, int have, int n, std::int64_t out )
+{
+    auto rise = [this]( int k )
+    { return 0.5f - 0.5f * std::cos( Pi * static_cast<float>( k ) / static_cast<float>( m_bridgeLen ) ); };
+    for ( int i = 0; i < n; ++i )
+    {
+        const bool there = i < have;
+        if ( !there && ( !m_gapOpen || m_gapBack > 0 ) )
+        {   // a gap begins (perhaps while the sound was still coming back from the last one)
+            m_gapGain = m_gapOpen ? rise( m_gapBack ) : 1.0f;
+            m_gapOpen = true;
+            m_gapFrom = out + i;
+            m_gapAt = m_gapBack = 0;
+        }
+        L[i] = R[i] = 0.0f;
+        if ( m_gapOpen && m_gapAt < m_bridgeLen )
+        {
+            L[i] = m_gapGain * ringTail( m_gapFrom, m_gapAt, 0 );
+            R[i] = m_gapGain * ringTail( m_gapFrom, m_gapAt, 1 );
+            ++m_gapAt;
+        }
+        if ( !there ) continue;
+        const float  g = m_gapOpen ? rise( ++m_gapBack ) : 1.0f;
+        const size_t at = static_cast<size_t>( ( out + i ) & m_ringMask ) * 2;
+        L[i] += g * m_ring[at];
+        R[i] += g * m_ring[at + 1];
+        if ( m_gapBack >= m_bridgeLen ) m_gapOpen = false;
+    }
+}
+
+std::string Engine::cardError() const
+{
+    return m_cardFailed.load( std::memory_order_acquire ) ? std::string( m_cardText ) : std::string();
+}
+
+void Engine::noteCardError( const char *why )
+{
+    if ( m_cardFailed.load( std::memory_order_acquire ) ) return;   // told already; the text is being read
+    std::snprintf( m_cardText, sizeof( m_cardText ),
+                   "The graphics card stopped working (%s). The sound has ended: close the program and start it again.",
+                   why );
+    m_cardFailed.store( true, std::memory_order_release );
+}
+
+void Engine::renderWithoutCard()
+{
+    const int          G = m_cfg.m_gpuBlock;
+    const std::int64_t pos = m_renderPos.load( std::memory_order_relaxed );
+    if ( !m_cardOver )
+    {
+        m_cardOver = true;
+        m_cardFrom = pos;
+        // A card that hangs before it gives up leaves the callback without samples: then bridge() has ended the sound.
+        m_cardAt = m_realtime && m_outPos.load( std::memory_order_acquire ) > pos ? m_bridgeLen : 0;
+        m_sounding.store( 0, std::memory_order_relaxed );
+        noteCardError( m_cloud.fault() );
+    }
+    for ( int s = 0; s < G; ++s )
+    {
+        const size_t at = static_cast<size_t>( ( pos + s ) & m_ringMask ) * 2;
+        const float  l = ringTail( m_cardFrom, m_cardAt, 0 ), r = ringTail( m_cardFrom, m_cardAt, 1 );
+        m_ring[at] = l;
+        m_ring[at + 1] = r;
+        if ( m_cardAt < m_bridgeLen ) ++m_cardAt;
+    }
+    drainEvents();   // what is still played is taken and forgotten
+    m_pending.clear();
+    m_renderPos.store( pos + G, std::memory_order_release );
 }
 
 void Engine::drainEvents()
@@ -5875,6 +5964,11 @@ void Engine::stepConductors( double dt )
 
 void Engine::renderBlock()
 {
+    if ( m_cardOver )
+    {
+        renderWithoutCard();
+        return;
+    }
     const NoDenormals noDenormals;
     LARGE_INTEGER     qpcStart;
     QueryPerformanceCounter( &qpcStart );
@@ -7016,8 +7110,15 @@ void Engine::renderBlock()
     }
     LARGE_INTEGER qpcLaunch, qpcBack;
     QueryPerformanceCounter( &qpcLaunch );
+    if ( const int after = m_cardFailAsked.exchange( -1, std::memory_order_acquire ); after >= 0 )
+        m_cloud.failAfter( after );
     m_cloud.launch();
     const float *q = m_cloud.wait();
+    if ( m_cloud.fault() )
+    {
+        renderWithoutCard();
+        return;
+    }
     m_chimeStrikes.fetch_add( m_cloud.chimeStrikes(), std::memory_order_relaxed );
     if ( m_chorusWas )
     {   // the night chorus's calls, counted (Phase 31)
