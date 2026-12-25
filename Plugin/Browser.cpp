@@ -10,7 +10,9 @@
 #include "additiv/Find.h"
 #include "additiv/Presets.h"
 
+#include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace
 {
@@ -89,8 +91,17 @@ public:
             g.strokePath( star, juce::PathStrokeType( 1.2f ) );
         // A preset marked never again is dimmed: still found, still taken when chosen.
         g.setColour( never ? skin.m_faint : e.m_user >= 0 ? additivui::colour::Root : skin.m_ink );
-        g.setFont( juce::FontOptions( 14.0f ) );
+        const juce::Font font( juce::FontOptions( 14.0f ) );
+        g.setFont( font );
         g.drawText( e.m_name, NameX, 0, getWidth() / 2 - NameX, getHeight(), juce::Justification::centredLeft );
+        if ( const juce::String why = reason(); why.isNotEmpty() )
+        {   // found by its sound: what of it, after the name
+            const int x =
+                NameX + juce::roundToInt( juce::GlyphArrangement::getStringWidth( font, e.m_name ) ) + 12;
+            g.setColour( skin.m_accent.withAlpha( never ? 0.4f : 0.85f ) );
+            g.setFont( juce::FontOptions( 12.0f ) );
+            g.drawText( why, x, 0, getWidth() / 2 - 8 - x, getHeight(), juce::Justification::centredLeft );
+        }
         g.setColour( never ? skin.m_faint : skin.m_dim );
         g.setFont( juce::FontOptions( 12.0f ) );
         g.drawText( e.m_group + ( e.m_hands ? "   (for the hands)" : "" ) + ( never ? "   (never again)" : "" ),
@@ -141,7 +152,7 @@ public:
     }
     /**
      * @brief What the mark under the mouse does.
-     * @return the tip, or nothing over the name
+     * @return the tip; over the name why it was found, when that was its sound
      */
     juce::String getTooltip() override
     {
@@ -151,7 +162,8 @@ public:
         if ( x < NameX )
             return "Never again: the arrows, the night director and the journeys pass it over (click again to take it "
                    "back)";
-        return {};
+        const juce::String why = reason();
+        return why.isEmpty() ? juce::String() : "Found by what sounds in it: " + why;
     }
     /**
      * @brief Back to the sound before the listening.
@@ -173,6 +185,14 @@ public:
     }
 
 private:
+    /** @brief What of its sound the search found. @return "" when it was found by its name or its group */
+    juce::String reason() const
+    {
+        return m_row >= 0 && m_row < static_cast<int>( m_owner.m_why.size() )
+                   ? juce::String( m_owner.m_why[static_cast<size_t>( m_row )] )
+                   : juce::String();
+    }
+
     static constexpr int NameX = 78;            ///< where the name begins (the marks before it)
     PresetBrowser       &m_owner;               ///< whose
     int                  m_row = -1;            ///< the list's row
@@ -311,16 +331,20 @@ private:
     PresetBrowser &m_owner;   ///< whose
 };
 
-PresetBrowser::~PresetBrowser() = default;
+PresetBrowser::~PresetBrowser()
+{
+    m_bank.removeChangeListener( this );
+}
 
 PresetBrowser::PresetBrowser( AdditivProcessor &proc ) : m_proc( proc ), m_list( {}, this )
 {
     const frame::Skin &skin = additivui::skin();
     m_search.setFont( juce::FontOptions( 16.0f ) );
-    m_search.setTextToShowWhenEmpty( "A name or a group ...", skin.m_dim );
+    m_search.setTextToShowWhenEmpty( "A name, a group, or what sounds in it: rain, harp, frogs ...", skin.m_dim );
     m_search.setColour( juce::TextEditor::backgroundColourId, skin.m_raised );
     m_search.setColour( juce::TextEditor::outlineColourId, skin.m_edge );
     m_search.addListener( this );
+    m_bank.addChangeListener( this );
     addAndMakeVisible( m_search );
     m_categoryModel = std::make_unique<Categories>( *this );
     m_categoryList = std::make_unique<juce::ListBox>( "categories", m_categoryModel.get() );
@@ -362,6 +386,7 @@ PresetBrowser::PresetBrowser( AdditivProcessor &proc ) : m_proc( proc ), m_list(
 
 void PresetBrowser::open()
 {
+    m_bank.want();
     // Every preset: the player's, then the bank's with their measured traits.
     m_all.clear();
     m_proc.refreshUserPresets();
@@ -373,6 +398,7 @@ void PresetBrowser::open()
         e.m_group = "Yours";
         e.m_section = 6;
         e.m_hands = m_proc.userPresets()[i].m_values[static_cast<size_t>( additiv::ParamIdE::BRAIN_ON )] < 0.5f;
+        e.m_parts = additiv::PresetSearch::partsOf( m_proc.userPresets()[i].m_values.data() );
         m_all.push_back( e );
     }
     for ( int i = 0; i < additiv::numPresets(); ++i )
@@ -419,8 +445,14 @@ void PresetBrowser::filter()
     const juce::String      q = m_search.getText().trim().toLowerCase();
     const Category         &c = m_categories.empty() ? Category{} : m_categories[static_cast<size_t>( m_category )];
     const juce::StringArray recent = c.m_kind == 2 ? m_proc.recentPresets() : juce::StringArray();
-    m_shown.clear();
-    std::vector<int> order;
+    // The words against the index: names first, then groups, then what is switched on, then what comes near now and then
+    // (until it is built: names and groups as they are written).
+    const additiv::PresetSearch       *index = q.isEmpty() ? nullptr : m_bank.index();
+    const additiv::PresetSearch::Query ask =
+        index != nullptr ? index->ask( q.toStdString() ) : additiv::PresetSearch::Query{};
+    std::array<std::vector<int>, 4>         found;   // by name (or all of them), by group, by sound, by a near event
+    std::array<std::vector<std::string>, 4> whys;
+    std::string                             why;
     for ( size_t i = 0; i < m_all.size(); ++i )
     {
         const Entry &e = m_all[i];
@@ -430,8 +462,22 @@ void PresetBrowser::filter()
         if ( c.m_kind == 3 && e.m_user < 0 ) continue;
         if ( c.m_kind == 4 && ( e.m_factory < 0 || e.m_section != c.m_which ) ) continue;
         if ( c.m_kind == 5 && ( e.m_factory < 0 || additiv::preset( e.m_factory ).m_group != c.m_which ) ) continue;
-        if ( q.isNotEmpty() && !e.m_name.toLowerCase().contains( q ) && !e.m_group.toLowerCase().contains( q ) )
-            continue;
+        size_t where = 0;
+        why.clear();
+        if ( index != nullptr )
+        {
+            const additiv::FoundE f =
+                e.m_factory >= 0
+                    ? index->find( ask, e.m_factory, &why )
+                    : index->findOther( ask, additiv::PresetSearch::fold( e.m_name.toStdString() ), e.m_parts, &why );
+            if ( f == additiv::FoundE::NOT ) continue;
+            where = static_cast<size_t>( additiv::FoundE::NAME ) - static_cast<size_t>( f );
+        }
+        else if ( q.isNotEmpty() && !e.m_name.toLowerCase().contains( q ) )
+        {
+            if ( !e.m_group.toLowerCase().contains( q ) ) continue;
+            where = 1;
+        }
         const int who = m_who.getSelectedId();
         if ( ( who == 2 && e.m_hands ) || ( who == 3 && !e.m_hands ) ) continue;
         bool inside = true;
@@ -440,19 +486,72 @@ void PresetBrowser::filter()
             const RangeBar &s = *m_traits[static_cast<size_t>( k )];
             if ( !s.open() && ( !e.m_measured || e.m_traits[k] < s.m_lo || e.m_traits[k] > s.m_hi ) ) inside = false;
         }
-        if ( inside ) m_shown.push_back( static_cast<int>( i ) );
+        if ( !inside ) continue;
+        found[where].push_back( static_cast<int>( i ) );
+        whys[where].push_back( why );
+    }
+    m_shown.clear();
+    m_why.clear();
+    for ( size_t w = 0; w < found.size(); ++w )
+    {
+        m_shown.insert( m_shown.end(), found[w].begin(), found[w].end() );
+        m_why.insert( m_why.end(), whys[w].begin(), whys[w].end() );
     }
     if ( c.m_kind == 2 )   // the recent ones newest first
-        std::stable_sort( m_shown.begin(), m_shown.end(),
-                          [&]( int a, int b )
+    {
+        std::vector<size_t> order( m_shown.size() );
+        std::iota( order.begin(), order.end(), size_t{ 0 } );
+        std::stable_sort( order.begin(), order.end(),
+                          [&]( size_t a, size_t b )
                           {
-                              return recent.indexOf( m_all[static_cast<size_t>( a )].m_name ) <
-                                     recent.indexOf( m_all[static_cast<size_t>( b )].m_name );
+                              return recent.indexOf( m_all[static_cast<size_t>( m_shown[a] )].m_name ) <
+                                     recent.indexOf( m_all[static_cast<size_t>( m_shown[b] )].m_name );
                           } );
+        std::vector<int>         shown;
+        std::vector<std::string> because;
+        for ( size_t k : order )
+        {
+            shown.push_back( m_shown[k] );
+            because.push_back( m_why[k] );
+        }
+        m_shown.swap( shown );
+        m_why.swap( because );
+    }
     m_list.updateContent();
     m_list.selectRow( m_shown.empty() ? -1 : 0 );
     m_list.repaint();
-    m_count.setText( juce::String( static_cast<int>( m_shown.size() ) ) + " presets", juce::dontSendNotification );
+    const auto sounding = static_cast<int>( found[2].size() + found[3].size() );
+    m_count.setText( juce::String( static_cast<int>( m_shown.size() ) ) + " presets" +
+                         ( sounding > 0 ? ", " + juce::String( sounding ) + " by sound" : juce::String() ),
+                     juce::dontSendNotification );
+}
+
+std::vector<PresetBrowser::BySound> PresetBrowser::bySound( const juce::String &text, int most )
+{
+    std::vector<BySound>         out;
+    const additiv::PresetSearch *index = m_bank.index();
+    if ( index == nullptr )
+    {
+        m_bank.want();
+        return out;
+    }
+    const additiv::PresetSearch::Query ask = index->ask( text.toStdString() );
+    if ( ask.m_words.empty() ) return out;
+    std::string why;
+    for ( const additiv::FoundE by : { additiv::FoundE::SOUND, additiv::FoundE::EVENT } )
+    {
+        std::vector<int> all;
+        for ( int i = 0; i < index->size(); ++i )
+            if ( index->find( ask, i ) == by ) all.push_back( i );
+        const size_t n = std::min( all.size(), static_cast<size_t>( std::max( 0, most ) ) - out.size() );
+        for ( size_t k = 0; k < n; ++k )
+        {   // evenly over the bank: its neighbours are of one group
+            const int i = all[k * all.size() / n];
+            index->find( ask, i, &why );
+            out.push_back( { i, juce::String( why ) } );
+        }
+    }
+    return out;
 }
 
 void PresetBrowser::choose( int row )

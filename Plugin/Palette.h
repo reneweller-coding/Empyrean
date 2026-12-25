@@ -39,6 +39,9 @@ public:
     void open( std::vector<Command> commands );
     /** @brief Commands made from the words typed (presets by how they sound), shown first; empty when the words ask for none. */
     std::function<std::vector<Command>( const juce::StringArray & )> m_fromWords;
+    /** @brief Presets that the words find by what sounds in them (25.12.2026), shown after everything whose name has the
+     *         words and before what only has their letters. */
+    std::function<std::vector<Command>( const juce::StringArray & )> m_bySound;
     /** @brief Closes it. */
     void close();
     /**

@@ -10,6 +10,7 @@
  *                    [--then NAME|N --at S --glide S [--then-only LIST]] [--hold-pitch N]
  *                    [--jam-lead FILE | --jam-follow FILE [--jam-hear 0|1] [--jam-seed N] [--jam-loss P]]
  *     empy_render --dump-params        (the parameter table as JSON, for Tools/manual/make_manual.py)
+ *     empy_render --search WORDS       (what the panel's preset search finds, and why; no sound, no card)
  *
  * --preset loads a factory preset (its name, or its number 0 .. 2047) with its matrix; --set takes any
  * key of the parameter table (Core/include/additiv/Params.h) after it; a choice takes its index or its
@@ -42,6 +43,7 @@
 #include "additiv/Route.h"
 #include "additiv/Presets.h"
 #include "additiv/Scene.h"
+#include "additiv/Search.h"
 #include "JamSim.h"
 
 #define NOMINMAX
@@ -252,6 +254,39 @@ std::string jsonString( const char *s )
     return r + "\"";
 }
 
+/**
+ * @brief What the panel's preset search finds, on stdout: how many as the search was until 25.12.2026 (the words as they
+ *        stand, in the name or the group), how many now and by what, and some of those that only their sound finds.
+ * @param[in] words  the search (umlauts written out: the command line is not UTF-8)
+ */
+void search( const char *words )
+{
+    const auto         t0 = std::chrono::steady_clock::now();
+    const PresetSearch index;
+    const auto         t1 = std::chrono::steady_clock::now();
+    const auto         ask = index.ask( words );
+    const std::string  text = PresetSearch::fold( words );
+    int                before = 0, by[5] = {};
+    std::vector<std::string> some;
+    std::string              why;
+    for ( int i = 0; i < index.size(); ++i )
+    {
+        const Preset &p = preset( i );
+        if ( PresetSearch::fold( p.m_name ).find( text ) != std::string::npos ||
+             PresetSearch::fold( PresetGroupNames[p.m_group] ).find( text ) != std::string::npos )
+            ++before;
+        const FoundE f = index.find( ask, i, &why );
+        ++by[static_cast<int>( f )];
+        if ( f == FoundE::SOUND || f == FoundE::EVENT ) some.push_back( std::string( p.m_name ) + "  [" + why + "]" );
+    }
+    const auto t2 = std::chrono::steady_clock::now();
+    auto       ms = []( auto d ) { return std::chrono::duration<double, std::milli>( d ).count(); };
+    std::printf( "%s: before %d, now %d (name %d, group %d, sound %d, near %d); index %.0f ms, search %.1f ms\n", words, before,
+                 index.size() - by[0], by[4], by[3], by[2], by[1], ms( t1 - t0 ), ms( t2 - t1 ) );
+    for ( size_t k = 0; k < 6 && k < some.size(); ++k )
+        std::printf( "    %s\n", some[k * some.size() / std::min<size_t>( 6, some.size() )].c_str() );
+}
+
 /** @brief Writes every row of the parameter table as JSON to stdout (key, name, section, kind, range, default, skew, unit, choices). */
 void dumpParams()
 {
@@ -408,6 +443,11 @@ int main( int argc, char **argv )
             dumpParams();
             return 0;
         }
+        else if ( a == "--search" && has )
+        {
+            search( argv[++i] );
+            return 0;
+        }
         else if ( a == "--chord" && has )
         {
             std::string s = argv[++i];
@@ -428,7 +468,8 @@ int main( int argc, char **argv )
                 "            [--journey NAME|FILE] [--journey-seed N] [--route NAME|FILE] [--route-speed X]\n"
                 "            [--then NAME --at S --glide S [--then-only LIST]] [--hold-pitch N] [--fill] [--log S] [--note-log]\n"
                 "            [--cast auto|off|\"NAME;NAME;NAME\"] [--cast-force SOUND]\n"
-                "empy_render --dump-params\n" );
+                "empy_render --dump-params\n"
+                "empy_render --search WORDS\n" );
             return 1;
         }
     }

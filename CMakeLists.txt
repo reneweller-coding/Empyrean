@@ -106,6 +106,7 @@ add_library(AdditivCore STATIC
     Core/src/Route.cpp
     Core/src/Describe.cpp
     Core/src/Find.cpp
+    Core/src/Search.cpp
     Core/src/Focus.cpp
     Core/src/Sun.cpp
     Core/src/NearLayer.cpp

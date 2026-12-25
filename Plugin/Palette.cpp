@@ -12,6 +12,9 @@
 namespace
 {
 
+constexpr size_t MostShown = 80;     ///< rows of the list
+constexpr float  SoundScore = 1.0f;   ///< a word found in a preset's sound, between fit()'s inside and its scattered
+
 /**
  * @brief How well one word of the search fits a text: its start best, a word's start next, anywhere
  *        in it, then its letters in order (scattered).
@@ -122,6 +125,16 @@ void CommandPalette::filter()
             scored.emplace_back( 1000.0f - static_cast<float>( scored.size() ), static_cast<int>( m_all.size() ) );
             m_all.push_back( std::move( c ) );
         }
+    // What sounds as the words say: some places are kept for it, where names would fill the list.
+    size_t      sounding = 0;
+    const float sound = SoundScore * static_cast<float>( words.size() );
+    if ( m_bySound && !words.isEmpty() )
+        for ( Command &c : m_bySound( words ) )
+        {
+            scored.emplace_back( sound, static_cast<int>( m_all.size() ) );
+            m_all.push_back( std::move( c ) );
+            ++sounding;
+        }
     for ( size_t i = 0; i < m_fixed; ++i )
     {
         const Command &c = m_all[i];
@@ -151,7 +164,13 @@ void CommandPalette::filter()
     }
     std::stable_sort( scored.begin(), scored.end(), []( const auto &a, const auto &b ) { return a.first > b.first; } );
     m_shown.clear();
-    for ( size_t i = 0; i < scored.size() && i < 80; ++i ) m_shown.push_back( scored[i].second );
+    size_t named = 0;   // rows that score above what sounds
+    for ( const auto &[score, i] : scored )
+    {
+        if ( m_shown.size() >= MostShown ) break;
+        if ( sounding > 0 && score > sound && ++named > MostShown - sounding ) continue;
+        m_shown.push_back( i );
+    }
     m_list.updateContent();
     m_list.selectRow( m_shown.empty() ? -1 : 0 );
     m_list.repaint();

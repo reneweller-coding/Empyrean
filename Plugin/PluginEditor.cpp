@@ -2033,6 +2033,20 @@ void AdditivEditor::openPalette()
         }
         return out;
     };
+    // And words for what sounds in it -- "rain", "Glocken", "frogs" -- the presets that have it (additiv/Search.h).
+    m_palette.m_bySound = [this]( const juce::StringArray &words )
+    {
+        constexpr int                        Some = 20;   // of the list's eighty; the browser shows them all
+        std::vector<CommandPalette::Command> out;
+        for ( const PresetBrowser::BySound &b : m_browser.bySound( words.joinIntoString( " " ), Some ) )
+        {
+            const additiv::Preset &p = additiv::preset( b.m_factory );
+            out.push_back( { p.m_name, b.m_why + "  (" + additiv::PresetGroupNames[p.m_group] + ")", "Preset", false,
+                             [this, index = b.m_factory]( const juce::String & ) { loadPreset( index ); } } );
+        }
+        return out;
+    };
+    m_browser.bySound( {}, 0 );   // the index, for the first word
     m_palette.open( paletteCommands() );
 }
 
@@ -2067,7 +2081,7 @@ std::vector<CommandPalette::Command> AdditivEditor::paletteCommands()
     action( "Tour", "the first steps again", [this] { startTour(); } );
     action( "Snapshot", "keep the sound now (Focus page)",
             [this] { m_proc.takeSnapshot( m_cloud.thumbnail( 160, 60 ) ); } );
-    action( "Browse presets", "by name, group, star, recent, and how they sound", [this] { m_browser.open(); } );
+    action( "Browse presets", "by name, group, star, recent, what sounds in them and how", [this] { m_browser.open(); } );
     action( "Presets menu", "the bank's groups as a menu", [this] { showPresets(); } );
     for ( int t = 0; t < m_tabs.getNumTabs(); ++t )
         action( "Page: " + m_tabs.getTabNames()[t], "show it",

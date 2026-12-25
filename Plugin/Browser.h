@@ -1,7 +1,8 @@
 /**
  * @file Browser.h
  * @brief The preset browser: every preset, the player's own and the bank's, found by name, by its
- *        section and group, by the favourites' star, the "never again" mark (dimmed, kept to be found and taken
+ *        section and group, by what sounds in it ("rain", "Glocken": additiv/Search.h, 25.12.2026; the row then says
+ *        why it was found), by the favourites' star, the "never again" mark (dimmed, kept to be found and taken
  *        back) and the recent list, and by how it was measured to
  *        sound -- darker or brighter, stiller or more moving, narrower or wider, purer or airier -- and
  *        by who plays it (the conductor, or the hands). Hold a row's play mark to listen (the sound
@@ -10,13 +11,18 @@
  */
 #pragma once
 
+#include "BankSearch.h"
 #include "PluginProcessor.h"
 
 #include <functional>
+#include <string>
 #include <vector>
 
 /** @brief The preset browser (see the file comment). */
-class PresetBrowser final : public juce::Component, private juce::ListBoxModel, private juce::TextEditor::Listener
+class PresetBrowser final : public juce::Component,
+                            private juce::ListBoxModel,
+                            private juce::TextEditor::Listener,
+                            private juce::ChangeListener
 {
 public:
     /** @brief A preset taken from the browser: its factory index, or the player's (index into userPresets()). */
@@ -32,6 +38,19 @@ public:
     void open();
     /** @brief Closes it (a preset listened to is let go). */
     void close();
+    /** @brief A preset of the bank found by what sounds in it. */
+    struct BySound
+    {
+        int          m_factory;   ///< its index in the bank
+        juce::String m_why;       ///< what was found of it
+    };
+    /**
+     * @brief The bank's presets that a search finds by their sound and neither by name nor by group: for the palette.
+     * @param[in] text  as typed
+     * @param[in] most  at most so many, taken evenly from all there are
+     * @return the presets; none until the index is built (which this begins)
+     */
+    std::vector<BySound> bySound( const juce::String &text, int most );
     /**
      * @brief The dimmed window and the panel.
      * @param[in,out] g  the graphics context
@@ -63,6 +82,7 @@ private:
         float m_traits[4] = {};        ///< brightness, motion, width, noise in spreads (the player's: unknown, nought)
         bool  m_measured = false;      ///< the traits are measured
         bool  m_hands = false;         ///< made for the hands (the conductor rests)
+        std::uint64_t m_parts = 0;     ///< the player's: its sounding parts (the bank's are in the index)
     };
     /** @brief One category on the left: All, Favourites, Never again, Recent, Yours, a section or a group. */
     struct Category
@@ -115,13 +135,20 @@ private:
     void textEditorReturnKeyPressed( juce::TextEditor & ) override { choose( m_list.getSelectedRow() ); }
     /** @brief Esc closes. */
     void textEditorEscapeKeyPressed( juce::TextEditor & ) override { close(); }
+    /** @brief The index is built: what is typed already is looked for once more. */
+    void changeListenerCallback( juce::ChangeBroadcaster * ) override
+    {
+        if ( isVisible() && m_search.getText().trim().isNotEmpty() ) filter();
+    }
 
     AdditivProcessor     &m_proc;           ///< whose presets
     std::vector<Entry>    m_all;            ///< every preset
     std::vector<int>      m_shown;          ///< those that pass
+    std::vector<std::string> m_why;         ///< per shown one what its sound was found by, "" by name or group
+    BankSearch               m_bank;        ///< the search's index
     std::vector<Category> m_categories;     ///< the categories
     int                   m_category = 0;   ///< the one chosen
-    juce::TextEditor      m_search;         ///< by name or group
+    juce::TextEditor      m_search;         ///< by name, group or sound
     std::unique_ptr<Categories>
         m_categoryModel;   ///< the categories' list's model (made before the list, gone after it)
     std::unique_ptr<juce::ListBox>           m_categoryList;       ///< the categories' list
