@@ -11,8 +11,36 @@
 - **F6 likes what plays, F7 never wants it again**, and in the morning the list of the night says what played when.
 - **Quiet listening** keeps the bass at bedroom level: a shelf after the equal-loudness contours, made as a cut of what lies
   above the bass.
-- **A graphics card that fails in the night** no longer leaves a hum or a silence until the morning: the sound ends in a short
-  fade, the panel says why, and the standalone starts itself again and plays on, the journey at its step.
+- **A graphics card that fails in the night** no longer leaves a hum or a silence until the morning. If the driver was reset
+  while Empyrean played, it repeated the last block for ever, a loud buzz at 375 Hz. Now the sound ends in a short fade, the
+  panel says why, and the standalone starts itself again and plays on, the journey at its step. In a host the panel says to
+  start the program again. A block the card does not finish in time fades as well, instead of cutting.
+- **Empyrean Journeys renders what the instrument plays** (25.12.2026). A rendered journey had no near events at all: the
+  flute, the bowl and the recordings every preset brings were missing. What a step of a journey brings -- its glide, its
+  near events with their recordings, its key, the guests of its cast, the conductor playing on -- is said by one function
+  now, for the instrument, the command line and the renderer. Some fields stepped once a block and so ran at a quarter of
+  their speed in a rendering, and twice as fast at 96 kHz: the wind and its chimes, the showers, the physarum, video
+  feedback, the pond's rain, the islands, and at their limit Turing, the fluid and Lenia. They go by time now. At 48 kHz
+  in the instrument nothing changes; a rendered journey with one of them moves four times as fast as before, as it does
+  when it is played.
+- **A sea for the whole night** (25.12.2026). A wave's place was its frequency times a clock: while a journey glided from
+  a long swell to a short one, the waves raced, dozens to two hundred a minute instead of four to nine. And the clock
+  added up in single precision: after an hour it lost a twelfth of its speed, after eighteen it stood still. Every train
+  of waves carries its own phase now. The same for a held note's drift, shimmer, grains, streams and lanes, the matrix'
+  envelopes 1 and 2, Time Bend and the running pictures.
+- **A near event keeps what it began with** (25.12.2026). At half the glide of a journey a sounding flute changed into
+  the next preset's instrument, or fell silent, and a recording was exchanged under it. An event ends as it began --
+  source, recording, filter and switches --, and the next one is the new preset's. The recordings of a step are read in
+  the background, not by the window.
+- **Front, back and height in Binaural** (25.12.2026). The folds of the ear were worked out and then divided out again:
+  behind sounded like before, above like below. Between 3 and 12 kHz they differ by several dB now; left and right and
+  the loudness stay, and without Binaural nothing changes. The near events have their place round the head too, and stay
+  in the room when a headset turns.
+- **The preset search finds what sounds** (25.12.2026). Rain, chimes, thunder, harp, sea, bells, choir, flute, frogs, ice,
+  or Regen, Meer, Glocken, Chor, Flöte: the search finds the presets that have it switched on, and those whose near
+  events bring it, behind those with the word in their name, and the row says why ("rain on a tin roof", "near: Night
+  Flute"). "chimes" found 8 presets and finds 2955, "harp" 128 and 923, "Regen" none and 1207. The palette (Ctrl+K)
+  lists up to twenty of them.
 - **Corrected.** Night Arc slows the conductor now; it had quickened it. Pace moves the chords as well as the notes. When a
   journey's step changes the key, the conductor comes home to the new one, not to the key of the journey's first preset.
 
