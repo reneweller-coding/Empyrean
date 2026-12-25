@@ -40,6 +40,7 @@
 #include "additiv/Morph.h"
 #include "additiv/NearLayer.h"
 #include "additiv/Params.h"
+#include "additiv/Sea.h"
 #include "additiv/Tuning.h"
 
 #include <array>
@@ -1962,6 +1963,8 @@ private:
     float              m_rainLevel = 0.0f;     ///< the rain's level as it glides
     float              m_leavesLevel = 0.0f;   ///< the leaves' level as it glides
     float              m_surfLevel = 0.0f;     ///< the sea's level as it glides
+    Swell              m_swell;                ///< its wave trains (Sea.h)
+    bool               m_surfWas = false;      ///< the sea broke in the last block
     float              m_bloomLevel = 0.0f;    ///< the bloom's level as it glides
     float              m_swarmDepth = 0.0f;    ///< the swarmalators' depth as it glides
     bool               m_rainWas = false;      ///< the rain fell in the last block

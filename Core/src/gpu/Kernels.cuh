@@ -22,7 +22,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                               float2 *ampQ, float2 *snap, const float2 *lifeA, const float2 *lifeB, float *theta,
                               float *sx, const float2 *order, size_t plane, float2 *flockA, float2 *flockB,
                               const float *qa, const float *qb, const float *filterTable, unsigned long long *hallHist,
-                              const float *density, float *tau, float4 *orbitA, float4 *orbitB, const float *dreamState,
+                              const float *density, double *tau, float4 *orbitA, float4 *orbitB, const float *dreamState,
                               const float4 *swarmView, const float *physTrail, unsigned int *physDeposit,
                               const float2 *haloState, unsigned long long *clarHist, const float *clarCut );
 __global__ void renderKernel( const BlockHeader *hdr, const CloudVoice *voices, int pcap, const uint4 *run,

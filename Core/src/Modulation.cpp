@@ -274,6 +274,8 @@ void OwnModulators::reset( std::uint64_t seed )
         m_stepFrom[i] = m_stepTo[i] = m_rng.bipolar();
     }
     std::fill( std::begin( m_values ), std::end( m_values ), 0.0f );
+    m_envRun[0] = m_envRun[1] = 0.0;
+    m_envSeen = 0.0;
 }
 
 void OwnModulators::advance( float dt, double envTime, const ModSetup &s )
@@ -291,12 +293,21 @@ void OwnModulators::advance( float dt, double envTime, const ModSetup &s )
         m_random[i].update( dt, rate, m_rng );
         m_values[i] = lfoValue( i, s.m_lfoShape[i] );
     }
+    // The envelopes, each on its own time (25.12.2026): a phrase lasts as long as anything sounds, a whole night over a
+    // held floor, and its seconds times a rate that glides would run through the shape by the minute.
+    if ( envTime < m_envSeen )
+    {   // a new phrase
+        m_envRun[0] = m_envRun[1] = 0.0;
+        m_envSeen = 0.0;
+    }
     const std::vector<EnvShape> &b = bank();
     for ( int e = 0; e < 2; ++e )
     {
         const int shape = std::clamp( s.m_envShape[e], 0, static_cast<int>( b.size() ) - 1 );
-        m_values[4 + e] = shapeAt( b[static_cast<size_t>( shape )], envTime * std::max( s.m_envRate[e], 0.0f ) );
+        m_envRun[e] += ( envTime - m_envSeen ) * static_cast<double>( std::max( s.m_envRate[e], 0.0f ) );
+        m_values[4 + e] = shapeAt( b[static_cast<size_t>( shape )], m_envRun[e] );
     }
+    m_envSeen = envTime;
 }
 
 float OwnModulators::value( ModSourceE s ) const

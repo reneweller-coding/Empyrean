@@ -61,6 +61,7 @@ struct CloudEngine::Impl
     int                     m_pcap = 0;     ///< partials per voice in the tables, a multiple of Chunk
     int                     m_chunks = 0;   ///< render CUDA blocks: voices * pcap / Chunk
     std::vector<CloudVoice> m_voices;       ///< the host's voices, edited by the caller
+    std::vector<VoiceClock> m_clocks;       ///< their clocks (Clocks.h)
     /** @brief What a voice's power sum was computed for: when none of it changed, the sum is reused. */
     struct ShapeKey
     {
@@ -143,7 +144,7 @@ struct CloudEngine::Impl
     float              *m_dDensity = nullptr;       ///< device: the spectrum's density, per band
     unsigned long long *m_dClarHist = nullptr;      ///< device: per band the partials' power this block, for Clarity
     float              *m_dClarCut = nullptr;       ///< device: per band Clarity's cut in dB
-    float              *m_dTau = nullptr;           ///< device: per partial its own clock
+    double             *m_dTau = nullptr;           ///< device: per partial its own clock's lead over the voice's (Time Bend)
     float4             *m_dOrbitA = nullptr;        ///< device: the Orbit field's state, buffer A
     float4             *m_dOrbitB = nullptr;        ///< device: buffer B
     float              *m_hHallMemory = nullptr;    ///< pinned host: the memory as the last snapshot brought it down
@@ -640,6 +641,7 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
     im->m_pcap = ( config.m_partialsPerVoice + Chunk - 1 ) / Chunk * Chunk;
     im->m_chunks = config.m_voices * im->m_pcap / Chunk;
     im->m_voices.assign( config.m_voices, CloudVoice{} );
+    im->m_clocks.assign( config.m_voices, VoiceClock{} );
     im->m_shapeKey.assign( config.m_voices, Impl::ShapeKey{} );
     im->m_powerSum.assign( config.m_voices, 1.0 );
 
@@ -710,7 +712,7 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
            ok( cudaMalloc( &m.m_dDensity, sizeof( float ) * HallBins ), "cudaMalloc density", error ) &&
            ok( cudaMalloc( &m.m_dClarHist, sizeof( unsigned long long ) * HallBins ), "cudaMalloc clarity", error ) &&
            ok( cudaMalloc( &m.m_dClarCut, sizeof( float ) * HallBins ), "cudaMalloc clarity", error ) &&
-           ok( cudaMalloc( &m.m_dTau, sizeof( float ) * partialsTotal ), "cudaMalloc clocks", error ) &&
+           ok( cudaMalloc( &m.m_dTau, sizeof( double ) * partialsTotal ), "cudaMalloc clocks", error ) &&
            ok( cudaMalloc( &m.m_dOrbitA, sizeof( float4 ) * partialsTotal ), "cudaMalloc orbit", error ) &&
            ok( cudaMalloc( &m.m_dOrbitB, sizeof( float4 ) * partialsTotal ), "cudaMalloc orbit", error ) &&
            ok( cudaHostAlloc( &m.m_hHallMemory, sizeof( float ) * HallBins, cudaHostAllocDefault ),
@@ -851,7 +853,7 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
         ok( cudaMemsetAsync( m.m_dClarHist, 0, sizeof( unsigned long long ) * HallBins, m.m_stream ), "cudaMemsetAsync",
             error ) &&
         ok( cudaMemsetAsync( m.m_dClarCut, 0, sizeof( float ) * HallBins, m.m_stream ), "cudaMemsetAsync", error ) &&
-        ok( cudaMemsetAsync( m.m_dTau, 0, sizeof( float ) * partialsTotal, m.m_stream ), "cudaMemsetAsync", error ) &&
+        ok( cudaMemsetAsync( m.m_dTau, 0, sizeof( double ) * partialsTotal, m.m_stream ), "cudaMemsetAsync", error ) &&
         ok( cudaMemsetAsync( m.m_dOrbitA, 0, sizeof( float4 ) * partialsTotal, m.m_stream ), "cudaMemsetAsync",
             error ) &&
         ok( cudaMemsetAsync( m.m_dOrbitB, 0, sizeof( float4 ) * partialsTotal, m.m_stream ), "cudaMemsetAsync",
@@ -1838,11 +1840,29 @@ void CloudEngine::launch()
     m.m_lifeParity = ( m.m_lifeParity + hdr->m_life.m_steps ) & 1;   // where the field is after this block
     m.m_life.m_reseed = 0;                                           // asked for once
     auto       *up = reinterpret_cast<CloudVoice *>( m.m_hUpload + sizeof( BlockHeader ) );
-    const float dt = static_cast<float>( n / m.m_cfg.m_sampleRate );
+    const double dt = n / m.m_cfg.m_sampleRate;
     for ( int i = 0; i < m.m_cfg.m_voices; ++i )
     {
         CloudVoice &v = m.m_voices[i];
-        if ( v.m_restart ) v.m_time = 0.0f;
+        VoiceClock &clock = m.m_clocks[static_cast<size_t>( i )];
+        if ( v.m_restart ) clock.restart();
+        v.m_time = static_cast<float>( clock.age() );
+        if ( v.m_active )
+        {
+            VoiceRates r;
+            r.m_drift = v.m_driftRate;
+            r.m_shimmer = v.m_shimmerRate;
+            r.m_air = v.m_airJitter;
+            r.m_stream = v.m_streamRate;
+            r.m_grain = std::clamp( v.m_grainDuty, 0.01f, 1.0f ) / std::max( v.m_grainLength, 1.0e-3f );
+            r.m_sync = m.m_sync.m_rate;
+            r.m_swarm = m.m_swarm.m_rate;
+            r.m_amp = v.m_amp.m_rate;
+            r.m_pitch = v.m_pitch.m_rate;
+            r.m_pan = v.m_pan.m_rate;
+            r.m_releaseAt = v.m_releaseAt;
+            v.m_clock = clock.advance( dt, r );
+        }
         up[i] = v;
         if ( v.m_active )
         {
@@ -1852,7 +1872,7 @@ void CloudEngine::launch()
             v.m_scale = up[i].m_scale;
         }
         v.m_restart = 0;
-        if ( v.m_active ) v.m_time += dt;
+        v.m_time = static_cast<float>( clock.age() );
     }
     if ( m.m_starUp )
     {   // a star's modes: up before the block

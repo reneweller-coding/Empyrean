@@ -430,7 +430,8 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     m_gust = 0.0f;
     m_chimesOn = false;
     m_rainLevel = m_leavesLevel = m_surfLevel = m_bloomLevel = m_swarmDepth = 0.0f;
-    m_rainWas = m_windWas = m_swarmWas = m_physWas = false;
+    m_rainWas = m_windWas = m_surfWas = m_swarmWas = m_physWas = false;
+    m_swell.reset();
     for ( float &s : m_shower ) s = 0.0f;
     m_showerRng = Rng( m_cfg.m_seed ^ 0x5261696Eull );
     m_harpLevel = m_thunderLevel = m_iceLevel = 0.0f;
@@ -3709,7 +3710,7 @@ void Engine::stepNature( float dt )
         W.m_foliage = std::clamp( static_cast<int>( std::lround( cur( ParamIdE::FOLIAGE ) ) ), 0, NumFoliages - 1 );
         W.m_windRef = 0.08f;
     }
-    // The sea: its height by the wind (a calm swell at none), its clock.
+    // The sea: its height by the wind (a calm swell at none), its trains a block on.
     if ( W.m_surfOn )
     {
         W.m_surfLevel = 3.0f * m_surfLevel * VoiceLevel;
@@ -3717,9 +3718,10 @@ void Engine::stepNature( float dt )
         W.m_surfPeriod = cur( ParamIdE::SURF_SWELL );
         W.m_shore = std::clamp( static_cast<int>( std::lround( cur( ParamIdE::SHORE ) ) ), 0, NumShores - 1 );
         W.m_surfDistance = cur( ParamIdE::SURF_DISTANCE );
-        W.m_time += dt;
-        if ( W.m_time > 86400.0f ) W.m_time -= 86400.0f;
+        m_swell.step( W.m_surfPeriod, m_cfg.m_gpuBlock / m_cfg.m_sampleRate, !m_surfWas );
+        m_swell.write( W );
     }
+    m_surfWas = W.m_surfOn != 0;
 
     // The bloom: a plate of the knob's side (bronze, 1.5 mm: a mode every 3.24 / area Hz, the plate 1.37 times as
     // long as wide), its ring at 200 Hz, its drive and glide.
@@ -6727,7 +6729,10 @@ void Engine::renderBlock()
                 m_pictureSeconds += dt;
                 m_pictureAngle =
                     std::remainder( m_pictureAngle, TwoPiD * 60.0 );   // whole turns away, kept small
-                L.m_time = static_cast<float>( std::fmod( m_pictureTime, 4096.0 ) );
+                // The flow turns round after 4096 of its units (two hours at the top of Life Rate, five days at the
+                // bottom) and runs back: past that a float would have coarsened it, and to begin again would leap.
+                const double way = std::fmod( m_pictureTime, 8192.0 );
+                L.m_time = static_cast<float>( way <= 4096.0 ? way : 8192.0 - way );
                 L.m_angle = static_cast<float>( m_pictureAngle );
                 L.m_seconds = static_cast<float>( std::fmod( m_pictureSeconds, 600000.0 ) );
                 L.m_sides = std::round( cur( ParamIdE::LIFE_SIDES ) );

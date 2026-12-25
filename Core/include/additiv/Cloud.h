@@ -33,6 +33,7 @@
 #include <string>
 #include <vector>
 
+#include "additiv/Clocks.h"
 #include "additiv/Constants.h"
 #include "additiv/Spectrum.h"
 
@@ -129,6 +130,7 @@ constexpr int RainSlots = 16384;     ///< drops that may sound at once
 constexpr int RainPitches = 64;      ///< pitches tuned rain may sing
 constexpr int LeafClusters = 4096;   ///< the leaves' clusters over the field (64 across, 64 from near to far)
 constexpr int SurfSegments = 128;    ///< the shore's stretches from left to right
+constexpr float SurfStretch = 6.0f;    ///< metres of shore each covers
 constexpr int SurfWaves = 64;        ///< the sea's wave trains
 constexpr int BloomModes = 32768;    ///< the bloom plate's modes
 constexpr int BloomBands = 64;       ///< its bands for the cascade, on the log axis from 30 Hz to 18 kHz
@@ -214,7 +216,7 @@ struct CloudVoice
     float m_shimmer = 0.4f;        ///< 0 .. 1, each partial's own amplitude wander
     float m_shimmerRate = 0.15f;   ///< Hz, the speed of the shimmer
     float m_stereo = 1.0f;         ///< 0 .. 1, how far the partials scatter across the stereo field
-    float m_time = 0.0f;         ///< seconds since the note began, the clock of every envelope (advanced by the engine)
+    float m_time = 0.0f;         ///< seconds since the note began (written by launch(), which keeps the clocks themselves)
     float m_releaseAt = -1.0f;   ///< the note's time of release in seconds, -1 while it is held
     int   m_partials = 20000;    ///< partials this voice renders, 1 .. the engine's partialsPerVoice
     std::uint32_t m_seed = 1;    ///< the note's dice: initial phases, member offsets, drift and shimmer rates, pans
@@ -309,6 +311,8 @@ struct CloudVoice
     float m_zeeman = 0.0f;   ///< Hz: Zeeman's triplet -- a quarter of the members this far below, a quarter above
     float m_keyDark = 0.0f;   ///< 0 .. 1: Key Dark, partials over 24 times the fundamental (1.5 .. 14 kHz) roll off
     float m_pad34b = 0.0f;   ///< likewise
+    // 25.12.2026
+    VoiceClocks m_clock;     ///< the note's clocks at the end of the block (Clocks.h; filled by launch())
 };
 
 /** @brief The voice filter's models; on the GPU each is its analogue prototype's magnitude at the partial's frequency. */
@@ -661,7 +665,8 @@ enum class ShoreE : std::int32_t
  * Leaves: clusters over the field rustle as the wind where they stand blows -- harder in the gusts --, every leaf
  * a click through its own small resonance.
  * The sea: SurfWaves trains of a swell, their heights by the wind, run onto a shore along the field; where a crest
- * rises past its break it foams, and the foam hisses, the backwash crackles, rocks boom.
+ * rises past its break it foams, and the foam hisses, the backwash crackles, rocks boom. The trains' phases are summed
+ * on the host (Swell in Sea.h), so the swell's period may glide.
  */
 struct Weather
 {
@@ -687,7 +692,7 @@ struct Weather
     float m_surfHeight = 1.0f;         ///< the waves' height against the calm swell's (the wind raises it)
     float m_surfPeriod = 10.0f;        ///< s: the swell's period
     float m_surfDistance = 0.6f;       ///< 0 .. 1: how far off the shore is
-    float m_time = 0.0f;               ///< s since the sea began (its clock)
+    float m_padSea = 0.0f;             ///< keeps the arrays where they were
     float m_advect = 0.15f;            ///< the showers' drift against the wind's speed
     float m_shower[4] = {};            ///< the windward feed across the field (near .. far): slow randoms, -1 .. 1
     float m_pitch[RainPitches] = {};   ///< Hz: the pitches tuned drops may sing
@@ -695,6 +700,9 @@ struct Weather
     int   m_handY[2] = { 0, 0 };       ///< and from near to far
     int   m_handR[2] = { 0, 0 };       ///< its radius, cells (0: no hand); the wind flows round it as round a post
     int   m_pad3[2] = { 0, 0 };        ///< keeps the struct 16-byte aligned
+    float m_trainPhase[SurfWaves] = {};    ///< the sea: each train's phase in the middle of the shore, radians
+    float m_trainAlong[SurfWaves] = {};    ///< its wave number along the shore, radians a metre
+    float m_trainHeight[SurfWaves] = {};   ///< its height (all together of standard deviation 1)
 };
 static_assert( sizeof( Weather ) % 16 == 0, "Weather rides in the block header" );
 

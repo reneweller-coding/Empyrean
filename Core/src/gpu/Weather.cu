@@ -831,9 +831,9 @@ __global__ void __launch_bounds__( LeafThreads )
 }
 
 /**
- * @brief The sea (Phase 28): one thread a stretch of the shore (SurfSegments, 6 m each). The swell is SurfWaves
- *        trains about its period (a bell around the peak, deep water: k = w^2 / g), coming in up to 34 degrees off
- *        straight, so crests run along the shore and come in sets. Where the water rises past its break it foams
+ * @brief The sea (Phase 28): one thread a stretch of the shore (SurfSegments of SurfStretch metres). The swell is
+ *        SurfWaves trains about its period (a bell around the peak, deep water: k = w^2 / g), coming in up to 34 degrees
+ *        off straight, so crests run along the shore and come in sets; the host moves their phases on (Swell, Sea.h). Where the water rises past its break it foams
  *        (the foam fades over three seconds); the foam hisses (noise through a low pass that opens with it), the
  *        backwash crackles through pebbles, and on rocks each breaking wave booms (a low resonance struck).
  * @param[in]     hdr      the block header
@@ -866,26 +866,16 @@ __global__ void __launch_bounds__( SurfSegments )
     const float fs = hdr->m_sampleRate, dt = static_cast<float>( n ) / fs;
     float4      s = W.m_reset ? make_float4( 0.0f, 0.0f, 0.0f, 0.0f ) : state[2 * seg];
     float4      q = W.m_reset ? make_float4( 0.0f, 0.0f, 0.0f, 0.0f ) : state[2 * seg + 1];
-    // The water here at the block's end: the trains, normalised to a standard deviation of one, times the height.
-    const float x = 6.0f * static_cast<float>( seg );
-    const float fp = 1.0f / fmaxf( W.m_surfPeriod, 1.0f );
-    float       eta = 0.0f, var = 0.0f;
+    // The water here at the block's end: the trains (Swell, Sea.h: of standard deviation one together), times the height.
+    const float x = SurfStretch * ( static_cast<float>( seg ) - 0.5f * static_cast<float>( SurfSegments - 1 ) );
+    float       eta = 0.0f;
     for ( int k = 0; k < SurfWaves; ++k )
     {
-        const std::uint32_t uk = static_cast<std::uint32_t>( k );
-        const float         f = fp * ( 0.75f + 0.6f * hash01( 0x5EA5EA5EU, uk, 1 ) );
-        const float         z = ( f / fp - 1.0f ) * ( 1.0f / 0.12f );
-        const float         a = __expf( -0.5f * z * z ) * ( 0.6f + 0.8f * hash01( 0x5EA5EA5EU, uk, 2 ) );
-        const float         om = TwoPi * f;
-        const float         kk = om * om * ( 1.0f / 9.81f );
-        const float         th = 0.6f * ( 2.0f * hash01( 0x5EA5EA5EU, uk, 3 ) - 1.0f );
-        const float         ph = TwoPi * hash01( 0x5EA5EA5EU, uk, 4 );
-        float               arg = kk * sinf( th ) * x - om * W.m_time + ph;
+        float arg = fmaf( W.m_trainAlong[k], x, W.m_trainPhase[k] );
         arg -= TwoPi * floorf( arg * 0.15915494f );
-        eta += a * __cosf( arg );
-        var += 0.5f * a * a;
+        eta += W.m_trainHeight[k] * __cosf( arg );
     }
-    eta = eta * rsqrtf( fmaxf( var, 1.0e-9f ) ) * W.m_surfHeight;
+    eta *= W.m_surfHeight;
     const float before = s.w;
     const float brk = fmaxf( 0.0f, eta - 1.4f );   // past its break: the crest foams
     s.x += dt * ( 6.0f * brk * W.m_surfHeight - s.x * ( 1.0f / 3.0f ) );

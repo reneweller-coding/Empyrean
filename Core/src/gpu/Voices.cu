@@ -54,18 +54,16 @@ __device__ __forceinline__ float logTable( const float *table, int bins, float l
 }
 
 /**
- * @brief A sine of a slow oscillator at `rate` Hz and phase offset `phase` (cycles) at time `t`,
- *        reduced to one cycle first so the fast __sinf stays accurate after hours.
- * @param[in] rate   Hz
- * @param[in] t      seconds
+ * @brief A sine of a slow oscillator, one of many at shares of their own of a common rate: read at the turns that rate
+ *        has made (Clocks.h), so the rate may glide and the note may be held all night.
+ * @param[in] share  its rate against the common one
+ * @param[in] turns  the turns of the common rate since the note began
  * @param[in] phase  0 .. 1
  * @return -1 .. 1
  */
-__device__ __forceinline__ float slowSine( float rate, float t, float phase )
+__device__ __forceinline__ float slowSine( float share, const Running &turns, float phase )
 {
-    float x = fmaf( rate, t, phase );
-    x -= floorf( x );
-    return __sinf( TwoPi * x );
+    return __sinf( TwoPi * turnOf( share, turns, phase ) );
 }
 
 /**
@@ -138,8 +136,7 @@ struct LaneContext
     float           m_src[MapSources];   ///< the partial's map sources, 0 .. 1
     std::uint32_t   m_seed;              ///< the note's seed
     std::uint32_t   m_p;                 ///< the partial within the voice
-    float           m_t;                 ///< the note's time at the end of the block, seconds
-    float           m_releaseAt;         ///< the note's release time, negative while held
+    float           m_late;              ///< seconds this partial's lanes come late (the dispersion)
     const EnvShape *m_shapes;            ///< the bank
     int             m_shapeCount;        ///< shapes in it
     const float    *m_land;              ///< the landscape
@@ -177,13 +174,15 @@ __device__ float landValue( const LaneContext &c, float tau, float phase )
 /**
  * @brief One lane's value for one partial: which shape, how fast, where in its loop, how late.
  * @param[in]  L        the lane
+ * @param[in]  clock    the lane's own time: its rate as it was all the while, summed (Clocks.h)
  * @param[in]  c        the partial's context
  * @param[in]  salt     the lane's dice (each lane its own)
  * @param[in]  bipolar  pitch and pan read the landscape as -1 .. 1
  * @param[out] depth    receives the partial's depth (amount, tilted by its source)
  * @return the envelope's level
  */
-__device__ float laneValue( const EnvLane &L, const LaneContext &c, std::uint32_t salt, bool bipolar, float &depth )
+__device__ float laneValue( const EnvLane &L, const LaneClock &clock, const LaneContext &c, std::uint32_t salt,
+                            bool bipolar, float &depth )
 {
     // Random is its own die for every parameter of every lane, so a random shape and a random
     // depth do not come out correlated.
@@ -196,12 +195,12 @@ __device__ float laneValue( const EnvLane &L, const LaneContext &c, std::uint32_
     const float sDepth = src( L.m_depthBy, 0 );
     depth = L.m_amount *
             ( L.m_depthTilt >= 0.0f ? 1.0f - L.m_depthTilt + L.m_depthTilt * sDepth : 1.0f + L.m_depthTilt * sDepth );
-    const float rate = L.m_rate * fmaxf( 0.01f, 1.0f + L.m_rateSpread * src( L.m_rateBy, 1 ) ) *
-                       exp2f( L.m_chaos * ( 2.0f * hash01( c.m_seed, c.m_p, salt ) - 1.0f ) );
+    const float share = fmaxf( 0.01f, 1.0f + L.m_rateSpread * src( L.m_rateBy, 1 ) ) *
+                        exp2f( L.m_chaos * ( 2.0f * hash01( c.m_seed, c.m_p, salt ) - 1.0f ) );
     const float phase = L.m_phase * src( L.m_phaseBy, 2 ) + L.m_chaos * hash01( c.m_seed, c.m_p, salt + 1 );
     const float sd = src( L.m_delayBy, 3 );
     const float delay = L.m_delay >= 0.0f ? L.m_delay * sd : -L.m_delay * ( 1.0f - sd );
-    const float tau = rate * fmaxf( 0.0f, c.m_t - delay );
+    const float tau = share * fmaxf( 0.0f, clock.m_run - L.m_rate * ( delay + c.m_late ) );
     if ( L.m_landscape && c.m_landColumns > 0 && c.m_landRows > 0 )
     {
         const float v = landValue( c, tau, phase );
@@ -211,7 +210,7 @@ __device__ float laneValue( const EnvLane &L, const LaneContext &c, std::uint32_
     const int   spread = max( 1, L.m_shapeSpread );
     const int   pick = min( spread - 1, static_cast<int>( src( L.m_shapeBy, 4 ) * static_cast<float>( spread ) ) );
     const int   idx = min( max( L.m_shape + pick, 0 ), c.m_shapeCount - 1 );
-    const float tauOff = c.m_releaseAt >= 0.0f ? rate * fmaxf( 0.0f, c.m_releaseAt - delay ) : -1.0f;
+    const float tauOff = clock.m_off >= 0.0f ? share * fmaxf( 0.0f, clock.m_off - L.m_rate * delay ) : -1.0f;
     return shapeValue( c.m_shapes[idx], tau, tauOff, phase );
 }
 
@@ -925,7 +924,7 @@ __device__ float physStep( const Physarum &P, const float *trail, const float4 *
  * @param[in]     filterTable  per voice the transported filter (filterTransportKernel)
  * @param[in,out] hallHist     per band the amplitude gathered this block, for the hall's ear (hallKernel)
  * @param[in]     density      per band the spectrum's density the block before (hallKernel)
- * @param[in,out] tau          per partial its own clock (Time Bend)
+ * @param[in,out] tau          per partial the seconds its own clock leads the voice's by (Time Bend)
  * @param[in,out] orbitA       the Orbit field's state, buffer A (even blocks read it)
  * @param[in,out] orbitB       buffer B
  * @param[in]     dreamState   the dream's spectrum, DreamBands (dreamRecallKernel), for a voice of the kind DREAM
@@ -941,7 +940,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                               float2 *ampQ, float2 *snap, const float2 *lifeA, const float2 *lifeB, float *theta,
                               float *sx, const float2 *order, size_t plane, float2 *flockA, float2 *flockB,
                               const float *qa, const float *qb, const float *filterTable, unsigned long long *hallHist,
-                              const float *density, float *tau, float4 *orbitA, float4 *orbitB, const float *dreamState,
+                              const float *density, double *tau, float4 *orbitA, float4 *orbitB, const float *dreamState,
                               const float4 *swarmView, const float *physTrail, unsigned int *physDeposit,
                               const float2 *haloState, unsigned long long *clarHist, const float *clarCut )
 {
@@ -971,7 +970,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
     const int           n = hdr->m_n;
     const std::uint32_t seed = cv.m_seed;
     const std::uint32_t up = static_cast<std::uint32_t>( p );
-    const float         t = cv.m_time + static_cast<float>( n ) / fs;   // every target holds at the block's end
+    const VoiceClocks  &clock = cv.m_clock;   // at the block's end, where every target holds
 
     float      target = 0.0f;
     float      f = 0.0f;
@@ -1026,12 +1025,13 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             // disagree, and the brain hears a faint tone that is in neither (Huggins' pitch).
             centre = 150.0f * exp2f( 4.3219281f * hash01( seed, up, 70 ) );   // log2(20)
             const float j = 6.0f;
-            drift = 25.0f * ( 0.6f * slowSine( j * ( 0.5f + hash01( seed, up, 2 ) ), t, hash01( seed, up, 3 ) ) +
-                              0.4f * slowSine( j * ( 1.3f + hash01( seed, up, 4 ) ), t, hash01( seed, up, 5 ) ) );
+            const Running &s = clock.m_age;
+            drift = 25.0f * ( 0.6f * slowSine( j * ( 0.5f + hash01( seed, up, 2 ) ), s, hash01( seed, up, 3 ) ) +
+                              0.4f * slowSine( j * ( 1.3f + hash01( seed, up, 4 ) ), s, hash01( seed, up, 5 ) ) );
             sh = fmaxf(
                 0.0f,
-                1.0f + 0.6f * ( 0.7f * slowSine( j * ( 0.7f + hash01( seed, up, 6 ) ), t, hash01( seed, up, 7 ) ) +
-                                0.3f * slowSine( j * ( 1.6f + hash01( seed, up, 8 ) ), t, hash01( seed, up, 9 ) ) ) );
+                1.0f + 0.6f * ( 0.7f * slowSine( j * ( 0.7f + hash01( seed, up, 6 ) ), s, hash01( seed, up, 7 ) ) +
+                                0.3f * slowSine( j * ( 1.6f + hash01( seed, up, 8 ) ), s, hash01( seed, up, 9 ) ) ) );
             place = 0.0f;
         }
         else
@@ -1040,9 +1040,8 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             const int b = p % DreamBands;
             centre = 20.0f * exp2f( 9.96578428f * ( static_cast<float>( b ) + hash01( seed, up, 70 ) ) /
                                     static_cast<float>( DreamBands ) );
-            drift =
-                cv.m_drift * slowSine( cv.m_driftRate * ( 0.5f + hash01( seed, up, 2 ) ), t, hash01( seed, up, 3 ) );
-            sh = fmaxf( 0.0f, 1.0f + cv.m_shimmer * slowSine( cv.m_shimmerRate * ( 0.5f + hash01( seed, up, 6 ) ), t,
+            drift = cv.m_drift * slowSine( 0.5f + hash01( seed, up, 2 ), clock.m_drift, hash01( seed, up, 3 ) );
+            sh = fmaxf( 0.0f, 1.0f + cv.m_shimmer * slowSine( 0.5f + hash01( seed, up, 6 ), clock.m_shimmer,
                                                               hash01( seed, up, 7 ) ) );
             sh *= dreamState[b];
         }
@@ -1080,9 +1079,11 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
         float grainEnv = 1.0f;                              // its grain's window (Grains), 1 when continuous
         float sigmaCents = 0.0f;                            // the cloud's width, cents per unit of the bell
         // Time Bend: the partial's own clock (its drift, its shimmer, its sync), slower -- or faster --
-        // where the spectrum is dense, read at its harmonic from the density of the block before. At
-        // nothing it is the voice's clock, kept in step, so turning it up never jumps.
-        float tp = t, clockRate = 1.0f;
+        // where the spectrum is dense, read at its harmonic from the density of the block before. What
+        // is kept is the seconds it leads the voice's clock by: nothing until Time Bend is first turned
+        // up, and held where it is when it is turned back, so neither jumps (25.12.2026).
+        double led = cv.m_restart ? 0.0 : tau[gid];
+        float  clockRate = 1.0f;
         if ( hdr->m_field.m_timeBend != 0.0f )
         {
             const int   cl = p / max( K, 1 );   // its cloud: a harmonic, or after them a sub cloud
@@ -1093,9 +1094,15 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             const float dense = fminf( fmaxf( log2f( 1.0f + density[hallBin( fh )] ) - 1.0f, 0.0f ), 4.0f );
             const float bend = hdr->m_field.m_timeBend;
             clockRate = bend > 0.0f ? 1.0f / ( 1.0f + bend * dense ) : 1.0f - bend * dense;
-            tp = ( cv.m_restart ? 0.0f : tau[gid] ) + clockRate * static_cast<float>( n ) / fs;
+            led += static_cast<double>( ( clockRate - 1.0f ) * static_cast<float>( n ) / fs );
         }
-        tau[gid] = tp;
+        if ( cv.m_restart || hdr->m_field.m_timeBend != 0.0f ) tau[gid] = led;
+        const float lead = static_cast<float>( led );
+        const auto  own = [lead]( Running turns, float rate )
+        {   // a clock of the voice's, as this partial's own stands
+            turns.m_rest += rate * lead;
+            return turns;
+        };
         if ( !isAir )
         {
             const int cl = p / K;   // its cloud: harmonics 0 .. H - 1, then the sub clouds
@@ -1112,11 +1119,10 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             std::uint32_t jitterSeed = seed;
             if ( cv.m_grain > 0.0f && hash01( seed, up, 62 ) < cv.m_grain )
             {
-                const float len = cv.m_grainLength * ( 0.6f + 0.8f * hash01( seed, up, 60 ) );
-                const float period = len / fminf( fmaxf( cv.m_grainDuty, 0.01f ), 1.0f );
-                const float tg = tp + period * hash01( seed, up, 61 );
-                const float idx = floorf( tg / period );
-                const float u = ( tg - idx * period ) / len;
+                float       idx = 0.0f;   // the grains behind it, and how far through this one's length it is
+                const float u = turnOf( 1.0f / ( 0.6f + 0.8f * hash01( seed, up, 60 ) ),
+                                        own( clock.m_grain, clock.m_grainRate ), hash01( seed, up, 61 ), &idx ) /
+                                fminf( fmaxf( cv.m_grainDuty, 0.01f ), 1.0f );
                 const float w = u < 1.0f ? __sinf( Pi * u ) : 0.0f;
                 grainEnv = w * w * cv.m_grainNorm;
                 jitterSeed = hash32( seed ^ ( static_cast<std::uint32_t>( idx ) * 0x9E3779B9U ) );
@@ -1158,15 +1164,12 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             // pipes a hair apart, each harmonic h times as fast.
             if ( cv.m_beatHz > 0.0f && !isSub && hash01( seed, up, 64 ) < cv.m_beatShare )
                 centre += cv.m_beatHz * static_cast<float>( h );
-            drift =
-                cv.m_drift *
-                ( 0.65f * slowSine( cv.m_driftRate * ( 0.5f + hash01( seed, up, 2 ) ), tp, hash01( seed, up, 3 ) ) +
-                  0.35f * slowSine( cv.m_driftRate * ( 1.2f + hash01( seed, up, 4 ) ), tp, hash01( seed, up, 5 ) ) );
-            sh = fmaxf( 0.0f,
-                        1.0f + cv.m_shimmer * ( 0.7f * slowSine( cv.m_shimmerRate * ( 0.5f + hash01( seed, up, 6 ) ),
-                                                                 tp, hash01( seed, up, 7 ) ) +
-                                                0.3f * slowSine( cv.m_shimmerRate * ( 1.3f + hash01( seed, up, 8 ) ),
-                                                                 tp, hash01( seed, up, 9 ) ) ) );
+            const Running dr = own( clock.m_drift, cv.m_driftRate ), sr = own( clock.m_shimmer, cv.m_shimmerRate );
+            drift = cv.m_drift * ( 0.65f * slowSine( 0.5f + hash01( seed, up, 2 ), dr, hash01( seed, up, 3 ) ) +
+                                   0.35f * slowSine( 1.2f + hash01( seed, up, 4 ), dr, hash01( seed, up, 5 ) ) );
+            sh = fmaxf( 0.0f, 1.0f + cv.m_shimmer *
+                                         ( 0.7f * slowSine( 0.5f + hash01( seed, up, 6 ), sr, hash01( seed, up, 7 ) ) +
+                                           0.3f * slowSine( 1.3f + hash01( seed, up, 8 ), sr, hash01( seed, up, 9 ) ) ) );
             // Streams (Phase 30): the partials parted into streams, each with a slow vibrato and tremolo of its own --
             // common fate within a stream, none between them, so the ear hears each as a sound of its own (Bregman)
             // -- or, by Fusion, all moving as one, and the voice fuses. On the voice's clock, so that a stream's
@@ -1181,12 +1184,12 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                 case StreamsE::REGISTERS: s = isSub || h <= 2 ? 0 : h <= 6 ? 1 : h <= 16 ? 2 : 3; break;
                 default: s = 4 + k; break;
                 }
-                const float r = cv.m_streamRate, fu = cv.m_fusion;
+                const float fu = cv.m_fusion;
                 auto        motion = [&]( std::uint32_t who, std::uint32_t salt )
                 {
-                    return 0.6f * slowSine( r * ( 0.8f + 0.5f * hash01( seed, who, salt ) ), t,
+                    return 0.6f * slowSine( 0.8f + 0.5f * hash01( seed, who, salt ), clock.m_stream,
                                             hash01( seed, who, salt + 1U ) ) +
-                           0.4f * slowSine( r * ( 1.7f + 0.6f * hash01( seed, who, salt + 2U ) ), t,
+                           0.4f * slowSine( 1.7f + 0.6f * hash01( seed, who, salt + 2U ), clock.m_stream,
                                             hash01( seed, who, salt + 3U ) );
                 };
                 const std::uint32_t own = static_cast<std::uint32_t>( s ) + 1U;
@@ -1238,13 +1241,12 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             member = a;
             sigmaCents = 0.5f * cv.m_airWidth;
             centre = cv.m_hz * cv.m_airCenter * exp2f( z * 0.5f * cv.m_airWidth * ( 1.0f / 1200.0f ) ) + cv.m_shift;
-            const float j = cv.m_airJitter;
-            drift = 40.0f * ( 0.6f * slowSine( j * ( 0.5f + hash01( seed, up, 2 ) ), tp, hash01( seed, up, 3 ) ) +
-                              0.4f * slowSine( j * ( 1.3f + hash01( seed, up, 4 ) ), tp, hash01( seed, up, 5 ) ) );
-            sh = fmaxf(
-                0.0f,
-                1.0f + 0.8f * ( 0.7f * slowSine( j * ( 0.7f + hash01( seed, up, 6 ) ), tp, hash01( seed, up, 7 ) ) +
-                                0.3f * slowSine( j * ( 1.6f + hash01( seed, up, 8 ) ), tp, hash01( seed, up, 9 ) ) ) );
+            const Running j = own( clock.m_air, cv.m_airJitter );
+            drift = 40.0f * ( 0.6f * slowSine( 0.5f + hash01( seed, up, 2 ), j, hash01( seed, up, 3 ) ) +
+                              0.4f * slowSine( 1.3f + hash01( seed, up, 4 ), j, hash01( seed, up, 5 ) ) );
+            sh = fmaxf( 0.0f,
+                        1.0f + 0.8f * ( 0.7f * slowSine( 0.7f + hash01( seed, up, 6 ), j, hash01( seed, up, 7 ) ) +
+                                        0.3f * slowSine( 1.6f + hash01( seed, up, 8 ), j, hash01( seed, up, 9 ) ) ) );
             amp0 = cv.m_airScale;
         }
 
@@ -1265,9 +1267,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
         c.m_p = up;
         // The dispersion: this partial's clock late by its share of the dispersion, by its pitch.
         const float D = hdr->m_field.m_dispersion;
-        const float lateBy = D >= 0.0f ? D * ( 1.0f - c.m_src[1] ) : -D * c.m_src[1];
-        c.m_t = t - lateBy;
-        c.m_releaseAt = cv.m_releaseAt;
+        c.m_late = D >= 0.0f ? D * ( 1.0f - c.m_src[1] ) : -D * c.m_src[1];
         c.m_shapes = shapes;
         c.m_shapeCount = hdr->m_shapeCount;
         c.m_land = land;
@@ -1279,7 +1279,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
         float env = 1.0f;
         if ( cv.m_amp.m_amount != 0.0f )
         {
-            const float e = laneValue( cv.m_amp, c, 30, false, depth );
+            const float e = laneValue( cv.m_amp, clock.m_amp, c, 30, false, depth );
             depth = fminf( fmaxf( depth, 0.0f ), 1.0f );
             env = 1.0f - depth + depth * e;
         }
@@ -1339,7 +1339,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                 swarmCents = S.m_reach * sxc;
                 swarmSide = 0.5f * fminf( S.m_reach * ( 1.0f / 30.0f ), 1.0f ) * sxs;
                 // The heard phase turns on at the rate.
-                const float heard = th + TwoPi * S.m_rate * tp;
+                const float heard = th + TwoPi * turnOf( 1.0f, own( clock.m_sync, S.m_rate ), 0.0f );
                 env *=
                     fmaxf( 0.0f, 1.0f + S.m_depth * __sinf( heard ) ) * rsqrtf( 1.0f + 0.5f * S.m_depth * S.m_depth );
             }
@@ -1397,9 +1397,9 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
         }
         float cents = drift + swarmCents;
         if ( swarmSide != 0.0f ) place = fminf( fmaxf( place + swarmSide, -1.0f ), 1.0f );
-        if ( cv.m_pitch.m_amount != 0.0f ) cents += laneValue( cv.m_pitch, c, 40, true, depth ) * depth;
+        if ( cv.m_pitch.m_amount != 0.0f ) cents += laneValue( cv.m_pitch, clock.m_pitch, c, 40, true, depth ) * depth;
         if ( cv.m_pan.m_amount != 0.0f )
-            place = fminf( fmaxf( place + laneValue( cv.m_pan, c, 50, true, depth ) * depth, -1.0f ), 1.0f );
+            place = fminf( fmaxf( place + laneValue( cv.m_pan, clock.m_pan, c, 50, true, depth ) * depth, -1.0f ), 1.0f );
         // The swarmalators (Phase 28): the partial rides one -- its place across and from near to far is the
         // swarmalator's, its loudness pulses with its phase (the phase turning on at the rate).
         float swarmDist = 0.0f;
@@ -1409,7 +1409,7 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             const float4      sv = swarmView[hash32( seed ^ ( up * 0x9E3779B9U + 0x5A4A0000U ) ) & ( SwarmN - 1 )];
             place = fminf( fmaxf( place + W.m_depth * ( sv.x - place ), -1.0f ), 1.0f );
             swarmDist = 0.5f * W.m_depth * sv.y;
-            float heard = sv.z + TwoPi * W.m_rate * tp;
+            float heard = sv.z + TwoPi * turnOf( 1.0f, own( clock.m_swarm, W.m_rate ), 0.0f );
             heard -= TwoPi * floorf( heard * 0.15915494f );
             env *= fmaxf( 0.0f, 1.0f + W.m_depth * __sinf( heard ) ) * rsqrtf( 1.0f + 0.5f * W.m_depth * W.m_depth );
         }

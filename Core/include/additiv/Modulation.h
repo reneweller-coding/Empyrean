@@ -160,7 +160,8 @@ public:
     /**
      * @brief Advances by a block.
      * @param[in] dt       seconds
-     * @param[in] envTime  seconds since the phrase began (the envelopes' clock, the instrument's)
+     * @param[in] envTime  seconds since the phrase began (the instrument's); each envelope sums its own rate over them, so
+     *                     a rate that glides does not make it leap
      * @param[in] s        the settings
      */
     void advance( float dt, double envTime, const ModSetup &s );
@@ -184,6 +185,8 @@ private:
     Drifter m_random[4];                                  ///< each LFO's random curve (Random shape)
     float   m_stepFrom[4] = { 0.0f, 0.0f, 0.0f, 0.0f };   ///< each LFO's Steps: the value it glides from
     float   m_stepTo[4] = { 0.0f, 0.0f, 0.0f, 0.0f };     ///< and to
+    double  m_envRun[2] = { 0.0, 0.0 };                   ///< each envelope's own time: its rate summed since the phrase began
+    double  m_envSeen = 0.0;                              ///< the phrase's time at the last advance
     Rng     m_rng;                                        ///< its own dice, so a copy draws what the original would
     float   m_values[6] = {};                             ///< LFO 1 .. 4, Env 1 and 2
 };
