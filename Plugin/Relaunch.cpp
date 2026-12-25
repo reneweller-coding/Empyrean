@@ -13,7 +13,11 @@ namespace frame
 
 namespace
 {
-/** @brief The lock a process holds while it lives, so that the next one can wait for its end. */
+/**
+ * @brief The lock a process holds while it lives, so that the next one can wait for its end.
+ * @param[in] app  the instrument's name
+ * @return the lock
+ */
 juce::InterProcessLock &alive( const juce::String &app )
 {
     static juce::InterProcessLock lock( app + " relaunch" );
