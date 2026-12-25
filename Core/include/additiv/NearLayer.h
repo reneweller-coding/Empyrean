@@ -75,8 +75,23 @@ struct NearGuardRowE
     float m_gainDb = 0.0f;   ///< the event's gain in dB (0 or less)
 };
 
+/** @brief What the near layer is told about the listener and the glide each block, beside its parameters. */
+struct NearListener
+{
+    bool  m_gliding = false;   ///< the instrument glides into another preset, or stands between several (A/B, the map)
+    float m_glide = 1.0f;      ///< how far, 0 .. 1 (1 when none runs)
+    float m_dt = 0.0f;         ///< s since the last read
+    float m_yaw = 0.0f;        ///< rad: the head's turn, held off the binaural near voices
+};
+
 /**
  * @brief Noctuary's near layer: the scheduler, twelve of Noctuary's voices, their parameters and the night guard.
+ *
+ * An event belongs to the preset that began it (25.12.2026). When the near preset changes under a glide, the event
+ * that sounds keeps what it plays with -- its source, its recording, its switches and its numbers -- until it ends and
+ * has rung out; the next one takes the new preset's. Only a preset without a foreground (Near Off) takes the running
+ * event down with the glide, as before. Until then one set of parameters served every voice: at half the glide the
+ * source turned into another inside a sounding note and started clean, and the recordings were exchanged at once.
  *
  * Audio thread: read(), step(), render(), reset(); setGuard() from any thread (atomics). prepare() allocates.
  */
@@ -103,10 +118,14 @@ public:
     void reset( std::uint64_t seed );
     /**
      * @brief Reads the Near Source and the Near Events from the instrument's current values, once per block.
+     *
+     * A near value that changes while a glide runs is another near preset's: the event that sounds is set aside with
+     * what it plays (hold), and what is read here is for the next.
      * @param[in] cur     the values, indexed by ParamIdE (NumParams of them)
      * @param[in] rootHz  the conductor's root, Hz (the voices' glide gravity)
+     * @param[in] ear     the glide and the head
      */
-    void read( const float *cur, double rootHz );
+    void read( const float *cur, double rootHz, const NearListener &ear = {} );
     /**
      * @brief Steps the scheduler and carries its events out on the voices.
      * @param[in] dt    seconds
@@ -141,13 +160,22 @@ public:
      */
     void setGuard( const NearGuardRowE &g );
     /**
-     * @brief The recordings a Clip near preset plays, as Noctuary's processor loads them (message thread; reads files):
-     *        a library folder -- up to 48 of its recordings, every k-th of a larger one, each its first twenty seconds
-     *        -- or one file, its first two minutes. The pool the audio thread plays is swapped, never written under it.
+     * @brief The recordings a Clip near preset plays, as Noctuary's processor loads them (reads files, and waits for
+     *        them): a library folder -- up to 48 of its recordings, every k-th of a larger one, each its first twenty
+     *        seconds -- or one file, its first two minutes. They go into a pool nothing sounds from; an event that
+     *        plays from another keeps that one until it has rung out.
      * @param[in] relative  the preset's clip as the bank names it ("Archive/Radio/Quiet-Please/"); nullptr or "" clears
      * @return the recordings now in the pool (0: none, the Clip models are then silent)
      */
     int loadClips( const char *relative );
+    /**
+     * @brief loadClips() on a thread of the layer's own (25.12.2026): returns at once. Until the recordings are there
+     *        an event that would play one waits; a newer request ends an older one between two files. Message thread.
+     * @param[in] relative  as for loadClips()
+     */
+    void requestClips( const char *relative );
+    /** @return whether requested recordings are still being read (any thread) */
+    bool loadingClips() const { return m_loadingView.load( std::memory_order_relaxed ); }
     /** @return the recordings in the pool now (any thread) */
     int clips() const { return m_clipsView.load( std::memory_order_relaxed ); }
 
@@ -165,6 +193,11 @@ public:
     int sounding() const { return m_soundingView.load( std::memory_order_relaxed ); }
     /** @return the notes begun since the reset (any thread) */
     int notesBegun() const { return m_notesView.load( std::memory_order_relaxed ); }
+    /**
+     * @brief The source the running event plays, for the tests and the logs: a held event's own, else the parameters'.
+     * @return the source type (fore_type's choice), -1 when no event runs
+     */
+    int eventSource() const { return m_sourceView.load( std::memory_order_relaxed ); }
 
 private:
     struct Impl;
@@ -174,6 +207,8 @@ private:
     std::atomic<int>      m_soundingView{ 0 };   ///< sounding(), for the panel
     std::atomic<int>      m_notesView{ 0 };      ///< notesBegun(), for the panel and the tests
     std::atomic<int>      m_clipsView{ 0 };      ///< clips(), for the panel and the tests
+    std::atomic<int>      m_sourceView{ -1 };    ///< eventSource()
+    std::atomic<bool>     m_loadingView{ false };   ///< loadingClips()
 };
 
 /** @name The near bank (Noctuary's NearPresets.inc, NearAuto.inc, NearNight.inc)

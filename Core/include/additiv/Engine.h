@@ -600,12 +600,23 @@ public:
      */
     void setNearGuard( const NearGuardRowE &g ) { m_nearLayer.setGuard( g ); }
     /**
-     * @brief The recordings a near preset plays (a Clip preset's library folder or file), or none. Message thread: reads
-     *        files. applyNearPreset() calls it; a host with parameters of its own calls it beside setNearGuard().
+     * @brief The recordings a near preset plays (a Clip preset's library folder or file), or none. Message thread.
+     *        applyNearPreset() calls it; a host with parameters of its own calls it beside setNearGuard(). Playing live
+     *        they are read on a thread of the near layer's own (25.12.2026: up to 48 files, which held the window);
+     *        offline it waits for them, so that a rendering is the same every time.
      * @param[in] index  the near preset
-     * @return the recordings loaded
      */
-    int loadNearClips( int index ) { return m_nearLayer.loadClips( nearPresetClip( index ) ); }
+    void loadNearClips( int index )
+    {
+        if ( m_realtime )
+            m_nearLayer.requestClips( nearPresetClip( index ) );
+        else
+            (void)m_nearLayer.loadClips( nearPresetClip( index ) );
+    }
+    /** @return whether a near preset's recordings are still being read. Any thread. */
+    bool nearClipsLoading() const { return m_nearLayer.loadingClips(); }
+    /** @return the source the near event in progress plays (fore_type's choice), -1 when none runs. Any thread. */
+    int nearSource() const { return m_nearLayer.eventSource(); }
     /** @return the recordings the near layer holds now. Any thread. */
     int nearClips() const { return m_nearLayer.clips(); }
     /** @return the near events begun since the piece began. Any thread. */

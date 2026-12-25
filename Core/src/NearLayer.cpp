@@ -19,11 +19,13 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <condition_variable>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -382,9 +384,23 @@ int nearAutoPick( int presetIndex, float &rateFactor )
 
 // ---------------------------------------------------------------- the layer
 
+constexpr int   NearSlot = ambient::Slots - 1;   ///< the voice's slot the Near Source sounds in (Noctuary's)
+constexpr float HeldFadeSec = 3.0f;   ///< s: the shortest way out of a sounding event when the new preset has none
+constexpr int FirstNearId = static_cast<int>( ParamIdE::FORE_TYPE );                       ///< isNearParam's first
+constexpr int NumNearIds = static_cast<int>( ParamIdE::FORE_NIGHT ) - FirstNearId + 1;   ///< and how many
+
 /** @brief Noctuary's objects: the scheduler, its parameters, the near voice's parameters and the voices. */
 struct NearLayer::Impl
 {
+    static constexpr int Pools = 8;   ///< pools of recordings: the one that plays, those that still ring, the next
+    /** @brief What one voice sounds with, beside the layer's parameters. */
+    struct Sounding
+    {
+        int                     m_pool = -1;          ///< the pool its recording is in, -1 none
+        const ambient::Texture *m_clip = nullptr;     ///< its recording
+        int                     m_event = -1;         ///< the event it belongs to (NearEvents::events())
+        bool                    m_held = false;       ///< it plays on with m_own and m_ownNp
+    };
     ambient::NearEvents                m_near;                    ///< the scheduler
     ambient::NearParams                m_np;                      ///< its parameters this block
     ambient::VoiceParams               m_base;                    ///< Noctuary's Init voice
@@ -399,37 +415,133 @@ struct NearLayer::Impl
     float                              m_guardEvFade = 0.0f;      ///< its fade-in, s
     float                              m_guardEvLevel = 1.0f;     ///< its level
     int                                m_notes = 0;               ///< notes begun
-    std::vector<ambient::Texture>      m_pools[2];                ///< the recordings: the one played, the one loaded
-    std::atomic<int>                   m_active{ -1 };            ///< which pool plays, -1 none
-    std::atomic<int>                   m_reading{ -1 };           ///< the pool the audio thread holds this block
-    int                                m_pick = 0;                ///< the recording the event plays (audio thread)
-    std::uint32_t                      m_pickRng = 0x9E3779B9u;   ///< its own xorshift, never zero
+    std::array<Sounding, Voices>             m_sounding;             ///< what each voice sounds with
+    std::array<ambient::VoiceParams, Voices> m_own;                  ///< a held voice's parameters
+    std::array<ambient::NearParams, Voices>  m_ownNp;                ///< and its Dry share and sends
+    std::array<float, NumNearIds>            m_seen{};               ///< the near values read last
+    bool                                     m_seenAny = false;      ///< m_seen holds a block
+    bool                                     m_eventHeld = false;    ///< the running event plays on with what follows
+    ambient::NearParams                      m_heldNp;               ///< its scheduler's parameters
+    ambient::VoiceParams                     m_heldVp;               ///< its voice's
+    float                                    m_heldGain = 1.0f;      ///< its Near Gain, as a factor
+    float                                    m_heldFade = 1.0f;      ///< its level's share: down with a glide into Near Off
+    int                                      m_eventPool = -1;       ///< the running event's pool, -1 none
+    std::vector<ambient::Texture>            m_pools[Pools];         ///< the recordings
+    std::string                              m_poolName[Pools];      ///< whose each pool's are (guarded by m_ask)
+    std::atomic<int>                         m_active{ -1 };         ///< the pool new events play from, -1 none
+    std::atomic<std::uint32_t>               m_inUse{ 0 };           ///< bit k: the audio thread may read pool k
+    int                                      m_pick = 0;             ///< the recording played last (audio thread)
+    std::uint32_t                            m_pickRng = 0x9E3779B9u;   ///< its own xorshift, never zero
+    // The loader (25.12.2026): m_active and the pools are written under m_ask alone, by whoever loads.
+    std::mutex                m_ask;                  ///< guards the request and the pools' hand-over
+    std::condition_variable   m_asked;                ///< a request, or the end
+    std::string               m_want;                 ///< the recordings asked for last ("" none)
+    std::atomic<unsigned>     m_version{ 0 };         ///< bumped by every request
+    bool                      m_quit = false;         ///< the layer goes
+    std::thread               m_loader;               ///< started by the first request
+    std::function<void( int, bool )> m_told;          ///< the views: the recordings there now, whether more are read
 
     /**
-     * @brief The pool the audio thread may read this block: taken as a hazard, so the message thread never writes it.
-     * @return the pool, nullptr for none
+     * @brief The pool new events play from, marked as read before it is used, so no loader writes it.
+     * @return its index, -1 for none
      */
-    const std::vector<ambient::Texture> *hold()
+    int take()
     {
-        int a = -1;
-        do
+        for ( ;; )
         {
-            a = m_active.load( std::memory_order_acquire );
-            m_reading.store( a, std::memory_order_seq_cst );
-        } while ( a != m_active.load( std::memory_order_acquire ) );
-        return a >= 0 && !m_pools[a].empty() ? &m_pools[a] : nullptr;
+            const int a = m_active.load( std::memory_order_seq_cst );
+            if ( a < 0 ) return -1;
+            m_inUse.fetch_or( 1u << a, std::memory_order_seq_cst );   // too many marks are swept, a missing one is not
+            if ( a == m_active.load( std::memory_order_seq_cst ) ) return m_pools[a].empty() ? -1 : a;
+        }
     }
+    /** @brief Marks as read what a voice or the running event still plays from, and nothing else. Audio thread. */
+    void sweep()
+    {
+        std::uint32_t used = m_near.active() && m_eventPool >= 0 ? 1u << m_eventPool : 0u;
+        for ( size_t k = 0; k < m_voices.size(); ++k )
+            if ( m_sounding[k].m_pool >= 0 && ( m_voices[k].isActive() || m_voices[k].isStriking() ) )
+                used |= 1u << m_sounding[k].m_pool;
+        if ( used != m_inUse.load( std::memory_order_relaxed ) ) m_inUse.store( used, std::memory_order_seq_cst );
+    }
+    /** @brief Empties every pool that neither plays nor rings; m_ask is held. @return whether one still rings */
+    bool freeRetired()
+    {
+        const int           active = m_active.load( std::memory_order_seq_cst );
+        const std::uint32_t used = m_inUse.load( std::memory_order_seq_cst );
+        bool                left = false;
+        for ( int s = 0; s < Pools; ++s )
+        {
+            if ( s == active || m_pools[s].empty() ) continue;
+            if ( ( used >> s ) & 1u )
+                left = true;
+            else
+                std::vector<ambient::Texture>().swap( m_pools[s] );
+        }
+        return left;
+    }
+    /**
+     * @brief Hands recordings to the audio thread, in a pool nothing reads; m_ask is held.
+     * @param[in] pool  the recordings, may be none
+     * @param[in] name  whose they are
+     * @return how many play from now on
+     */
+    int publish( std::vector<ambient::Texture> &&pool, const std::string &name )
+    {
+        (void)freeRetired();
+        int slot = -1;
+        if ( !pool.empty() )
+        {
+            const int           active = m_active.load( std::memory_order_seq_cst );
+            const std::uint32_t used = m_inUse.load( std::memory_order_seq_cst );
+            for ( int s = 0; s < Pools && slot < 0; ++s )
+                if ( s != active && ( ( used >> s ) & 1u ) == 0 ) slot = s;
+        }
+        const int n = slot < 0 ? 0 : static_cast<int>( pool.size() );
+        if ( slot >= 0 )
+        {
+            m_pools[slot] = std::move( pool );
+            m_poolName[slot] = name;
+        }
+        m_active.store( slot, std::memory_order_seq_cst );
+        return n;
+    }
+    /**
+     * @brief Sets the running event and every sounding voice aside with what they play, before the parameters become
+     *        another near preset's. What was set aside earlier stays as it is.
+     */
+    void setAside()
+    {
+        for ( size_t k = 0; k < m_voices.size(); ++k )
+            if ( ( m_voices[k].isActive() || m_voices[k].isStriking() ) && !m_sounding[k].m_held )
+            {
+                m_own[k] = m_vp;
+                m_ownNp[k] = m_np;
+                m_sounding[k].m_held = true;
+            }
+        if ( m_near.active() && !m_eventHeld )
+        {
+            m_eventHeld = true;
+            m_heldNp = m_np;
+            m_heldVp = m_vp;
+            m_heldGain = m_nearGain;
+            m_heldFade = 1.0f;
+        }
+    }
+    void loaderLoop();
 
     /**
      * @brief Noctuary's allocate for the near owner: the voice on that note, a free one, the quietest releasing one,
-     *        else the oldest.
+     *        else the oldest. An earlier event's voice that a glide set aside rings on, on the same note too.
      * @param[in] note  MIDI note
      * @return the voice
      */
     ambient::Voice *allocate( int note )
     {
-        for ( auto &v : m_voices )
-            if ( v.isActive() && v.note() == note ) return &v;
+        for ( size_t k = 0; k < m_voices.size(); ++k )
+            if ( m_voices[k].isActive() && m_voices[k].note() == note &&
+                 !( m_sounding[k].m_held && m_sounding[k].m_event != m_near.events() ) )
+                return &m_voices[k];
         for ( auto &v : m_voices )
             if ( !v.isActive() ) return &v;
         ambient::Voice *best = nullptr;
@@ -442,9 +554,26 @@ struct NearLayer::Impl
     }
 };
 
-NearLayer::NearLayer() : m_impl( std::make_unique<Impl>() ) {}
+NearLayer::NearLayer() : m_impl( std::make_unique<Impl>() )
+{
+    m_impl->m_told = [this]( int clips, bool loading )
+    {
+        m_clipsView.store( clips, std::memory_order_relaxed );
+        m_loadingView.store( loading, std::memory_order_release );
+    };
+}
 
-NearLayer::~NearLayer() = default;
+NearLayer::~NearLayer()
+{
+    Impl &m = *m_impl;
+    {
+        const std::lock_guard<std::mutex> lock( m.m_ask );
+        m.m_quit = true;
+        m.m_version.fetch_add( 1 );   // the file being read is the last
+    }
+    m.m_asked.notify_all();
+    if ( m.m_loader.joinable() ) m.m_loader.join();
+}
 
 void NearLayer::prepare( double sampleRate, std::uint64_t seed )
 {
@@ -461,6 +590,12 @@ void NearLayer::reset( std::uint64_t seed )
     for ( auto &v : m.m_voices ) v.kill();
     m.m_order = 0;
     m.m_guardEvent = -1;
+    m.m_sounding.fill( {} );
+    m.m_eventHeld = false;
+    m.m_eventPool = -1;
+    m.m_seenAny = false;
+    m.m_inUse.store( 0, std::memory_order_seq_cst );
+    m_sourceView.store( -1, std::memory_order_relaxed );
     m.m_notes = 0;
     m.m_pick = 0;
     m.m_pickRng = static_cast<std::uint32_t>( seed * 2654435761ull ) | 1u;
@@ -468,9 +603,22 @@ void NearLayer::reset( std::uint64_t seed )
     m_notesView.store( 0, std::memory_order_relaxed );
 }
 
-void NearLayer::read( const float *cur, double rootHz )
+void NearLayer::read( const float *cur, double rootHz, const NearListener &ear )
 {
     Impl &m = *m_impl;
+    {   // Another near preset's values under a glide: what sounds keeps its own (25.12.2026). Night and Auto are the
+        // listener's, not a preset's.
+        bool changed = false;
+        for ( int k = 0; k < NumNearIds; ++k )
+        {
+            const float v = cur[FirstNearId + k];
+            if ( v != m.m_seen[static_cast<size_t>( k )] && carried( static_cast<ParamIdE>( FirstNearId + k ) ) )
+                changed = true;
+            m.m_seen[static_cast<size_t>( k )] = v;
+        }
+        if ( changed && ear.m_gliding && m.m_seenAny ) m.setAside();
+        m.m_seenAny = true;
+    }
     auto  g = [cur]( ParamIdE id ) { return cur[static_cast<size_t>( id )]; };
     auto  gi = [&g]( ParamIdE id, int lo, int hi )
     { return std::clamp( static_cast<int>( std::lround( g( id ) ) ), lo, hi ); };
@@ -567,10 +715,29 @@ void NearLayer::read( const float *cur, double rootHz )
     vp.m_partialSpread = 0.0f;
     vp.m_lowCut = 0.0f;
     vp.m_rootHz = rootHz > 0.0 ? rootHz : 130.81;
-    // the event's recording, from the pool the audio thread holds this block (Noctuary's m_texture[Slots - 1])
-    if ( const std::vector<ambient::Texture> *pool = m.hold() )
-        vp.m_texture[Slots - 1] =
-            &( *pool )[static_cast<size_t>( std::clamp( m.m_pick, 0, static_cast<int>( pool->size() ) - 1 ) )];
+    // The Binaural mode is the listener's: the near voices stand in the same field as the cloud, and stay where they are
+    // in the room while the head turns (25.12.2026; until then they stood on the stereo line and turned with it).
+    const auto listen = [&]( ambient::VoiceParams &p )
+    {
+        p.m_binaural = g( ParamIdE::BINAURAL ) >= 0.5f;
+        p.m_headYawDeg = p.m_binaural ? ear.m_yaw * ( 180.0f / Pi ) : 0.0f;
+    };
+    listen( vp );
+    // The event set aside: its level goes down with a glide into a preset without a foreground, and stays otherwise.
+    if ( m.m_eventHeld )
+    {
+        listen( m.m_heldVp );
+        const float aim = np.m_level > 0.0f ? 1.0f : 1.0f - ear.m_glide, most = ear.m_dt / HeldFadeSec;
+        m.m_heldFade = std::clamp( aim, m.m_heldFade - most, m.m_heldFade + most );
+        m.m_heldVp.m_slot[NearSlot].m_level = m.m_heldNp.m_level * m.m_heldFade;
+    }
+    for ( size_t k = 0; k < m.m_voices.size(); ++k )
+    {
+        if ( !m.m_sounding[k].m_held ) continue;
+        listen( m.m_own[k] );
+        if ( m.m_eventHeld && m.m_sounding[k].m_event == m.m_near.events() )
+            m.m_own[k].m_slot[NearSlot].m_level = m.m_heldVp.m_slot[NearSlot].m_level;
+    }
 }
 
 void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host )
@@ -582,7 +749,13 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
     ni.m_count = std::clamp( in.m_count, 0, 12 );
     for ( int k = 0; k < ni.m_count; ++k ) ni.m_cluster[k] = in.m_cluster[k];
     ni.m_excitation = in.m_excitation;
-    ni.m_silence = in.m_silence;
+    {   // an event that would play a recording waits until the recordings are read (25.12.2026)
+        const auto type = m.m_vp.m_slot[NearSlot].m_type;
+        ni.m_silence = in.m_silence || ( m_loadingView.load( std::memory_order_acquire ) &&
+                                         ( type == ambient::SourceTypeE::CLIP || type == ambient::SourceTypeE::TEXTURE ||
+                                           type == ambient::SourceTypeE::STRETCH ||
+                                           type == ambient::SourceTypeE::SPECTRAL ) );
+    }
     ni.m_rootAge = in.m_rootAge;
     ni.m_bpm = in.m_bpm;
     ni.m_sinceOnset = in.m_sinceOnset;
@@ -590,7 +763,7 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
     ni.m_frameCentre = in.m_frameCentre;
     ni.m_frameChord = in.m_frameChord;
     {   // where the near source plays a note: its ratio and its octave
-        const ambient::SlotParams &ns = m.m_vp.m_slot[ambient::Slots - 1];
+        const ambient::SlotParams &ns = ( m.m_eventHeld ? m.m_heldVp : m.m_vp ).m_slot[NearSlot];
         ni.m_sourceRatio = ambient::SlotRatios[std::clamp( ns.m_ratio, 0, ambient::NumSlotRatios - 1 )] *
                            std::pow( 2.0, static_cast<double>( std::clamp( ns.m_octave, -2, 2 ) ) );
     }
@@ -611,11 +784,17 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
                 m.m_guardEvOn = m.m_nightOn && ( fade > 0.0f || db < 0.0f );
                 m.m_guardEvFade = std::max( 0.0f, fade );
                 m.m_guardEvLevel = ambient::dbToGain( std::min( 0.0f, db ) );
+                m.m_eventPool = -1;
             }
-            // The event's recording: one of the pool, never the one just played where there is a choice.
-            if ( const std::vector<ambient::Texture> *pool = m.hold() )
+            // The recordings are the event's own from its first note (a later one of a sequence finds them there), or
+            // those a preset chosen by hand brought meanwhile.
+            if ( const int now = m.m_eventHeld ? -1 : m.take(); now >= 0 ) m.m_eventPool = now;
+            // One of the pool, never the one just played where there is a choice.
+            const ambient::Texture *clip = nullptr;
+            if ( m.m_eventPool >= 0 )
             {
-                const int n = static_cast<int>( pool->size() );
+                const std::vector<ambient::Texture> &pool = m.m_pools[m.m_eventPool];
+                const int                            n = static_cast<int>( pool.size() );
                 if ( n > 1 )
                 {
                     m.m_pickRng ^= m.m_pickRng << 13;
@@ -626,18 +805,27 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
                     if ( pick >= last ) ++pick;
                     m.m_pick = pick;
                 }
-                m.m_vp.m_texture[ambient::Slots - 1] =
-                    &( *pool )[static_cast<size_t>( std::clamp( m.m_pick, 0, n - 1 ) )];
+                clip = &pool[static_cast<size_t>( std::clamp( m.m_pick, 0, n - 1 ) )];
             }
+            ambient::VoiceParams      &vp = m.m_eventHeld ? m.m_heldVp : m.m_vp;
+            const ambient::NearParams &np = m.m_eventHeld ? m.m_heldNp : m.m_np;
+            vp.m_texture[NearSlot] = clip;
             ambient::Voice *v = m.allocate( e.m_note );
+            const size_t    at = static_cast<size_t>( v - m.m_voices.data() );
+            m.m_sounding[at] = { m.m_eventPool, clip, m.m_near.events(), m.m_eventHeld };
+            if ( m.m_eventHeld )
+            {
+                m.m_own[at] = vp;
+                m.m_ownNp[at] = np;
+            }
             v->m_order = ++m.m_order;
             v->setSound( 0 );
             v->setPlace( true, true );
-            v->setNearShape( e.m_releaseMul, e.m_cutoffMul, 6.0f * std::clamp( m.m_np.m_proximity, 0.0f, 1.0f ),
-                             e.m_pan, m.m_nearGain );
+            v->setNearShape( e.m_releaseMul, e.m_cutoffMul, 6.0f * std::clamp( np.m_proximity, 0.0f, 1.0f ), e.m_pan,
+                             m.m_eventHeld ? m.m_heldGain : m.m_nearGain );
             v->setNearGuard( m.m_guardEvOn, m.m_near.elapsed(), m.m_guardEvFade, m.m_guardEvLevel, m.m_sr );
-            v->noteOn( e.m_note, host.nearFrequencyOf( e.m_note ), e.m_velocity, OwnerNear, e.m_distance, m.m_vp,
-                       m.m_vp.m_strikeLevel > 0.0f, 0.0f );
+            v->noteOn( e.m_note, host.nearFrequencyOf( e.m_note ), e.m_velocity, OwnerNear, e.m_distance, vp,
+                       vp.m_strikeLevel > 0.0f, 0.0f );
             m_notesView.store( ++m.m_notes, std::memory_order_relaxed );
             break;
         }
@@ -659,8 +847,20 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
             break;
         }
     };
+    ambient::NearParams np = m.m_np;
+    if ( m.m_eventHeld )
+    {   // the event that sounds goes on by its own settings; the wait after it is the new preset's
+        np = m.m_heldNp;
+        np.m_level *= m.m_heldFade;
+        np.m_rate = m.m_np.m_rate;
+    }
     m.m_near.update(
-        dt, m.m_np, ni, freqOf, [&host]( double fa, double fb ) { return host.nearConsonance( fa, fb ); }, emit );
+        dt, np, ni, freqOf, [&host]( double fa, double fb ) { return host.nearConsonance( fa, fb ); }, emit );
+    if ( !m.m_near.active() ) m.m_eventHeld = false;
+    m_sourceView.store( m.m_near.active()
+                            ? static_cast<int>( ( m.m_eventHeld ? m.m_heldVp : m.m_vp ).m_slot[NearSlot].m_type )
+                            : -1,
+                        std::memory_order_relaxed );
 }
 
 bool NearLayer::render( int n, float *nearL, float *nearR, float *farL, float *farR, float *dryL, float *dryR,
@@ -668,10 +868,7 @@ bool NearLayer::render( int n, float *nearL, float *nearR, float *farL, float *f
 {
     Impl &m = *m_impl;
     using ambient::ControlBlock;
-    const float dry = NearLevel * std::clamp( m.m_np.m_dry, 0.0f, 1.0f ),
-                wet = NearLevel * ( 1.0f - std::clamp( m.m_np.m_dry, 0.0f, 1.0f ) );
-    const float toD2 = NearLevel * std::max( 0.0f, m.m_np.m_toDelay2 ),
-                toHall = NearLevel * std::max( 0.0f, m.m_np.m_toCosmos );
+    m.sweep();
     bool        any = false;
     int         sounding = 0;
     for ( const auto &v : m.m_voices ) sounding += v.isActive() || v.isStriking() ? 1 : 0;
@@ -680,14 +877,24 @@ bool NearLayer::render( int n, float *nearL, float *nearR, float *farL, float *f
     for ( int p = 0; p < n; p += ControlBlock )
     {
         const int len = std::min( ControlBlock, n - p );
-        for ( auto &v : m.m_voices )
+        for ( size_t at = 0; at < m.m_voices.size(); ++at )
         {
+            ambient::Voice &v = m.m_voices[at];
             if ( !( v.isActive() || v.isStriking() ) ) continue;
             any = true;
+            // With the layer's parameters, or its own when a glide set it aside; always with its own recording.
+            const Impl::Sounding      &own = m.m_sounding[at];
+            ambient::VoiceParams      &vp = own.m_held ? m.m_own[at] : m.m_vp;
+            const ambient::NearParams &np = own.m_held ? m.m_ownNp[at] : m.m_np;
+            vp.m_texture[NearSlot] = own.m_clip;
+            const float dry = NearLevel * std::clamp( np.m_dry, 0.0f, 1.0f ),
+                        wet = NearLevel * ( 1.0f - std::clamp( np.m_dry, 0.0f, 1.0f ) );
+            const float toD2 = NearLevel * std::max( 0.0f, np.m_toDelay2 ),
+                        toHall = NearLevel * std::max( 0.0f, np.m_toCosmos );
             // Rendered apart, as Noctuary's near voice with a Dry share or a send: the Dry share of both planes to
             // the dry bus, the rest where Distance put it, and the sends taken from the same rendering, added.
             float tnl[ControlBlock] = {}, tnr[ControlBlock] = {}, tfl[ControlBlock] = {}, tfr[ControlBlock] = {};
-            v.render( tnl, tnr, tfl, tfr, len, m.m_vp, nullptr, nullptr );
+            v.render( tnl, tnr, tfl, tfr, len, vp, nullptr, nullptr );
             if ( gFrom != 1.0f || gTo != 1.0f )
                 for ( int i = 0; i < len; ++i )
                 {   // the layers' mixer (18.12.2026): this voice faded on the line across the whole block
@@ -816,11 +1023,15 @@ ambient::Texture makeTexture( const std::vector<float> &l, const std::vector<flo
 }
 
 constexpr int NearPoolMax = 48;   ///< recordings a pool holds at most (Noctuary's processor)
-}   // namespace
 
-int NearLayer::loadClips( const char *relative )
+/**
+ * @brief Reads a near preset's recordings (NearLayer::loadClips says which).
+ * @param[in] relative  the clip as the bank names it
+ * @param[in] stop      asked before every file: true ends the reading
+ * @return them; none when they are not here, or when it was stopped
+ */
+std::vector<ambient::Texture> readPool( const char *relative, const std::function<bool()> &stop )
 {
-    Impl                         &m = *m_impl;
     std::vector<ambient::Texture> pool;
     const std::string             got = resolveNearClip( relative );
     if ( !got.empty() )
@@ -847,6 +1058,7 @@ int NearLayer::loadClips( const char *relative )
                         std::lround( i * ( static_cast<double>( all.size() ) - 1.0 ) / ( NearPoolMax - 1.0 ) ) )] );
             for ( const auto &f : files )
             {
+                if ( stop() ) return {};
                 std::vector<float> l, r;
                 double             rate = 0.0;
                 if ( !readFlac( f, l, r, rate ) ) continue;
@@ -870,24 +1082,72 @@ int NearLayer::loadClips( const char *relative )
             }
         }
     }
-    // Into the pool that does not play, once the audio thread has let go of it (a block at most; when it is not
-    // running, a fifth of a second and no longer -- nothing then reads either pool).
-    const int active = m.m_active.load( std::memory_order_acquire );
-    if ( pool.empty() )
+    return pool;
+}
+}   // namespace
+
+/** @brief The loader's thread: reads what is asked for, newest first, and frees what has rung out. */
+void NearLayer::Impl::loaderLoop()
+{
+    std::unique_lock<std::mutex> lock( m_ask );
+    unsigned                     served = 0;
+    while ( !m_quit )
     {
-        m.m_active.store( -1, std::memory_order_release );
-        m_clipsView.store( 0, std::memory_order_relaxed );
-        return 0;
+        const unsigned version = m_version.load();
+        if ( version == served )
+        {
+            const auto woken = [&] { return m_quit || m_version.load() != served; };
+            if ( freeRetired() )
+                m_asked.wait_for( lock, std::chrono::seconds( 2 ), woken );
+            else
+                m_asked.wait( lock, woken );
+            continue;
+        }
+        const std::string want = m_want;
+        served = version;
+        if ( want.empty() ) continue;   // cleared where it was asked
+        lock.unlock();
+        std::vector<ambient::Texture> pool = readPool( want.c_str(), [&] { return m_version.load() != version; } );
+        lock.lock();
+        if ( m_version.load() == version ) m_told( publish( std::move( pool ), want ), false );
     }
-    const int  target = active < 0 ? 0 : 1 - active;
-    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds( 200 );
-    while ( m.m_reading.load( std::memory_order_seq_cst ) == target && std::chrono::steady_clock::now() < until )
-        std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
-    const int n = static_cast<int>( pool.size() );
-    m.m_pools[target] = std::move( pool );
-    m.m_active.store( target, std::memory_order_release );
-    m_clipsView.store( n, std::memory_order_relaxed );
+}
+
+int NearLayer::loadClips( const char *relative )
+{
+    Impl             &m = *m_impl;
+    const std::string want = relative != nullptr ? relative : "";
+    {
+        const std::lock_guard<std::mutex> lock( m.m_ask );
+        m.m_want.clear();   // the loader has nothing to do with it
+        m.m_version.fetch_add( 1 );
+    }
+    std::vector<ambient::Texture>     pool = readPool( want.c_str(), [] { return false; } );
+    const std::lock_guard<std::mutex> lock( m.m_ask );
+    const int                         n = m.publish( std::move( pool ), want );
+    m.m_told( n, false );
     return n;
+}
+
+void NearLayer::requestClips( const char *relative )
+{
+    Impl             &m = *m_impl;
+    const std::string want = relative != nullptr ? relative : "";
+    {
+        const std::lock_guard<std::mutex> lock( m.m_ask );
+        const int                         active = m.m_active.load( std::memory_order_seq_cst );
+        m.m_version.fetch_add( 1 );
+        const bool there = active >= 0 && m.m_poolName[active] == want;
+        m.m_want = there ? std::string() : want;
+        if ( there )
+            m.m_told( static_cast<int>( m.m_pools[active].size() ), false );   // the same folder again
+        else if ( want.empty() )
+            m.m_told( m.publish( {}, want ), false );
+        else
+            m.m_told( m_clipsView.load( std::memory_order_relaxed ), true );
+        if ( !m.m_loader.joinable() && !want.empty() ) m.m_loader = std::thread( [&m] { m.loaderLoop(); } );
+    }
+    m.m_asked.notify_all();
 }
 
 void NearLayer::setGuard( const NearGuardRowE &g )

@@ -1118,6 +1118,10 @@ void Engine::updateSound()
             blendMorph( m_from, m_target, morphCurve( m_morphT ), m_sound );
         else
             m_sound = m_target;
+        // The near layer does not glide (25.12.2026): the event that sounds plays on as it began, the next is the new
+        // preset's (NearLayer::read). A blend of a flute and a bowl is neither, and at half the way it jumped.
+        for ( int i = 0; i < NumParams; ++i )
+            if ( isNearParam( i ) ) m_sound.m_values[static_cast<size_t>( i )] = m_target.m_values[static_cast<size_t>( i )];
     }
     else if ( map )
     {
@@ -1495,7 +1499,9 @@ void Engine::readParams()
     fillBlock( m_blk, [this]( ParamIdE id ) { return cur( id ); } );
 
     readBrainParams();
-    m_nearLayer.read( m_cur.data(), frequencyOf( m_brain.root() ) );   // the near layer's (29.11.2026)
+    m_nearLayer.read( m_cur.data(), frequencyOf( m_brain.root() ),   // the near layer's (29.11.2026)
+                      { m_morphT < 1.0f || m_mapWas || m_abWas, m_morphT < 1.0f ? morphCurve( m_morphT ) : 1.0f,
+                        static_cast<float>( paramStep() ), m_headYaw } );
 }
 
 void Engine::readBrainParams()
