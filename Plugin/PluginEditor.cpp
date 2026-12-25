@@ -326,6 +326,8 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
     addChildComponent( m_tour );
     m_veil.setInterceptsMouseClicks( false, false );
     addChildComponent( m_veil );   // over the window, then the overlays over it
+    addChildComponent( m_deskLine );
+    m_proc.desk().m_onSay = [this]( const juce::String &text ) { m_deskLine.show( text ); };
     m_palette.toFront( false );
     m_browser.toFront( false );
     m_tour.toFront( false );
@@ -747,6 +749,7 @@ AdditivEditor::AdditivEditor( AdditivProcessor &proc ) : juce::AudioProcessorEdi
     };
     // The night's veil over all of it, the overlays over the veil.
     m_veil.toFront( false );
+    m_deskLine.toFront( false );
     m_palette.toFront( false );
     m_browser.toFront( false );
     m_tour.toFront( false );
@@ -796,6 +799,7 @@ AdditivEditor::~AdditivEditor()
     removeMouseListener( &m_activity );
     for ( auto *p : m_proc.getParameters() ) p->removeListener( this );
     stopTimer();
+    m_proc.desk().m_onSay = nullptr;
     m_mixer.reset();   // it uses the editor's look and feel
     setLookAndFeel( nullptr );
 }
@@ -1207,7 +1211,7 @@ void AdditivEditor::timerCallback()
     }
     else if ( const std::string lost = e.cardError(); !lost.empty() )
     {   // the card failed while playing: only a new process brings it back
-        s << lost;
+        s << lost << " " << m_proc.relaunchText();
         m_status.setTooltip( s );
     }
     else if ( !e.prepared() )
@@ -1831,6 +1835,7 @@ bool AdditivEditor::keyPressed( const juce::KeyPress &key )
         m_proc.panic();
         return true;
     }
+    if ( m_proc.desk().keyPressed( key ) ) return true;   // F6 like, F7 never again, F8 keep the last minutes
     frame::Keys k;
     if ( standalone() )
     {   // in a host, Space and F11 are the host's
@@ -2358,8 +2363,16 @@ void AdditivEditor::showSettings()
     };
     m.m_jamStatus = [this] { return m_proc.jamStatus(); };   // the family jam: Off, Lead, Follow
     m.m_jamHear = true;                                      // and "Hear leader" (plan E3)
+    m.m_keys = frame::NightDesk::keysText() + frame::keysText();
     m.m_moreItems = [this]( juce::PopupMenu &menu )
     {
+        m_proc.desk().fillMenu( menu );   // the sleep timer, the night's curve, quiet listening, the tape, the list
+        if ( standalone() )
+        {   // a failed card is dead for this process: only a new one plays again (Relaunch.h)
+            const bool on = frame::Settings::of( App ).value( "relaunch", "1" ).getIntValue() != 0;
+            menu.addItem( "Start again by itself when the graphics card fails", true, on,
+                          [on] { frame::Settings::of( App ).setValue( "relaunch", on ? "0" : "1" ); } );
+        }
         juce::PopupMenu zoom;   // the controls larger, beside the window's size
         for ( int pct : { 100, 115, 125, 150 } )
             zoom.addItem( juce::String( pct ) + " %", true, juce::roundToInt( m_zoom * 100.0f ) == pct,

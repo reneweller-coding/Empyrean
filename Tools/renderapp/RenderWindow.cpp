@@ -1,6 +1,8 @@
 /**
  * @file RenderWindow.cpp
  * @brief The render app's window and its length thread.
+ *
+ * @note Shared by the family; its home is Noctuary's RenderWindow.cpp: change it there, then Tools/family/sync_shared.py.
  * @author Rene Weller
  */
 #include "RenderWindow.h"

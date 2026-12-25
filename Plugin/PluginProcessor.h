@@ -11,7 +11,9 @@
 #pragma once
 
 #include "Jam.h"
+#include "NightDesk.h"
 #include "Pose.h"
+#include "Relaunch.h"
 
 #include "additiv/Engine.h"
 #include "additiv/Journey.h"
@@ -660,6 +662,14 @@ public:
      * @return false when it cannot be read or names no known preset
      */
     bool startJourney( const JourneyEntry &entry );
+    /**
+     * @brief Starts a journey at one of its steps (startJourney, and a process that takes over from another).
+     * @param[in] j      the journey
+     * @param[in] step   the step
+     * @param[in] keyed  the step's key follows from the one that sounds, as in a journey under way
+     * @return false when it names no known preset
+     */
+    bool playJourney( const additiv::Journey &j, int step, bool keyed );
     /** @brief Stops the journey; the preset playing stays. */
     void stopJourney() { m_journeyPlayer.stop(); }
     /**
@@ -707,6 +717,12 @@ public:
         return ( ( m_mixSolo.load( std::memory_order_relaxed ) >> layer ) & 1u ) != 0u;
     }
     /** @} */
+    /** @brief The listener's desk: sleep timer, night curve, quiet listening, the tape, the night's list. @return it */
+    frame::NightDesk &desk() { return *m_desk; }
+    /** @brief How long the journey under way still lasts. @return seconds; negative without one, or when it goes round */
+    double nightLeft() const;
+    /** @brief What is about to be done about a failed card, for the status line. @return "" when nothing is */
+    juce::String relaunchText() const;
     /** @brief The journey's clock: running, its step, the seconds left in it, the journey (the timeline). @return it */
     const additiv::JourneyPlayer &journeyPlayer() const { return m_journeyPlayer; }
     /**
@@ -842,6 +858,14 @@ private:
     std::string                         m_slotMods[2];     ///< the slots' matrices (for the state)
     additiv::Journey                    m_journey;         ///< the journey under way
     additiv::JourneyPlayer              m_journeyPlayer;   ///< its clock and step
+    std::unique_ptr<frame::NightDesk>   m_desk;            ///< the listener's desk (NightDesk.h)
+    std::unique_ptr<frame::Relaunch>    m_back;            ///< what another process left for this one, until it is taken up
+    double                              m_cardLostAt = 0.0;   ///< seconds since the card was seen to have failed
+    bool                                m_leaving = false;    ///< a new process has been started, this one ends
+    /** @brief Makes the desk and tells it what plays here. */
+    void openDesk();
+    /** @brief After a failed card the standalone starts itself again and plays on; the new one takes up what was left. */
+    void relaunchTick();
     bool m_journeyKeyed = false;   ///< a step of the journey has played: the next comes in its key (journeyKey)
     double                              m_journeyLastTick = 0.0;   ///< seconds of the last tick, 0 before the first
     additiv::Journey                    m_draft;                   ///< the journey being written
