@@ -1562,7 +1562,8 @@ void Engine::readParams()
         {
             const std::pair<ParamIdE, float> push[] = { { ParamIdE::BRIGHTNESS, -0.35f },
                                                         { ParamIdE::TILT, 0.15f },
-                                                        { ParamIdE::BRAIN_RATE, -0.3f },
+                                                        { ParamIdE::BRAIN_PACE, -0.3f },   // slower; Event Rate is in
+                                                        // seconds, and less of it was faster until 25.12.2026
                                                         { ParamIdE::BRAIN_DENSITY, -0.2f },
                                                         { ParamIdE::FAR_LEVEL, 0.15f } };
             for ( const auto &[id, by] : push )
@@ -2033,7 +2034,12 @@ void Engine::refreshScale()
             makeBuiltinScale( 0, m_scale );   // the Scala slot comes with the editor: 12-TET until then
         m_scaleChoice = choice;
     }
-    m_rootPc = std::clamp( static_cast<int>( std::lround( base( ParamIdE::ROOT_NOTE ) ) ), 0, 11 );
+    const int root = std::clamp( static_cast<int>( std::lround( base( ParamIdE::ROOT_NOTE ) ) ), 0, 11 );
+    if ( root != m_rootPc )
+    {   // a journey's step brings its key: the conductor plays on and comes home to the new one (25.12.2026)
+        m_rootPc = root;
+        m_brain.setHome( root );
+    }
     m_snapKeys = std::lround( base( ParamIdE::KEY_MAP ) ) == 0;
 }
 

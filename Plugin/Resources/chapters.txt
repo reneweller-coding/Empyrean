@@ -351,6 +351,21 @@ Your own presets: the disk in the header saves the sound (Ctrl+S) under its name
 
 MIDI program change chooses a preset within the group that bank select (controller 0) names. A preset sets every knob and the matrix; your MIDI-learn bindings stay.
 
+== Listening through the night | all | ==
+Settings (the gear), Night and listening: what belongs to the listener rather than to a preset. None of it is saved with a preset, none of it is in a recording, and at its zero none of it touches the sound.
+
+The sleep timer: silence in a quarter of an hour to eight hours, or with the end of the journey. The sound fades over the last half hour, or what you choose, evenly to the ear; then the journey stops and the instrument is held silent, as after a panic, until somebody plays it. Off brings a faded sound back within a few seconds.
+
+The night curve: how far a journey of three hours or more stands under its beginning once you are asleep. At Robert Rich's sleep concerts the first part is about six decibels louder than the hours after it, measured on three of them. The first hour and a quarter stays as it is; then the level sinks, never by more than a decibel in five minutes, and in the last three quarters of an hour it comes back, where the journey has an end. It starts even; a depth once chosen is remembered.
+
+Quiet listening keeps the bass at bedroom level. The quieter the music, the less of its bass the ear hears -- from living-room to bedroom level a tone of 60 hertz loses about eight decibels against one of 1000. The setting takes away what lies above the bass, gently, by up to twelve decibels, and you turn the amplifier up by as much; nothing gets louder in the instrument, so nothing can clip.
+
+The last minutes are kept: ten of them, in memory, at all times in the standalone. When something beautiful has just gone by, F8 writes them to a file in your music folder, under Empyrean, with a second's fade at either end. Record there records from now on, as FLAC or WAV; "with the minutes kept in front" begins with what has already sounded.
+
+F6 likes the preset that plays (the browser's star), F7 never wants it again (journeys and the night director pass over it); the same key again takes it back. In the morning What played this night has the whole list: when, which preset, what you thought of it, what was kept -- also as a text file in your documents, under Empyrean, Nights.
+
+When the graphics card fails in the night -- a driver that resets, a card too hot -- no sound can come back in the same program. The sound ends in a short fade, the line at the foot of the window says what has happened, and the standalone starts itself again and plays on: the preset, the journey at its step, the timer and the night's curve. After three times in an hour it stays silent. The settings switch it off.
+
 == Family jam and headset | all | ==
 The instruments of the family (Noctuary, Ephemeris, Phosphene, Totality, Parhelion and this one) can play together on one computer or a local network: Settings > Family jam. A follower keeps its conductor's root on the leader's (the nearest note of that pitch class, in its own tuning) and opens or closes with the energy of the leader's section; a leader tells the others its root and scale, and the notes its conductors sound. With Hear leader on (as it is to begin with; Settings > Family jam turns it off) a follower chooses its notes against the leader's too and lets go of one the leader's new note stands a semitone or a tritone against (Noctuary and Empyrean); without a leader on the network it changes nothing.
 

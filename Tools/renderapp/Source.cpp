@@ -435,7 +435,8 @@ public:
               "twinkle is a little smoother. On: 375 times, as the instrument plays.",
               {},
               0,
-              false }
+              false },
+            renderkit::nightCurveOption()
         };
     }
     bool applies( const renderkit::Item &item, const juce::String &key ) const override

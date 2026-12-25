@@ -303,6 +303,7 @@ private:
         void paint( juce::Graphics &g ) override { g.fillAll( juce::Colour( 0xff0c0703 ).withAlpha( m_alpha ) ); }
     };
     Veil             m_veil;             ///< the night's veil
+    frame::DeskLine  m_deskLine{ juce::Colour( 0xff1a2133 ), juce::Colour( 0xffcfd7e6 ) };   ///< what F6, F7, F8 did
     Tour             m_tour;             ///< the first steps
     bool             m_canvas = false;   ///< the canvas is shown
     frame::LiveRings m_live{

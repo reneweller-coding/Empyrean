@@ -100,7 +100,89 @@ AdditivProcessor::AdditivProcessor()
         const juce::String     lat = st.value( "night_lat" ), lon = st.value( "night_lon" );
         if ( lat.isNotEmpty() && lon.isNotEmpty() ) m_engine.setLocation( lat.getDoubleValue(), lon.getDoubleValue() );
     }
+    openDesk();
+    if ( wrapperType == wrapperType_Standalone )
+    {   // the process before this one lost its card and left a note: wait until it is gone, before the card is opened
+        auto back = std::make_unique<frame::Relaunch>();
+        if ( frame::Relaunch::take( App, *back ) ) m_back = std::move( back );
+    }
     startTimerHz( 30 );
+}
+
+void AdditivProcessor::openDesk()
+{
+    frame::NightDesk::Host h;
+    h.m_app = App;
+    h.m_standalone = wrapperType == wrapperType_Standalone;
+    h.m_playing = [this]
+    {
+        const int p = currentPreset();
+        return m_currentUser.isNotEmpty() ? m_currentUser
+               : p >= 0                   ? juce::String::fromUTF8( additiv::preset( p ).m_name )
+                                          : juce::String();
+    };
+    h.m_journeyRuns = [this] { return m_journeyPlayer.running(); };
+    h.m_nightLeft = [this] { return nightLeft(); };
+    h.m_sleep = [this] { panic(); };   // silent already: the voices and halls are emptied, held until somebody plays
+    h.m_play = [this]( const juce::String &name )
+    {
+        if ( const int own = findUserPreset( name ); own >= 0 )
+            chooseUserPreset( own );
+        else if ( const int i = additiv::findPreset( name.toRawUTF8() ); i >= 0 )
+            choosePreset( i );
+    };
+    h.m_verdict = [this]( const juce::String &name ) { return neverAgain( name ) ? -1 : favorite( name ) ? 1 : 0; };
+    h.m_rate = [this]( const juce::String &name, int verdict )
+    {
+        if ( neverAgain( name ) != ( verdict < 0 ) ) setNeverAgain( name, verdict < 0 );
+        if ( favorite( name ) != ( verdict > 0 ) ) setFavorite( name, verdict > 0 );
+    };
+    m_desk = std::make_unique<frame::NightDesk>( std::move( h ), !m_muted );   // muted: a test or the manual's pictures
+}
+
+double AdditivProcessor::nightLeft() const
+{
+    if ( !m_journeyPlayer.running() || m_journey.m_cyclic ) return -1.0;
+    double left = std::max( 0.0, m_journeyPlayer.remaining() );
+    for ( size_t k = static_cast<size_t>( m_journeyPlayer.step() + 1 ); k < m_journey.m_steps.size(); ++k )
+        left += 0.5 * ( m_journey.m_steps[k].m_dwellLo + m_journey.m_steps[k].m_dwellHi );
+    return left;
+}
+
+void AdditivProcessor::relaunchTick()
+{
+    if ( m_back != nullptr )
+    {   // the first tick: the standalone has given back its own state by now, what the other process left comes over it
+        const std::unique_ptr<frame::Relaunch> back = std::move( m_back );
+        if ( back->m_state.getSize() > 0 )
+            setStateInformation( back->m_state.getData(), static_cast<int>( back->m_state.getSize() ) );
+        m_desk->takeUp( back->m_desk );
+        additiv::Journey j;
+        if ( back->m_journey.isNotEmpty() && j.parse( back->m_journey.toRawUTF8() ) ) playJourney( j, back->m_step, true );
+        return;
+    }
+    if ( m_leaving || wrapperType != wrapperType_Standalone || m_cardLostAt < 0.0 || m_engine.cardError().empty() ) return;
+    const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    if ( m_cardLostAt == 0.0 )
+        m_cardLostAt = frame::Settings::of( App ).value( "relaunch", "1" ).getIntValue() != 0 && frame::Relaunch::allowed( App )
+                           ? now
+                           : -1.0;   // the player does not want it, or it has been tried too often: the message stays
+    if ( m_cardLostAt < 0.0 || now - m_cardLostAt < 6.0 ) return;   // the sound has ended, the line can be read
+    frame::Relaunch what;
+    getStateInformation( what.m_state );
+    if ( m_journeyPlayer.running() )
+    {
+        what.m_journey = juce::String::fromUTF8( m_journey.text().c_str() );
+        what.m_step = std::max( 0, m_journeyPlayer.step() );
+    }
+    what.m_desk = m_desk->carry();
+    m_leaving = frame::Relaunch::go( App, what );
+    if ( !m_leaving ) m_cardLostAt = -1.0;
+}
+
+juce::String AdditivProcessor::relaunchText() const
+{
+    return m_leaving || m_cardLostAt > 0.0 ? juce::String( App ) + " starts itself again and plays on." : juce::String();
 }
 
 void AdditivProcessor::setPlace( double latitude, double longitude )
@@ -150,6 +232,7 @@ void AdditivProcessor::timerCallback()
         m_journeyPlayer.stop();
         m_route.stop();
     }
+    relaunchTick();
     journeyTick();
     mapTick();
     sceneTick();
@@ -217,6 +300,7 @@ void AdditivProcessor::prepareToPlay( double sampleRate, int samplesPerBlock )
         m_engineError = m_engine.prepared() ? std::string() : error;
     }
     std::fill( m_pushed.begin(), m_pushed.end(), -1.0e30f );
+    m_desk->prepare( sampleRate );
     setLatencySamples( m_engine.latencySamples() );
 }
 
@@ -1309,13 +1393,19 @@ bool AdditivProcessor::startJourney( const JourneyEntry &entry )
     additiv::Journey j;
     const bool       read = entry.m_builtin >= 0 ? j.parse( additiv::builtinJourneyText( entry.m_builtin ) )
                                                  : j.load( entry.m_file.getFullPathName().toRawUTF8() );
-    if ( !read || j.m_steps.empty() ) return false;
+    if ( !read ) return false;
+    if ( j.m_name.empty() ) j.m_name = entry.m_name.toStdString();
+    return playJourney( j, 0, false );   // the first step in its own key
+}
+
+bool AdditivProcessor::playJourney( const additiv::Journey &j, int step, bool keyed )
+{
+    if ( j.m_steps.empty() ) return false;
     bool known = false;
     for ( const additiv::JourneyStep &st : j.m_steps )
         known = known || additiv::findPreset( st.m_preset.c_str() ) >= 0 ||
                 findUserPreset( juce::String( st.m_preset ) ) >= 0;
     if ( !known ) return false;
-    if ( j.m_name.empty() ) j.m_name = entry.m_name.toStdString();
     m_journey = j;
     m_engine.resume();   // after a panic
     // The A/B morph holds the sound between its slots, the map plays the blend at its cursor: a
@@ -1326,10 +1416,11 @@ bool AdditivProcessor::startJourney( const JourneyEntry &entry )
     // passed over (20.11.2026): the journey glides from the step before into the one after.
     (void)neverAgain( {} );   // read
     m_journeyPlayer.setSkip( m_neverAgain );
-    m_journeyPlayer.start( m_journey, static_cast<std::uint64_t>( juce::Time::currentTimeMillis() ) | 1ull, 0 );
+    m_journeyPlayer.start( m_journey, static_cast<std::uint64_t>( juce::Time::currentTimeMillis() ) | 1ull,
+                           std::clamp( step, 0, static_cast<int>( j.m_steps.size() ) - 1 ) );
     m_journeyLastTick = 0.0;
-    m_journeyKeyed = false;   // the first step in its own key
-    journeyTick();   // the first step begins now
+    m_journeyKeyed = keyed;
+    journeyTick();   // the step begins now
     return true;
 }
 
@@ -1640,6 +1731,7 @@ void AdditivProcessor::processBlock( juce::AudioBuffer<float> &buffer, juce::Mid
         R = m_spare.getWritePointer( 0 );
     }
     m_engine.process( L, R, n );
+    m_desk->process( L, R, n );   // last of all: the tape, quiet listening, the night's curve, the sleep timer
     {   // the meters' peaks, the larger kept until its reader takes them
         float pl = 0.0f, pr = 0.0f;
         for ( int i = 0; i < n; ++i )

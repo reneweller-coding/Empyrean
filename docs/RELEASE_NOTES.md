@@ -1,5 +1,21 @@
 # Release notes
 
+## Next: a night's listening
+
+- **The sleep timer and the night's curve** (Settings, Night and listening; as in Noctuary). Silence in a quarter of an hour
+  to eight hours, or with the end of the journey, faded over the last half hour or what you choose. A journey of three hours
+  or more can sink by 3, 6 or 9 dB after its first hour and a quarter and come back before its end, as Robert Rich's sleep
+  concerts do (6 dB on average over three of them). It starts even; Empyrean Journeys has the same choice.
+- **The last ten minutes are kept.** The standalone always has them in memory; F8 writes them to a FLAC file. It can record as
+  well, as FLAC or WAV, with the minutes kept in front.
+- **F6 likes what plays, F7 never wants it again**, and in the morning the list of the night says what played when.
+- **Quiet listening** keeps the bass at bedroom level: a shelf after the equal-loudness contours, made as a cut of what lies
+  above the bass.
+- **A graphics card that fails in the night** no longer leaves a hum or a silence until the morning: the sound ends in a short
+  fade, the panel says why, and the standalone starts itself again and plays on, the journey at its step.
+- **Corrected.** Night Arc slows the conductor now; it had quickened it. Pace moves the chords as well as the notes. When a
+  journey's step changes the key, the conductor comes home to the new one, not to the key of the journey's first preset.
+
 ## 1.5.0 (24.12.2026): conductors that hear what sounds
 
 - **The conductors hear their notes sound out** (22.12.2026, as in Noctuary). A note let go counts, by how loud it still
