@@ -19,23 +19,25 @@
   flute, the bowl and the recordings every preset brings were missing. What a step of a journey brings -- its glide, its
   near events with their recordings, its key, the guests of its cast, the conductor playing on -- is said by one function
   now, for the instrument, the command line and the renderer. Some fields stepped once a block and so ran at a quarter of
-  their speed in a rendering, and twice as fast at 96 kHz: the wind and its chimes, the showers, the physarum, video
-  feedback, the pond's rain, the islands, and at their limit Turing, the fluid and Lenia. They go by time now. At 48 kHz
-  in the instrument nothing changes; a rendered journey with one of them moves four times as fast as before, as it does
-  when it is played.
+  their speed in a rendering, and twice as fast at 96 kHz: the wind and its chimes, the gusts and showers, the physarum,
+  video feedback, the pond's rain, the islands, and at their limit Turing, the fluid and Lenia. They go by time now. At
+  48 kHz in the instrument nothing changes. In a whole journey the difference is small: of four compared, one with islands
+  moved a little unlike the instrument before, and no longer does; in the others the notes cover it.
 - **A sea for the whole night** (25.12.2026). A wave's place was its frequency times a clock: while a journey glided from
   a long swell to a short one, the waves raced, dozens a minute early in the night and hundreds later, instead of four to
-  nine. And the clock added up in single precision: after an hour it ran at 92 % of its speed, after five at 73 %, after
-  ten at 146 %, and after eighteen it stood still. Every train of waves carries its own phase now. The same for a held note's drift, shimmer, grains, streams and lanes, the matrix'
-  envelopes 1 and 2, Time Bend and the running pictures.
+  nine. And the clock added up in single precision: after a good hour it ran at 92 % of its speed, after five at 73 %,
+  after ten at 146 %, and after eighteen it stood still. Every train of waves carries its own phase now. The same for a
+  held note's drift, shimmer, grains, streams and lanes, the matrix' envelopes 1 and 2, Time Bend and the running
+  pictures.
 - **A near event keeps what it began with** (25.12.2026). At half the glide of a journey a sounding flute changed into
   the next preset's instrument, or fell silent, and a recording was exchanged under it. An event ends as it began --
   source, recording, filter and switches --, and the next one is the new preset's. The recordings of a step are read in
   the background, not by the window.
 - **Front, back and height in Binaural** (25.12.2026). The folds of the ear were worked out and then divided out again:
-  behind sounded like before, above like below. Between 3 and 12 kHz they differ by several dB now; left and right and
-  the loudness stay, and without Binaural nothing changes. The near events have their place round the head too, and stay
-  in the room when a headset turns.
+  behind sounded like in front, above like below. Between 3 and 12 kHz they differ now, in narrow bands by ten dB and
+  more; dark sounds have little up there, so with them it is slight. Left and right stay, the loudness to half a dB, and
+  without Binaural nothing changes. The near events have their place round the head too, and stay in the room when a
+  headset turns. (The halo is still panned from side to side, with Binaural as without.)
 - **The preset search finds what sounds** (25.12.2026). Rain, chimes, thunder, harp, sea, bells, choir, flute, frogs, ice,
   or Regen, Meer, Glocken, Chor, Flöte: the search finds the presets that have it switched on, and those whose near
   events bring it, behind those with the word in their name, and the row says why ("rain on a tin roof", "near: Night
