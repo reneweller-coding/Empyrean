@@ -6887,7 +6887,8 @@ int main( int argc, char **argv )
             int                             m_events = 0, m_near = 0, m_root = -1;
             bool                            m_ok = false;
         };
-        const std::vector<int> steps = { findPreset( "Lulled Swing" ), findPreset( "Held Stillness" ) };
+        // A flute comes near in the first (Overblown), falling drops in the second (Cistern).
+        const std::vector<int> steps = { findPreset( "Lulled Swing" ), findPreset( "Calming Swell" ) };
         auto                   play = [&]( bool instrument, int block )
         {
             Heard h;
@@ -6953,20 +6954,29 @@ int main( int argc, char **argv )
         const Heard a = play( true, 128 ), b = play( false, 128 ), c = play( false, 512 );
         if ( !a.m_ok || !b.m_ok || !c.m_ok ) return 1;
         const bool two = std::any_of( a.m_kinds.begin(), a.m_kinds.end(), [&a]( int k ) { return k != a.m_kinds[0]; } );
+        auto       kinds = []( const Heard &h )
+        {
+            std::string s;
+            for ( int k : h.m_kinds )
+                s += ( s.empty() ? "" : ", " ) + std::string( paramDesc( ParamIdE::FORE_TYPE ).m_choices[k] );
+            return s.empty() ? std::string( "none" ) : s;
+        };
         check(
             a.m_notes.size() > 10 && a.m_notes == b.m_notes && a.m_near > 0 && a.m_near == b.m_near &&
                 a.m_kinds == b.m_kinds && a.m_root == b.m_root && two,
             "step: the instrument's path and the programs' play the same notes and near events",
-            fmt( "%zu and %zu notes begun or let go in two minutes, %s; near events %d and %d, their notes %d and %d",
-                 a.m_notes.size(), b.m_notes.size(), a.m_notes == b.m_notes ? "the same" : "DIFFERENT", a.m_events,
-                 b.m_events, a.m_near, b.m_near ) );
+            fmt(
+                "%zu and %zu notes begun or let go in two minutes, %s; near events %d (%s) and %d (%s), their notes %d "
+                "and %d; the root %d and %d",
+                a.m_notes.size(), b.m_notes.size(), a.m_notes == b.m_notes ? "the same" : "DIFFERENT", a.m_events,
+                kinds( a ).c_str(), b.m_events, kinds( b ).c_str(), a.m_near, b.m_near, a.m_root, b.m_root ) );
         const double share = static_cast<double>( c.m_notes.size() ) / static_cast<double>( a.m_notes.size() );
         check( c.m_events > 0 && std::abs( c.m_events - a.m_events ) <= 1 && c.m_root == a.m_root && share > 0.7 &&
                    share < 1.4 && !c.m_kinds.empty() && c.m_kinds.front() == a.m_kinds.front() &&
                    c.m_kinds.back() == a.m_kinds.back(),
                "step: in the renderer's blocks of 512 as well",
-               fmt( "near events %d (128: %d), notes %.2f of as many, the root %d and %d", c.m_events, a.m_events,
-                    share, c.m_root, a.m_root ) );
+               fmt( "near events %d (%s; 128: %d), notes %.2f of as many, the root %d and %d", c.m_events,
+                    kinds( c ).c_str(), a.m_events, share, c.m_root, a.m_root ) );
     }
 
     // 140. Nothing runs at another speed because of the block or the rate (25.12.2026, FieldTicksPerSecond). The

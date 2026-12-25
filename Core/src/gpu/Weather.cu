@@ -134,17 +134,20 @@ __device__ __forceinline__ void chimePlace( int c, float &gx, float &gy )
 }   // namespace
 
 /**
- * @brief One block of the chimes' clappers (Phase 27): each a pendulum of its own (0.6 .. 1.4 Hz, lightly damped)
- *        swung by the wind where it hangs -- its sideways part and its gusting part (the wind against the clapper's
+ * @brief One tick of the chimes' clappers (Phase 27; a tick, not a block, since 25.12.2026: in the renderer's blocks of
+ *        512 they struck at other moments than in the instrument's): each a pendulum of its own (0.6 .. 1.4 Hz, lightly
+ *        damped) swung by the wind where it hangs -- its sideways part and its gusting part (the wind against the clapper's
  *        own slow average of it) -- striking the chime when it swings past its gap: the strike's strength is the
  *        clapper's speed, its sample where the swing crossed the gap, and the clapper bounces back.
  * @param[in]     hdr      the block header
- * @param[in]     wind     the wind's lattice after this block's steps (buffer A)
+ * @param[in]     node     the tick in the block; past the block's ticks it does nothing
+ * @param[in]     wind     the wind's lattice after this tick's steps (buffer A)
  * @param[in,out] state    per chime (angle, angular speed, slow wind, -)
  * @param[out]    impulse  per chime this block's strike (strength, sample), strength 0 when none
  * @param[in,out] meta     the Phase 27 counters: [1] the strikes this block
  */
-__global__ void chimeStepKernel( const BlockHeader *hdr, const float *wind, float4 *state, float2 *impulse, int *meta )
+__global__ void chimeStepKernel( const BlockHeader *hdr, int node, const float *wind, float4 *state, float2 *impulse,
+                                 int *meta )
 {
     const ChimeField &C = hdr->m_chimes;
     const int         c = static_cast<int>( blockIdx.x ) * blockDim.x + threadIdx.x;
@@ -155,6 +158,8 @@ __global__ void chimeStepKernel( const BlockHeader *hdr, const float *wind, floa
         if ( C.m_reset ) state[c] = make_float4( 0.0f, 0.0f, 0.0f, 0.0f );
         return;
     }
+    if ( node == 0 ) impulse[c] = make_float2( 0.0f, 0.0f );
+    if ( node >= hdr->m_fieldTicks ) return;
     float gx, gy;
     chimePlace( c, gx, gy );
     const int idx = ( static_cast<int>( gy ) & ( WindH - 1 ) ) * WindW + ( static_cast<int>( gx ) & ( WindW - 1 ) );
@@ -172,7 +177,7 @@ __global__ void chimeStepKernel( const BlockHeader *hdr, const float *wind, floa
         uy /= rho;
     }
     const std::uint32_t uc = static_cast<std::uint32_t>( c );
-    const float         dt = static_cast<float>( hdr->m_n ) / hdr->m_sampleRate;
+    const float         dt = 1.0f / static_cast<float>( FieldTicksPerSecond );
     const float         wp = TwoPi * ( 0.6f + 0.8f * hash01( 0xC417E5U, uc, 3 ) );
     const float         gap = 0.15f + 0.15f * hash01( 0xC417E5U, uc, 4 );
     float4              s = state[c];
@@ -185,9 +190,11 @@ __global__ void chimeStepKernel( const BlockHeader *hdr, const float *wind, floa
     {
         const float before = fabsf( s.x ), after = fabsf( next );
         const float frac = after > before ? fminf( fmaxf( ( gap - before ) / ( after - before ), 0.0f ), 1.0f ) : 0.0f;
-        hit = make_float2(
-            fminf( fabsf( s.y ) * 2.0f, 1.5f ),
-            static_cast<float>( min( static_cast<int>( frac * static_cast<float>( hdr->m_n ) ), hdr->m_n - 1 ) ) );
+        // Its sample: the block shared out among its ticks.
+        const float at = ( static_cast<float>( node ) + frac ) * static_cast<float>( hdr->m_n ) /
+                         static_cast<float>( hdr->m_fieldTicks );
+        hit = make_float2( fminf( fabsf( s.y ) * 2.0f, 1.5f ),
+                           static_cast<float>( min( static_cast<int>( at ), hdr->m_n - 1 ) ) );
         s.x = copysignf( gap, next );
         s.y = -0.5f * s.y;
         atomicAdd( meta + 1, 1 );
@@ -197,7 +204,7 @@ __global__ void chimeStepKernel( const BlockHeader *hdr, const float *wind, floa
         s.x = next;
     }
     state[c] = s;
-    impulse[c] = hit;
+    if ( hit.x > impulse[c].x ) impulse[c] = hit;   // one strike a block and chime: of two the harder
 }
 
 namespace

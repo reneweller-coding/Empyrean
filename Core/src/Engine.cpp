@@ -438,6 +438,7 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     m_melodyWeight[0] = m_melodyWeight[1] = 0.0f;
     m_echoCount = 0;
     m_gust = 0.0f;
+    m_natureTicks = FieldTicker{};
     m_chimesOn = false;
     m_rainLevel = m_leavesLevel = m_surfLevel = m_bloomLevel = m_swarmDepth = 0.0f;
     m_rainWas = m_windWas = m_surfWas = m_swarmWas = m_physWas = false;
@@ -3764,9 +3765,14 @@ void Engine::stepNature( float dt )
     if ( windOn && !m_windWas ) W.m_windFresh = 1;
     m_windWas = windOn;
     const float wind = cur( ParamIdE::WIND );
+    // The slow randoms are drawn tick by tick (25.12.2026): drawn once a block, the same night had other gusts and other
+    // showers in the renderer than in the instrument.
+    constexpr float tick = 1.0f / static_cast<float>( FieldTicksPerSecond );
+    const int       ticks = m_natureTicks.advance( m_cfg.m_gpuBlock, m_cfg.m_sampleRate );
     if ( windOn )
     {
-        m_gust += -m_gust * dt / 3.0f + std::sqrt( 2.0f * dt / 3.0f ) * m_windRng.bipolar() * 1.7320508f;
+        for ( int t = 0; t < ticks; ++t )
+            m_gust += -m_gust * tick / 3.0f + std::sqrt( 2.0f * tick / 3.0f ) * m_windRng.bipolar() * 1.7320508f;
         const float gust = std::max( 0.0f, 1.0f + cur( ParamIdE::GUSTS ) * m_gust );
         C.m_force = 2.0e-5f * std::pow( 2.0f * wind, 1.2f ) * gust;
     }
@@ -3776,12 +3782,10 @@ void Engine::stepNature( float dt )
     // the pitches tuned drops sing (bubbles 1 .. 8 kHz, a roof's ring 300 Hz .. 2.4 kHz).
     if ( W.m_rainOn )
     {
-        for ( int k = 0; k < 4; ++k )
-        {
-            m_shower[k] +=
-                -m_shower[k] * dt / 10.0f + std::sqrt( 2.0f * dt / 10.0f ) * m_showerRng.bipolar() * 1.7320508f;
-            W.m_shower[k] = std::clamp( 0.8f * m_shower[k], -1.0f, 1.0f );
-        }
+        for ( int t = 0; t < ticks; ++t )
+            for ( float &s : m_shower )
+                s += -s * tick / 10.0f + std::sqrt( 2.0f * tick / 10.0f ) * m_showerRng.bipolar() * 1.7320508f;
+        for ( int k = 0; k < 4; ++k ) W.m_shower[k] = std::clamp( 0.8f * m_shower[k], -1.0f, 1.0f );
         W.m_rainLevel = 4.0f * m_rainLevel * VoiceLevel;
         W.m_rainRate = rain > 0.0f ? cur( ParamIdE::RAIN_RATE ) : 0.0f;   // fading out: no new drops
         W.m_surface =

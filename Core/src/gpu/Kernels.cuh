@@ -55,7 +55,8 @@ cudaError_t uploadLifeTables( const float *kernel );
 
 // Weather.cu
 __global__ void windStepKernel( const BlockHeader *hdr, int node, float *a, float *b );
-__global__ void chimeStepKernel( const BlockHeader *hdr, const float *wind, float4 *state, float2 *impulse, int *meta );
+__global__ void chimeStepKernel( const BlockHeader *hdr, int node, const float *wind, float4 *state, float2 *impulse,
+                                 int *meta );
 __global__ void chimeKernel( const BlockHeader *hdr, const float2 *impulse, float2 *state, float *scratch, int maxN );
 __global__ void chimeReduceKernel( const BlockHeader *hdr, const float *scratch, int maxN, float *out );
 __global__ void phase27StatsKernel( int *meta, float *stats );

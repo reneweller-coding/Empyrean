@@ -204,7 +204,7 @@ struct CloudEngine::Impl
     SpectralField m_field;                       ///< the host's copy of the field and the dispersion
     std::uint32_t m_blockIndex = 0;              ///< blocks launched since open()
     std::uint32_t      m_fieldTick = 0;   ///< ticks the fields have taken since open() (FieldTicksPerSecond)
-    std::int64_t       m_samples = 0;     ///< samples launched since open(), the ticks' clock
+    FieldTicker        m_ticker;          ///< their clock, the samples launched since open()
     int                m_tickNodes = 1;   ///< the most ticks a block holds: the graph's steps of the wind and the rest
     int                m_lifeNodes = 2;   ///< the most steps of the living field a block holds
     float        *m_dModalScratch = nullptr;     ///< device: per modal CUDA block two channels of sums
@@ -1165,7 +1165,7 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
                                                                    m.m_dLifeB );
             islandsKernel<<<1, 1024, 0, m.m_stream>>>( hdr, m.m_dIsles, m.m_dLifeA, m.m_dLifeB );
             lifeStatsKernel<<<1, 256, 0, m.m_stream>>>( hdr, m.m_dLifeA, m.m_dLifeB, m.m_dLifeStats );
-            // The wind and the showers it carries, tick by tick (FieldTicksPerSecond).
+            // The wind, the showers it carries and the clappers it swings, tick by tick (FieldTicksPerSecond).
             for ( int tick = 0; tick < m.m_tickNodes; ++tick )
             {
                 windStepKernel<<<( WindCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, 2 * tick, m.m_dWindA,
@@ -1174,9 +1174,9 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
                                                                                    m.m_dWindB );
                 rainFieldKernel<<<( WindCells + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, tick, m.m_dWindA,
                                                                                     m.m_dShowers );
+                chimeStepKernel<<<( ChimeCount + 255 ) / 256, 256, 0, m.m_stream>>>(
+                    hdr, tick, m.m_dWindA, m.m_dChimeState, m.m_dChimeHit, m.m_dMeta );
             }
-            chimeStepKernel<<<( ChimeCount + 255 ) / 256, 256, 0, m.m_stream>>>( hdr, m.m_dWindA, m.m_dChimeState,
-                                                                                 m.m_dChimeHit, m.m_dMeta );
             swarmForceKernel<<<dim3( SwarmN / SwarmThreads, SwarmChunks ), SwarmThreads, 0, m.m_stream>>>(
                 hdr, m.m_dSwarmA, m.m_dSwarmB, m.m_dSwarmForce );
             swarmStepKernel<<<SwarmN / SwarmThreads, SwarmThreads, 0, m.m_stream>>>( hdr, m.m_dSwarmA, m.m_dSwarmB,
@@ -1803,12 +1803,9 @@ void CloudEngine::launch()
     hdr->m_blockIndex = m.m_blockIndex++;
     {   // The fields' ticks in this block (25.12.2026): counted from the samples, so any block and any rate give the same
         // motion. A field that begins afresh takes its first step at once.
-        const std::int64_t fs = std::max<std::int64_t>( std::llround( m.m_cfg.m_sampleRate ), 1 );
-        const auto         due = [fs]( std::int64_t s ) { return ( s * FieldTicksPerSecond + fs - 1 ) / fs; };
-        const int          ticks = static_cast<int>( due( m.m_samples + n ) - due( m.m_samples ) );
-        const bool         fresh =
+        const int  ticks = m.m_ticker.advance( n, m.m_cfg.m_sampleRate );
+        const bool fresh =
             m.m_weather.m_reset || m.m_weather.m_rainFresh || m.m_weather.m_windFresh || m.m_phys.m_fresh;
-        m.m_samples += n;
         hdr->m_fieldTick = m.m_fieldTick;
         hdr->m_fieldTicks = std::clamp( ticks, fresh ? 1 : 0, m.m_tickNodes );
         m.m_fieldTick += static_cast<std::uint32_t>( hdr->m_fieldTicks );

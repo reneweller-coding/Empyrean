@@ -28,6 +28,8 @@
  */
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -1287,6 +1289,30 @@ static_assert( sizeof( SpectralField ) % 16 == 0, "SpectralField rides in the bl
  */
 constexpr int FieldTicksPerSecond = 375;
 constexpr int LifeStepsPerSecond = 2 * FieldTicksPerSecond;   ///< the most steps a second a growing field takes
+
+/**
+ * @brief Counts the fields' ticks from the samples (25.12.2026), so any block and any rate give the same number of them
+ *        in a second: the card's fields, and on the host the slow randoms that drive them (the gusts, the showers).
+ */
+struct FieldTicker
+{
+    std::int64_t m_samples = 0;   ///< samples gone by since the start
+
+    /**
+     * @brief A block goes by.
+     * @param[in] n     its samples
+     * @param[in] rate  the sample rate
+     * @return the ticks that begin in it, none too
+     */
+    int advance( int n, double rate )
+    {
+        const std::int64_t fs = std::max<std::int64_t>( std::llround( rate ), 1 );
+        const auto         due = [fs]( std::int64_t s ) { return ( s * FieldTicksPerSecond + fs - 1 ) / fs; };
+        const int          ticks = static_cast<int>( due( m_samples + n ) - due( m_samples ) );
+        m_samples += n;
+        return ticks;
+    }
+};
 
 /** @brief How an engine is laid out; fixed between open() and close(). */
 struct CloudConfig

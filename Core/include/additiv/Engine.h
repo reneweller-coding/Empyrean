@@ -1985,6 +1985,7 @@ private:
     float m_talbotKey[2] = { -1.0f, -1.0f };             ///< the mode and the period they were made for
     float m_gust = 0.0f;                                 ///< the chimes' gust, a slow random (3 s memory)
     Rng   m_windRng;                                     ///< its dice
+    FieldTicker m_natureTicks;   ///< when the gust and the showers are drawn anew (25.12.2026)
     float m_chimeLevel = 0.0f;                           ///< the chime field's level as it glides
     bool  m_chimesOn = false;                            ///< the field ran in the last block
     float m_phantomGain = 0.0f;                          ///< the phantom layer's level as it glides
