@@ -174,6 +174,11 @@ public:
      * @param[in] relative  as for loadClips()
      */
     void requestClips( const char *relative );
+    /**
+     * @brief Waits until requested recordings are there (25.12.2026): the engine goes offline, and a rendering must not
+     *        depend on how fast a drive is. Not from the audio thread.
+     */
+    void awaitClips() const;
     /** @return whether requested recordings are still being read (any thread) */
     bool loadingClips() const { return m_loadingView.load( std::memory_order_relaxed ); }
     /** @return the recordings in the pool now (any thread) */

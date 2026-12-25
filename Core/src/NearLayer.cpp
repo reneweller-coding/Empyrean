@@ -1149,6 +1149,12 @@ void NearLayer::requestClips( const char *relative )
     m.m_asked.notify_all();
 }
 
+void NearLayer::awaitClips() const
+{
+    while ( m_loadingView.load( std::memory_order_acquire ) )
+        std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+}
+
 void NearLayer::setGuard( const NearGuardRowE &g )
 {
     m_guardFade.store( g.m_fade, std::memory_order_relaxed );

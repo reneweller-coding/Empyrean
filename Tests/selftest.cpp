@@ -6446,9 +6446,10 @@ int main( int argc, char **argv )
             e->applyNearPreset( findNearPreset( "Quiet, Please" ) );
             e->setParam( ParamIdE::FORE_RATE, 12.0f );
             e->setParam( ParamIdE::FORE_HOLD, 0.0f );
-            pool = e->nearClips();
             std::vector<float> out;
-            if ( openOffline( *e, true, 1303 ) ) out = render( *e, 60.0 );
+            const bool         opened = openOffline( *e, true, 1303 );
+            pool = e->nearClips();   // asked for live, there once the engine is offline (25.12.2026)
+            if ( opened ) out = render( *e, 60.0 );
             clipEvents = e->nearEvents();
             for ( size_t i = 0; i < std::min( plain.size(), out.size() ); ++i )
             {

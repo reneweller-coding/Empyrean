@@ -811,7 +811,11 @@ void Engine::release()
 void Engine::setRealtime( bool realtime )
 {
     if ( realtime == m_realtime ) return;
-    if ( !realtime ) stopWorker();
+    if ( !realtime )
+    {
+        stopWorker();
+        m_nearLayer.awaitClips();   // a rendering is the same every time (loadNearClips)
+    }
     m_realtime = realtime;
     if ( m_realtime && m_prepared ) startWorker();
 }
