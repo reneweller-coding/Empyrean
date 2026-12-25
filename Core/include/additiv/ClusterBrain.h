@@ -1393,6 +1393,7 @@ public:
         m_answerSeen = 1.0e9;
         m_settled = false;
         m_ringingOut = false;
+        m_bassLeft = 0.0;
         m_threadSerial = m_threadCentre = -1;
         m_threadMode = m_threadChord = 0;
     }
@@ -1444,8 +1445,8 @@ public:
      *
      * Two presets stand in the air for the length of a journey's crossfade. What an album does there: the harmony walks
      * on, the old sound rings out, and there is one bass. So the arriving conductor takes the leaving one's thread --
-     * the root, the mode, the chord and the piece it is in -- where its own tuning holds them, follows it until the
-     * middle of the fade and leads from there; the leaving one begins nothing after the middle and lets its voices go
+     * the root, the mode and the chord, not the piece they are in -- where its own tuning holds them, follows it until
+     * the middle of the fade and leads from there; the leaving one begins nothing after the middle and lets its voices go
      * one by one, the lowest first. The engines call these (Engine::walkWith, Engine::ringOut); a conductor nobody asks
      * plays as before, to the draw.
      * @{ */
@@ -1530,18 +1531,22 @@ public:
                 return ThreadE::REFUSED;
             m_root = root;
             m_homeRoot = clampv( key, 0, 127 );
-            const Frame before = m_frame;
-            m_frame = t.m_frame;
+            // the harmony is the other's
+            m_frame.m_on = true;
             m_frame.m_centre = root;
             m_frame.m_scaleOf = p.m_scale;
             m_frame.m_scale = both;
             m_frame.m_chord = chord;
             for ( int k = 0; k < 12; ++k ) m_frame.m_dev[k] = dev[k];
-            for ( int k = 0; k < 4; ++k )
-                if ( ( m_frame.m_loop[k] & ~mode ) != 0u )
-                    m_frame.m_loopFill = 0;   // a pendulum or a loop this tuning cannot play is drawn anew
-            m_frame.m_serial = before.m_serial + 1;   // a follower of this conductor notices the change
-            m_frame.m_pieces = std::max( 1, t.m_frame.m_pieces );
+            for ( int k = 0; k < 3; ++k ) m_frame.m_prev[k] = t.m_frame.m_prev[k];
+            m_frame.m_root = t.m_frame.m_root;
+            m_frame.m_away = t.m_frame.m_away;
+            m_frame.m_mood = t.m_frame.m_mood;
+            ++m_frame.m_serial;   // a follower of this conductor notices the change
+            // The piece is its own, opening at its height as after any reset(). Taken over with the rest, the clock let
+            // a preset arrive in the last minute of the piece before: thinned out, and then the chord stood until the
+            // root had answered -- half the notes of a step without the thread, and 3 dB quieter (the same day).
+            if ( m_frame.m_pieces == 0 ) drawPiece( p );
             m_threadSerial = t.m_frame.m_serial;
             m_threadCentre = t.m_frame.m_centre;
             m_threadMode = mode;
@@ -1550,8 +1555,7 @@ public:
         }
         m_frame.m_thirds = p.m_thirds;
         m_frame.m_left = std::max( 1.0, t.m_frame.m_left );
-        m_frame.m_pieceLeft = std::max( 1.0, t.m_frame.m_pieceLeft );
-        m_frame.m_secLeft = std::max( 1.0, t.m_frame.m_secLeft );
+        m_frame.m_pieceLeft = std::max( 1.0, m_frame.m_pieceLeft );
         m_frame.m_pieceDue = false;
         m_frame.m_dueFor = 0.0;
         m_rootAge = t.m_rootAge;
@@ -1559,8 +1563,9 @@ public:
     }
     /**
      * @brief The other conductor has stopped beginning notes: this one leads, and the harmony goes on as its own tuning
-     *        plays it -- the whole chord, and the mode's tones both scales have, whatever their cents. Nothing when no
-     *        thread was taken, or when this conductor has moved on since.
+     *        plays it -- the whole chord, and the mode's tones both scales have, whatever their cents. Its own piece's
+     *        pendulum or loop sets out from the chord that stands. Nothing when no thread was taken, or when this
+     *        conductor has moved on since.
      */
     void leadThread()
     {
@@ -1568,6 +1573,13 @@ public:
         {
             m_frame.m_scale = m_threadMode;
             m_frame.m_chord = m_threadChord;
+            const uint16_t field = fieldOf( m_threadMode );
+            if ( m_frame.m_grade == PieceField && field != 0u ) m_frame.m_chord = field;
+            if ( m_frame.m_grade <= PieceField ) m_frame.m_left = 1.0e9;   // this piece stands on it
+            m_frame.m_loopPos = 0;
+            m_frame.m_loopFill = m_frame.m_grade >= PiecePendulum ? 1 : 0;
+            m_frame.m_loop[0] = m_frame.m_chord;
+            m_frame.m_loopRoot[0] = m_frame.m_root;
             ++m_frame.m_serial;
         }
         m_threadSerial = m_threadCentre = -1;
@@ -1603,6 +1615,33 @@ public:
                 for ( int k = 0; k < n; ++k ) under += row[k] < note ? 1 : 0;
                 left = seconds * static_cast<double>( under ) / static_cast<double>( std::max( 1, count ) );
             } );
+    }
+    /**
+     * @brief The bass has changed hands: a voice under BassHz is this conductor's next note, chosen by its own rules.
+     *
+     * Left to the draw it came when the conductor happened to reach that low again, and the chord it had filled
+     * meanwhile left it no room: over a minute without a bass in two of six steps measured, one of them 8 dB quieter
+     * for it. Given up after BassWaitSeconds, or as soon as one sounds.
+     */
+    void askBass()
+    {
+        m_bassLeft = BassWaitSeconds;
+        m_bassTry = 0.0;
+    }
+    /**
+     * @brief How much of the bass a register reaches.
+     * @param[in] p       the knobs
+     * @param[in] freqOf  frequency of a MIDI note in the engine's current scale
+     * @return its keys under BassHz
+     * @tparam FreqFn  callable `double(int note)`
+     */
+    template <class FreqFnT>
+    static int bassRoom( const BrainParams &p, FreqFnT &&freqOf )
+    {
+        const int low = std::min( p.m_low, p.m_high ), high = std::max( p.m_low, p.m_high );
+        int       room = 0;
+        while ( low + room <= high && freqOf( low + room ) < BassHz ) ++room;
+        return room;
     }
     /** @brief Whether ringOut() was asked for: the foreground keeps out of it too. @return true until reset() */
     bool ringingOut() const { return m_ringingOut; }
@@ -2673,6 +2712,7 @@ public:
         }
         stepFrame( dt, p, freqOf );   // the chord in force and its changes (25.11.2026)
         answerClock( p );             // a follower answers its leader (27.11.2026)
+        if ( m_bassLeft > 0.0 ) beginBass( dt, p, freqOf, emit );   // (25.12.2026)
         if ( p.m_mode == BrainModeE::CHORDS )
         {
             updateChords( dt, p, freqOf, emit );
@@ -3561,6 +3601,41 @@ private:
                 emit( BrainEvent{ BrainEvent::TypeE::NOTE_ON, note, s.m_vel } );
                 return;
             }
+    }
+
+    /**
+     * @brief The bass askBass() wants: one voice under BassHz, once a second looked for and begun as any other note.
+     * @param[in] dt      seconds since the last call
+     * @param[in] p       the knobs
+     * @param[in] freqOf  frequency of a MIDI note in the engine's current scale
+     * @param[in] emit    receives the NoteOn
+     * @tparam FreqFn  callable `double(int note)`
+     * @tparam EmitFn  callable `void(const BrainEvent&)`
+     */
+    template <class FreqFnT, class EmitFnT>
+    void beginBass( double dt, const BrainParams &p, FreqFnT &&freqOf, EmitFnT &&emit )
+    {
+        m_bassLeft -= dt;
+        m_bassTry -= dt;
+        // the foreground speaks, a planned rest, or an onset a moment ago: later
+        if ( m_bassTry > 0.0 || m_onsetHold || m_silenceLeft > 0.0 || ( m_sinceOn > 0.03 && m_sinceOn < 1.2 ) ) return;
+        m_bassTry = 1.0;
+        bool sounds = false;
+        for ( const auto &s : m_slots ) sounds = sounds || ( s.m_note >= 0 && freqOf( s.m_note ) < BassHz );
+        for ( int i = 0; i < m_otherCount; ++i ) sounds = sounds || ( m_otherHz[i] > 0.0 && m_otherHz[i] < BassHz );
+        const int room = bassRoom( p, freqOf );
+        if ( sounds || room == 0 )
+        {
+            m_bassLeft = 0.0;
+            return;
+        }
+        const int low = std::min( p.m_low, p.m_high ), note = chooseNote( -1, low, low + room - 1, p, freqOf );
+        if ( note < 0 ) return;   // nothing its rules allow there now
+        m_bassLeft = 0.0;
+        remember( note );
+        if ( p.m_memory > 0.0f ) rememberChord( chordKey( -1, freqOf ) );
+        startIn( note, p, emit );
+        if ( p.m_memory > 0.0f ) rememberChord( chordKey( -1, freqOf ) );
     }
 
     /**
@@ -6408,6 +6483,53 @@ private:
     template <class FreqFnT>
     void beginPiece( bool opening, const BrainParams &p, FreqFnT &&freqOf )
     {
+        drawPiece( p );
+        int      r = 0;
+        uint16_t chord = 0;
+        if ( m_frame.m_grade == PieceField )
+            chord = fieldOf( m_frame.m_scale );
+        else if ( opening || m_frame.m_chord == 0u )
+            chord = nextFrameChord( true, r );
+        else if ( m_frame.m_grade >= PiecePendulum )
+        {   // a new pendulum or loop sets out from the chord that stands
+            chord = m_frame.m_chord;
+            r = m_frame.m_root;
+        }
+        else
+            chord = nextFrameChord( false, r );   // still: a new chord marks the new piece, then stands
+        if ( chord == 0u ) chord = nextFrameChord( true, r );
+        if ( chord == 0u )
+        {
+            m_frame.m_left = 10.0;
+            return;
+        }
+        if ( m_frame.m_grade >= PiecePendulum )
+        {
+            m_frame.m_loop[0] = chord;
+            m_frame.m_loopRoot[0] = r;
+            m_frame.m_loopFill = 1;
+        }
+        setFrameChord( chord, r, p );   // the same chord again too: its dwell starts afresh
+        if ( m_frame.m_grade <= PieceField ) m_frame.m_left = 1.0e9;
+        retireOutOfFrame( p, freqOf );
+    }
+    /**
+     * @brief The chord of a piece that is a field: the mode's tones without its leading note and its minor second.
+     * @param[in] scale  the mode, bit k for k semitones above the centre
+     * @return the tones, the pedal among them; 0 where fewer than three are left
+     */
+    static uint16_t fieldOf( uint16_t scale )
+    {
+        const uint16_t tones = static_cast<uint16_t>( ( scale & ~( ( 1u << 11 ) | ( 1u << 1 ) ) ) | 1u );
+        return bitsOf( tones ) < 3 ? static_cast<uint16_t>( 0 ) : tones;
+    }
+    /**
+     * @brief What a piece is, drawn before its first chord: its length, its sections, its way of moving, its colour and
+     *        its bass (beginPiece(), and takeThread(), whose chord is another conductor's).
+     * @param[in] p  the knobs
+     */
+    void drawPiece( const BrainParams &p )
+    {
         static const double at[7] = { 0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0 };
         static const double len[7] = { 180.0, 216.0, 312.0, 426.0, 660.0, 1026.0, 1320.0 };
         // The opening piece is one of the shorter ones (27.11.2026): three to seven minutes, the lower half of the
@@ -6450,37 +6572,6 @@ private:
         // a colour is the minor ninth over the CENTRE: over a bass on the fifth it would be a tritone, so such a
         // piece keeps its pedal (nothing is drawn for this)
         if ( m_frame.m_colour != 0u ) m_frame.m_bassWalks = false;
-        int      r = 0;
-        uint16_t chord = 0;
-        if ( m_frame.m_grade == PieceField )
-        {
-            chord = static_cast<uint16_t>( ( m_frame.m_scale & ~( ( 1u << 11 ) | ( 1u << 1 ) ) ) | 1u );
-            if ( bitsOf( chord ) < 3 ) chord = 0;
-        }
-        else if ( opening || m_frame.m_chord == 0u )
-            chord = nextFrameChord( true, r );
-        else if ( m_frame.m_grade >= PiecePendulum )
-        {   // a new pendulum or loop sets out from the chord that stands
-            chord = m_frame.m_chord;
-            r = m_frame.m_root;
-        }
-        else
-            chord = nextFrameChord( false, r );   // still: a new chord marks the new piece, then stands
-        if ( chord == 0u ) chord = nextFrameChord( true, r );
-        if ( chord == 0u )
-        {
-            m_frame.m_left = 10.0;
-            return;
-        }
-        if ( m_frame.m_grade >= PiecePendulum )
-        {
-            m_frame.m_loop[0] = chord;
-            m_frame.m_loopRoot[0] = r;
-            m_frame.m_loopFill = 1;
-        }
-        setFrameChord( chord, r, p );   // the same chord again too: its dwell starts afresh
-        if ( m_frame.m_grade <= PieceField ) m_frame.m_left = 1.0e9;
-        retireOutOfFrame( p, freqOf );
     }
 
     Frame               m_frame;                   ///< the harmonic frame in force (stepFrame())
@@ -6559,6 +6650,9 @@ private:
     /** @brief Hold Onsets and Hold Root, as the near layer last set them. */
     bool m_onsetHold = false, m_rootHold = false;   ///< the foreground's asks (holdOnsets, holdRoot)
     bool m_ringingOut = false;                      ///< on its way out of a step (ringOut)
+    static constexpr double BassWaitSeconds = 30.0;   ///< how long askBass() looks for a note
+    double                  m_bassLeft = 0.0;         ///< of that, still to go; 0: not asked
+    double                  m_bassTry = 0.0;          ///< seconds to the next look
     int      m_threadSerial = -1;                   ///< the chord last taken from another (takeThread)
     int      m_threadCentre = -1;                   ///< the root last taken from another (takeThread)
     uint16_t m_threadMode = 0;                      ///< the other's mode as this tuning has it (leadThread)
