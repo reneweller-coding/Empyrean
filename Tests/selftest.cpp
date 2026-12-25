@@ -6,7 +6,11 @@
  *        GPU; the cloud's own measurements are probe's selftest.
  * @author Rene Weller
  */
+#include "additiv/Clocks.h"
 #include "additiv/Engine.h"
+#include "additiv/Handover.h"
+#include "additiv/Sea.h"
+#include "additiv/Search.h"
 #include "additiv/Sun.h"
 #include "additiv/Journey.h"
 #include "additiv/NameList.h"
@@ -225,6 +229,77 @@ std::complex<double> toneAt( const std::vector<float> &lr, size_t from, size_t t
                std::polar( 1.0, -w * static_cast<double>( from + i ) );
     }
     return acc;
+}
+
+/**
+ * @brief How the bands of a sound move: the levels of seven octaves from 100 Hz in windows of 50 ms, for comparing two
+ *        renders of one scene whose samples need not agree.
+ * @param[in] lr    interleaved stereo
+ * @param[in] rate  its rate, Hz
+ * @return per window and octave its level in dB (seven values a window)
+ */
+std::vector<double> bandCourse( const std::vector<float> &lr, double rate )
+{
+    constexpr int       Octaves = 7;
+    const size_t        n = lr.size() / 2, hop = static_cast<size_t>( std::lround( rate * 0.05 ) ), windows = n / hop;
+    std::vector<double> course( windows * Octaves );
+    for ( int o = 0; o < Octaves; ++o )
+    {   // a band pass of an octave (RBJ), run twice
+        const double w = TwoPiD * 100.0 * std::sqrt( 2.0 ) * std::exp2( o ) / rate;
+        const double alpha = std::sin( w ) / ( 2.0 * std::sqrt( 2.0 ) ), a0 = 1.0 + alpha;
+        const double b0 = alpha / a0, a1 = -2.0 * std::cos( w ) / a0, a2 = ( 1.0 - alpha ) / a0;
+        double       x[2][2] = {}, y[2][2] = {};
+        for ( size_t f = 0; f < windows; ++f )
+        {
+            double sq = 0.0;
+            for ( size_t i = f * hop; i < ( f + 1 ) * hop; ++i )
+            {
+                double v = 0.5 * ( static_cast<double>( lr[2 * i] ) + lr[2 * i + 1] );
+                for ( int s = 0; s < 2; ++s )
+                {
+                    const double out = b0 * ( v - x[s][1] ) - a1 * y[s][0] - a2 * y[s][1];
+                    x[s][1] = x[s][0];
+                    x[s][0] = v;
+                    y[s][1] = y[s][0];
+                    y[s][0] = out;
+                    v = out;
+                }
+                sq += v * v;
+            }
+            course[f * Octaves + static_cast<size_t>( o )] =
+                10.0 * std::log10( std::max( sq / static_cast<double>( hop ), 1e-12 ) );
+        }
+    }
+    return course;
+}
+
+/**
+ * @brief How alike two courses are (bandCourse): their correlation, every octave about its own mean.
+ * @param[in] a  one
+ * @param[in] b  the other
+ * @return -1 .. 1
+ */
+double alike( const std::vector<double> &a, const std::vector<double> &b )
+{
+    const size_t n = std::min( a.size(), b.size() ) / 7;
+    double       ab = 0.0, aa = 0.0, bb = 0.0;
+    for ( size_t o = 0; o < 7; ++o )
+    {
+        double ma = 0.0, mb = 0.0;
+        for ( size_t f = 0; f < n; ++f )
+        {
+            ma += a[f * 7 + o] / static_cast<double>( n );
+            mb += b[f * 7 + o] / static_cast<double>( n );
+        }
+        for ( size_t f = 0; f < n; ++f )
+        {
+            const double x = a[f * 7 + o] - ma, y = b[f * 7 + o] - mb;
+            ab += x * y;
+            aa += x * x;
+            bb += y * y;
+        }
+    }
+    return ab / std::sqrt( std::max( aa * bb, 1e-30 ) );
 }
 
 /**
@@ -6795,6 +6870,519 @@ int main( int argc, char **argv )
         check( at >= 0 && at % 12 == 0 && waits == at && goes >= 0 && goes % 12 == 7,
                "floor: the foundation waits for a note it would rub with",
                fmt( "on key %d; the root gone to G under a held G#: %d; let go: %d", at, waits, goes ) );
+    }
+
+    // 139. A journey's step is the same wherever it is taken (25.12.2026, Handover.h). The instrument carries
+    //      composeStep()'s plan out knob by knob through its host's parameters and then finishes it; the command line and
+    //      the journeys' renderer hand it to applyStep(). Two steps, the first at once, the second in a glide: the note
+    //      logs and the near events agree to the last one. And the renderer's blocks of 512: the near events are there
+    //      -- until this day it had none -- and of the same kinds.
+    if ( wanted( 139, "A journey's step: the instrument's path and the programs' (25.12.2026)" ) )
+    {
+        static std::vector<std::array<int, 4>> notes;   // begun and let go: ms, note, source, on
+        struct Heard
+        {
+            std::vector<std::array<int, 4>> m_notes;
+            std::vector<int>                m_kinds;   // the near events' sources in their order
+            int                             m_events = 0, m_near = 0, m_root = -1;
+            bool                            m_ok = false;
+        };
+        const std::vector<int> steps = { findPreset( "Lulled Swing" ), findPreset( "Held Stillness" ) };
+        auto                   play = [&]( bool instrument, int block )
+        {
+            Heard h;
+            notes.clear();
+            Engine::M_NoteTrace = []( double t, int note, int source, bool on, double )
+            { notes.push_back( { static_cast<int>( std::lround( t * 1000.0 ) ), note, source, on ? 1 : 0 } ); };
+            auto                         held = std::make_unique<Engine>();
+            Engine                      &e = *held;
+            std::array<float, NumParams> host{};   // the instrument's own parameters, as a host keeps them
+            for ( int k = 0; k < NumParams; ++k )
+                host[static_cast<size_t>( k )] = e.param( static_cast<ParamIdE>( k ) );
+            auto step = [&]( int s, double glide )
+            {
+                StepRequest r;
+                r.m_preset = steps[static_cast<size_t>( s )];
+                r.m_glide = glide;
+                r.m_journey = true;
+                r.m_atOnce = s == 0;
+                r.m_keyed = s > 0;
+                r.m_steps = steps;
+                r.m_step = s;
+                if ( instrument )
+                {
+                    const StepPlan p =
+                        composeStep( r, [&host]( ParamIdE id ) { return host[static_cast<size_t>( id )]; } );
+                    if ( p.m_glide > 0.0 ) e.beginMorph( p.m_glide );
+                    for ( const auto &[id, v] : p.m_set )
+                    {
+                        host[static_cast<size_t>( id )] = v;
+                        e.setParam( id, v );
+                    }
+                    e.finishStep( p );
+                }
+                else
+                    e.applyStep( composeStep( r, e.knobs() ) );
+            };
+            e.setRealtime( false );
+            step( 0, 0.0 );
+            EngineConfig c;
+            c.m_maxHostBlock = 256;
+            c.m_gpuBlock = block;
+            c.m_realtimeGpuClass = false;
+            c.m_seed = 139;
+            std::string error;
+            h.m_ok = steps[0] >= 0 && steps[1] >= 0 && e.prepare( c, &error );
+            int last = -1;
+            for ( int k = 0; h.m_ok && k < 1200; ++k )
+            {
+                if ( k == 600 ) step( 1, 8.0 );
+                (void)render( e, 0.1 );
+                if ( e.nearEvents() != h.m_events && e.nearSource() >= 0 )
+                {
+                    h.m_events = e.nearEvents();
+                    h.m_kinds.push_back( last = e.nearSource() );
+                }
+            }
+            h.m_near = e.nearNotes();
+            h.m_root = static_cast<int>( std::lround( e.param( ParamIdE::ROOT_NOTE ) ) );
+            h.m_notes = notes;
+            Engine::M_NoteTrace = nullptr;
+            return h;
+        };
+        const Heard a = play( true, 128 ), b = play( false, 128 ), c = play( false, 512 );
+        if ( !a.m_ok || !b.m_ok || !c.m_ok ) return 1;
+        const bool two = std::any_of( a.m_kinds.begin(), a.m_kinds.end(), [&a]( int k ) { return k != a.m_kinds[0]; } );
+        check(
+            a.m_notes.size() > 10 && a.m_notes == b.m_notes && a.m_near > 0 && a.m_near == b.m_near &&
+                a.m_kinds == b.m_kinds && a.m_root == b.m_root && two,
+            "step: the instrument's path and the programs' play the same notes and near events",
+            fmt( "%zu and %zu notes begun or let go in two minutes, %s; near events %d and %d, their notes %d and %d",
+                 a.m_notes.size(), b.m_notes.size(), a.m_notes == b.m_notes ? "the same" : "DIFFERENT", a.m_events,
+                 b.m_events, a.m_near, b.m_near ) );
+        const double share = static_cast<double>( c.m_notes.size() ) / static_cast<double>( a.m_notes.size() );
+        check( c.m_events > 0 && std::abs( c.m_events - a.m_events ) <= 1 && c.m_root == a.m_root && share > 0.7 &&
+                   share < 1.4 && !c.m_kinds.empty() && c.m_kinds.front() == a.m_kinds.front() &&
+                   c.m_kinds.back() == a.m_kinds.back(),
+               "step: in the renderer's blocks of 512 as well",
+               fmt( "near events %d (128: %d), notes %.2f of as many, the root %d and %d", c.m_events, a.m_events,
+                    share, c.m_root, a.m_root ) );
+    }
+
+    // 140. Nothing runs at another speed because of the block or the rate (25.12.2026, FieldTicksPerSecond). The
+    //      feedback picture, the pond, the islands and the wind with its chimes stepped once or twice a block: in the
+    //      renderer's 512 they ran at a quarter of their speed, at 96 kHz at twice. Now the octaves of the sound move
+    //      the same way in all three.
+    if ( wanted( 140, "Pictures and wind: one speed at 128, 512 and 96 kHz (25.12.2026)" ) )
+    {
+        struct Scene
+        {
+            const char                             *m_name;
+            std::vector<std::pair<ParamIdE, float>> m_set;
+        };
+        auto life = []( LifeModeE m, float rate ) -> std::vector<std::pair<ParamIdE, float>>
+        {
+            return { { ParamIdE::LIFE_MODE, static_cast<float>( m ) },
+                     { ParamIdE::LIFE_DEPTH, 1.0f },
+                     { ParamIdE::LIFE_RATE, rate } };
+        };
+        const Scene scenes[] = {
+            { "feedback", life( LifeModeE::FEEDBACK, 0.6f ) },
+            { "rain", life( LifeModeE::RAIN, 0.6f ) },
+            { "islands", life( LifeModeE::ISLANDS, 0.8f ) },
+            { "chimes",
+              { { ParamIdE::CHIMES, 1.0f },
+                { ParamIdE::WIND, 0.6f },
+                { ParamIdE::GUSTS, 0.7f },
+                { ParamIdE::DEPTH, 0.0f } } },
+        };
+        std::string told;
+        bool        good = true;
+        for ( const Scene &s : scenes )
+        {
+            std::vector<double> course[3];
+            const double        rates[3] = { Rate, Rate, 2.0 * Rate };
+            const int           blocks[3] = { 128, 512, 128 };
+            const bool          notes = s.m_set.size() == 3;   // the pictures shape a chord, the chimes sound alone
+            for ( int k = 0; k < 3; ++k )
+            {
+                auto    held = std::make_unique<Engine>();
+                Engine &e = *held;
+                quietEffects( e );
+                e.setParam( ParamIdE::MOTION, 0.0f );
+                e.setParam( ParamIdE::BRAIN_ON, 0.0f );
+                for ( const auto &[id, v] : s.m_set ) e.setParam( id, v );
+                e.setRealtime( false );
+                EngineConfig c;
+                c.m_sampleRate = rates[k];
+                c.m_maxHostBlock = 256;
+                c.m_gpuBlock = blocks[k];
+                c.m_realtimeGpuClass = false;
+                c.m_seed = 140;
+                std::string error;
+                if ( !e.prepare( c, &error ) ) return 1;
+                if ( notes )
+                    for ( int n : { 45, 52, 57, 64 } ) e.noteOn( n, 0.8f, 0 );
+                course[k] = bandCourse( render( e, 16.0 * rates[k] / Rate ), rates[k] );
+                course[k].erase( course[k].begin(), course[k].begin() + 7 * 20 );   // the first second: the notes begin
+            }
+            const double wide = alike( course[0], course[1] ), fast = alike( course[0], course[2] );
+            good = good && wide > 0.9 && fast > 0.8;
+            told += fmt( "%s%s %.3f and %.3f", told.empty() ? "" : "; ", s.m_name, wide, fast );
+        }
+        check( good, "fields: the octaves' levels move alike in blocks of 512 and at 96 kHz", told );
+    }
+
+    // 141. The sea keeps its pace (25.12.2026, Sea.h). A swell of 14 s glides to one of 6 s in a minute, five hours into
+    //      a night: the waves that come in at the middle of the shore are counted before, in and after the glide. The way
+    //      it was worked out until then stands beside it, k x - w t with a t summed in single precision block by block.
+    if ( wanted( 141, "The swell glides, after five hours (25.12.2026)" ) )
+    {
+        constexpr double Dt = 128.0 / Rate, Hours = 5.0, From = 14.0, To = 6.0, Glide = 60.0;
+        Swell            sea;
+        float            clock = 0.0f;
+        const auto       five = static_cast<std::int64_t>( Hours * 3600.0 / Dt );
+        for ( std::int64_t b = 0; b < five; ++b )
+        {
+            sea.step( From, Dt, b == 0 );
+            clock += static_cast<float>( Dt );
+        }
+        const double ran = clock / ( Hours * 3600.0 );
+        int          waves[3] = {}, raced[3] = {};
+        double       now = sea.height( 40.0 ), old = 0.0, was = now, wasOld = 0.0, step = 0.0;
+        const double spans[3] = { 120.0, Glide, 120.0 };
+        double       t = Hours * 3600.0;   // the old formula's clock as it should have run: the racing alone
+        for ( int part = 0; part < 3; ++part )
+            for ( double s = 0.0; s < spans[part]; s += Dt, t += Dt )
+            {
+                const double period = part == 0 ? From : part == 2 ? To : From + ( To - From ) * s / Glide;
+                sea.step( period, Dt, false );
+                now = sea.height( 40.0 );
+                old = std::sin( -TwoPiD / period * t );
+                waves[part] += was < 0.0 && now >= 0.0;
+                raced[part] += wasOld < 0.0 && old >= 0.0;
+                step = std::max( step, std::fabs( now - was ) );
+                was = now;
+                wasOld = old;
+            }
+        const double pace[3] = { waves[0] / 2.0, waves[1] / ( Glide / 60.0 ), waves[2] / 2.0 };
+        check(
+            pace[0] > 3.0 && pace[0] < 7.0 && pace[1] > 4.0 && pace[1] < 12.0 && pace[2] > 7.0 && pace[2] < 14.0 &&
+                raced[1] > 60 && step < 0.02,
+            "sea: the waves keep their pace while the swell glides",
+            fmt( "a minute: %.1f, in the glide %.1f, after it %.1f; as it was %.1f, %.0f, %.1f, and its clock ran at "
+                 "%.0f %% after five hours",
+                 pace[0], pace[1], pace[2], raced[0] / 2.0, raced[1] / ( Glide / 60.0 ), raced[2] / 2.0,
+                 100.0 * ran ) );
+    }
+
+    // 142. A held note's slow oscillators after eight hours (25.12.2026, Clocks.h): where each stands is right to a ten
+    //      thousandth of a turn, and when its rate glides it turns at that rate, not at the rate's change times the hours.
+    if ( wanted( 142, "A voice's clocks after eight hours (25.12.2026)" ) )
+    {
+        constexpr double Dt = 128.0 / Rate, Hours = 8.0;
+        VoiceClock       clock;
+        VoiceRates       r;
+        r.m_drift = 0.11f;
+        r.m_shimmer = 1.7f;
+        r.m_stream = 0.05f;
+        r.m_grain = 12.5f;
+        float       plain = 0.0f;   // as m_time was summed
+        double      drift = 0.0, shimmer = 0.0;
+        VoiceClocks c;
+        const auto  night = static_cast<std::int64_t>( Hours * 3600.0 / Dt );
+        for ( std::int64_t b = 0; b < night; ++b )
+        {
+            c = clock.advance( Dt, r );
+            plain += static_cast<float>( Dt );
+        }
+        drift = static_cast<double>( r.m_drift ) * Dt * static_cast<double>( night );
+        shimmer = static_cast<double>( r.m_shimmer ) * Dt * static_cast<double>( night );
+        double worst = 0.0;
+        for ( int k = 0; k < 2000; ++k )
+        {   // a partial's own share of the rate and its phase, as the card draws them
+            const float  factor = 0.5f + 0.001f * static_cast<float>( k ), phase = 0.0005f * static_cast<float>( k );
+            const double want[2] = { factor * drift + phase, factor * shimmer + phase };
+            const float  got[2] = { turnOf( factor, c.m_drift, phase ), turnOf( factor, c.m_shimmer, phase ) };
+            for ( int j = 0; j < 2; ++j )
+            {
+                double d = got[j] - ( want[j] - std::floor( want[j] ) );
+                d -= std::round( d );
+                worst = std::max( worst, std::fabs( d ) );
+            }
+        }
+        const double late = 1.0 - plain / ( Dt * static_cast<double>( night ) );
+        // the rate glides from 0.11 to 0.21 Hz in a minute
+        double     most = 0.0, mostOld = 0.0, t = Dt * static_cast<double>( night );
+        float      at = turnOf( 1.0f, c.m_drift, 0.0f );
+        double     atOld = r.m_drift * t;
+        const auto minute = static_cast<int>( 60.0 / Dt );
+        for ( int b = 1; b <= minute; ++b )
+        {
+            r.m_drift = 0.11f + 0.1f * static_cast<float>( b ) / static_cast<float>( minute );
+            c = clock.advance( Dt, r );
+            t += Dt;
+            const float next = turnOf( 1.0f, c.m_drift, 0.0f );
+            float       d = next - at;
+            d -= std::round( d );
+            most = std::max( most, static_cast<double>( std::fabs( d ) ) / Dt );
+            mostOld = std::max( mostOld, std::fabs( r.m_drift * t - atOld ) / Dt );
+            at = next;
+            atOld = r.m_drift * t;
+        }
+        check( worst < 1.0e-4 && most < 0.25 && mostOld > 10.0 && late > 0.1,
+               "clocks: a held note's slow oscillators are right after a night, also while their rate glides",
+               fmt( "off by at most %.6f of a turn after %.0f h (the old clock was %.0f %% late); a rate gliding from "
+                    "0.11 to 0.21 Hz turns at most %.3f times a second (as it was: %.1f)",
+                    worst, Hours, 100.0 * late, most, mostOld ) );
+    }
+
+    // 143. A near event keeps what it is until it ends (25.12.2026, NearLayer.h). A low cello of 18 seconds sounds when a
+    //      glide of six seconds into a preset with falling drops begins: its source stays the bow to its last breath, and
+    //      the next event is the drops. And a step's recordings are read on a thread of the layer's own.
+    if ( wanted( 143, "A near event in a glide; the recordings off the message thread (25.12.2026)" ) )
+    {
+        const int bow = findNearPreset( "Cello Under" );
+        const int into = findPreset( "Calming Swell" );   // Auto brings Cistern
+        auto      held = std::make_unique<Engine>();
+        Engine   &e = *held;
+        e.applyNearPreset( bow );
+        e.setParam( ParamIdE::FORE_RATE, 10.0f );
+        e.setParam( ParamIdE::FORE_CHANCE, 1.0f );
+        const bool opened = bow > 0 && into >= 0 && openOffline( e, true, 143 );
+        const int  first = static_cast<int>( std::lround( e.param( ParamIdE::FORE_TYPE ) ) );
+        int        second = -1, kept = 0, turned = 0, after = -1, events = 0;
+        double     longest = 0.0;
+        if ( opened )
+        {
+            for ( int k = 0; k < 600 && e.nearSource() < 0; ++k ) (void)render( e, 0.1 );
+            (void)render( e, 2.0 );
+            StepRequest r;
+            r.m_preset = into;
+            r.m_glide = 6.0;
+            r.m_journey = true;
+            const StepPlan p = composeStep( r, e.knobs() );
+            events = e.nearEvents();
+            e.applyStep( p );
+            second = static_cast<int>( std::lround( e.param( ParamIdE::FORE_TYPE ) ) );
+            for ( int k = 0; k < 1500 && after < 0; ++k )
+            {
+                (void)render( e, 0.1 );
+                const int s = e.nearSource();
+                if ( e.nearEvents() > events && s >= 0 )
+                    after = s;
+                else if ( s >= 0 )
+                {
+                    s == first ? ++kept : ++turned;
+                    longest = 0.1 * ( k + 1 );
+                }
+            }
+        }
+        if ( !opened ) return 1;
+        check( first != second && kept > 80 && turned == 0 && longest > 8.0 && after == second,
+               "near: an event keeps its source through a glide, the next takes the new one",
+               fmt( "%s for %.1f s after the step began, %d blocks as anything else; the next: %s",
+                    paramDesc( ParamIdE::FORE_TYPE ).m_choices[first], longest, turned,
+                    after >= 0 ? paramDesc( ParamIdE::FORE_TYPE ).m_choices[after] : "none" ) );
+
+        if ( nearClipsReady() )
+        {
+            NearLayer layer;
+            layer.prepare( Rate, 143 );
+            const auto t0 = std::chrono::steady_clock::now();
+            layer.requestClips( "Archive/Radio/Quiet-Please/" );
+            const auto t1 = std::chrono::steady_clock::now();
+            for ( int k = 0; k < 3000 && layer.loadingClips(); ++k )
+                std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+            const auto t2 = std::chrono::steady_clock::now();
+            const int  there = layer.clips();
+            layer.requestClips( nullptr );
+            auto ms = []( auto d ) { return std::chrono::duration<double, std::milli>( d ).count(); };
+            check(
+                ms( t1 - t0 ) < 20.0 && there > 1 && !layer.loadingClips(),
+                "near: a step's recordings are read behind its back",
+                fmt( "asked for in %.2f ms, %d recordings there after %.0f ms", ms( t1 - t0 ), there, ms( t2 - t0 ) ) );
+        }
+        else
+            std::printf( "  --    near: the recordings are not installed here (skipped)\n" );
+    }
+
+    // 144. Binaural tells front from back and high from low (25.12.2026, Pinna.h). Both ears hear a source in the middle
+    //      alike, so all there is to tell is its colour between 3 and 12 kHz -- which the power norm took out again. Front
+    //      against behind and flat against raised differ there now by several dB and below 1 kHz hardly; the loudness is
+    //      what it was; and with Binaural off its knobs change nothing.
+    if ( wanted( 144, "Binaural: front, back and height (25.12.2026)" ) )
+    {
+        auto play = [&]( bool on, float height, bool behind, double &f1 )
+        {
+            auto    held = std::make_unique<Engine>();
+            Engine &e = *held;
+            quietEffects( e );
+            e.setParam( ParamIdE::MOTION, 0.0f );
+            e.setParam( ParamIdE::STEREO, 0.0f );
+            e.setParam( ParamIdE::TILT, 0.6f );
+            e.setParam( ParamIdE::BINAURAL, on ? 1.0f : 0.0f );
+            e.setParam( ParamIdE::BINAURAL_HEIGHT, height );
+            e.setParam( ParamIdE::BINAURAL_ORBIT, behind ? 0.25f : 0.0f );
+            std::vector<float> lr;
+            if ( !openOffline( e, false, 144 ) ) return lr;
+            e.noteOn( 62, 0.8f, 0 );
+            (void)render( e, 2.0 );   // half round at a quarter turn a second
+            e.setParam( ParamIdE::BINAURAL_ORBIT, 0.0f );
+            (void)render( e, 0.5 );
+            lr = render( e, 1.0 );
+            f1 = soundingHz( e );
+            return lr;
+        };
+        double                   f1 = 0.0;
+        const std::vector<float> front = play( true, 0.0f, false, f1 ), back = play( true, 0.0f, true, f1 ),
+                                 high = play( true, 1.0f, false, f1 ), off = play( false, 0.0f, false, f1 ),
+                                 same = play( false, 1.0f, true, f1 );
+        if ( front.empty() || back.empty() || high.empty() || off.empty() || same.empty() ) return 1;
+        auto apart = [&]( const std::vector<float> &a, const std::vector<float> &b, double lo, double hi, double &at )
+        {
+            double most = 0.0;
+            for ( int k = 1; k * f1 < hi; ++k )
+            {
+                if ( k * f1 < lo ) continue;
+                double power[2] = { 0.0, 0.0 };
+                for ( int c = 0; c < 2; ++c )
+                {
+                    power[0] += std::norm( toneAt( a, 0, a.size() / 2, k * f1, c ) );
+                    power[1] += std::norm( toneAt( b, 0, b.size() / 2, k * f1, c ) );
+                }
+                const double d = 10.0 * std::log10( power[1] / power[0] );
+                if ( std::fabs( d ) > std::fabs( most ) )
+                {
+                    most = d;
+                    at = k * f1;
+                }
+            }
+            return most;
+        };
+        double       at[4] = {};
+        const double behind = apart( front, back, 3000.0, 12000.0, at[0] ),
+                     low = apart( front, back, 0.0, 700.0, at[1] ), up = apart( front, high, 3000.0, 12000.0, at[2] );
+        const double on = rmsDb( front, 0, front.size() / 2 ), without = rmsDb( off, 0, off.size() / 2 );
+        const bool   untouched =
+            off.size() == same.size() && std::memcmp( off.data(), same.data(), sizeof( float ) * off.size() ) == 0;
+        check( std::fabs( behind ) > 4.0 && std::fabs( behind ) < 25.0 && std::fabs( low ) < 1.5 &&
+                   std::fabs( up ) > 3.0 && std::fabs( on - without ) < 2.0 && untouched,
+               "binaural: behind and above sound different from in front",
+               fmt( "behind %+.1f dB at %.0f Hz (under 700 Hz %+.1f), raised %+.1f dB at %.0f Hz; the mode %+.1f dB "
+                    "louder than without; off: %s",
+                    behind, at[0], low, up, at[2], on - without, untouched ? "bit for bit" : "CHANGED" ) );
+    }
+
+    // 145. The card stops working in the middle of a sound (25.12.2026): it ends in a short fade, there is silence from
+    //      then on, the engine says what happened, and closing it does not hang. A driver cannot be broken for a test, so
+    //      the failure is injected (failCardAfter), offline and on the worker's thread.
+    if ( wanted( 145, "The graphics card fails while the sound plays (25.12.2026)" ) )
+    {
+        for ( int live = 0; live < 2; ++live )
+        {
+            auto    held = std::make_unique<Engine>();
+            Engine &e = *held;
+            quietEffects( e );
+            e.setParam( ParamIdE::BRAIN_ON, 0.0f );
+            e.setRealtime( live == 1 );
+            EngineConfig c;
+            c.m_maxHostBlock = 256;
+            c.m_realtimeGpuClass = false;
+            c.m_seed = 145;
+            std::string error;
+            if ( !e.prepare( c, &error ) ) return 1;
+            const bool         fine = e.cardError().empty();
+            std::vector<float> lr;
+            auto               run = [&]( double seconds )
+            {
+                const auto blocks = static_cast<int>( seconds * Rate / 256 );
+                for ( int b = 0; b < blocks; ++b )
+                {
+                    const std::vector<float> one = render( e, 256.5 / Rate );
+                    lr.insert( lr.end(), one.begin(), one.end() );
+                    if ( live == 1 ) std::this_thread::sleep_for( std::chrono::milliseconds( 5 ) );
+                }
+            };
+            for ( int n : { 50, 57, 62 } ) e.noteOn( n, 0.8f, 0 );
+            run( 1.5 );
+            const size_t before = lr.size() / 2;
+            e.failCardAfter( 20 );
+            run( 1.5 );
+            const std::string said = e.cardError();
+            const size_t      end = lr.size() / 2;
+            size_t            last = 0;
+            for ( size_t i = 0; i < end; ++i )
+                if ( std::fabs( lr[2 * i] ) + std::fabs( lr[2 * i + 1] ) > 1.0e-6f ) last = i;
+            auto steepest = [&lr]( size_t from, size_t to )
+            {   // the largest second difference: what a click has and a tone has not
+                double most = 0.0;
+                for ( size_t i = from + 2; i < to; ++i )
+                    for ( size_t ch = 0; ch < 2; ++ch )
+                        most = std::max( most, std::fabs( static_cast<double>( lr[2 * i + ch] ) -
+                                                          2.0 * lr[2 * ( i - 1 ) + ch] + lr[2 * ( i - 2 ) + ch] ) );
+                return most;
+            };
+            const double sound = steepest( before / 2, before ), ending = steepest( before, end );
+            const auto   t0 = std::chrono::steady_clock::now();
+            held.reset();
+            const double closing = std::chrono::duration<double>( std::chrono::steady_clock::now() - t0 ).count();
+            check( fine && !said.empty() && last > before && last < before + Second / 2 && ending < 1.5 * sound &&
+                       closing < 2.0,
+                   live == 1 ? "card: it fails on the worker's thread, the sound fades, then silence"
+                             : "card: it fails offline, the sound fades, then silence",
+                   fmt( "the last sound %.0f ms after the failure was asked for; the steepest corner %.5f, before it "
+                        "%.5f; closed in %.2f s; \"%s\"",
+                        ( static_cast<double>( last ) - static_cast<double>( before ) ) * 1000.0 / Rate, ending, sound,
+                        closing, said.c_str() ) );
+        }
+        auto       again = std::make_unique<Engine>();
+        const bool opened = openOffline( *again, true, 145 );
+        check( opened && again->cardError().empty() && rmsDb( render( *again, 20.0 ), 0, 20 * Second ) > -80.0,
+               "card: a failure asked for by a test does not last", opened ? "the next engine plays" : "NOT OPENED" );
+    }
+
+    // 146. The preset search finds what sounds (25.12.2026, Search.h): ten words, how many presets each finds by name or
+    //      group as it was, and now.
+    if ( wanted( 146, "The preset search: names first, then what sounds (25.12.2026)" ) )
+    {
+        const PresetSearch index;
+        std::string        told, why;
+        bool               good = index.size() == numPresets();
+        int                more = 0;
+        for ( const char *w :
+              { "chimes", "thunder", "harp", "sea", "rain", "bells", "choir", "Regen", "Glocken", "Fl\xC3\xB6te" } )
+        {
+            const auto        ask = index.ask( w );
+            const std::string text = PresetSearch::fold( w );
+            int               before = 0, now = 0;
+            for ( int i = 0; i < index.size(); ++i )
+            {
+                const bool named =
+                    PresetSearch::fold( preset( i ).m_name ).find( text ) != std::string::npos ||
+                    PresetSearch::fold( PresetGroupNames[preset( i ).m_group] ).find( text ) != std::string::npos;
+                const FoundE f = index.find( ask, i, &why );
+                before += named;
+                now += f != FoundE::NOT;
+                good = good && ( !named || f >= FoundE::GROUP ) &&
+                       ( f == FoundE::SOUND || f == FoundE::EVENT ) == !why.empty();
+            }
+            more += now > before;
+            told += fmt( "%s%s %d -> %d", told.empty() ? "" : ", ", text.c_str(), before, now );
+        }
+        // every preset with a sounding rain is found by it, in both languages, and one without is not found by its sound
+        float      v[NumParams];
+        int        wrong = 0;
+        const auto rain = index.ask( "Regen" );
+        for ( int i = 0; i < numPresets(); i += 7 )
+        {
+            presetValues( i, v, nullptr );
+            const FoundE f = index.find( rain, i, &why );
+            if ( v[static_cast<int>( ParamIdE::RAIN )] > 0.0f && f == FoundE::NOT ) ++wrong;
+            if ( v[static_cast<int>( ParamIdE::RAIN )] <= 0.0f && f == FoundE::SOUND ) ++wrong;
+        }
+        check( good && more >= 9 && wrong == 0, "search: found by what sounds in it, the names first",
+               told + fmt( "; %d wrong", wrong ) );
     }
 
     finishTest();
