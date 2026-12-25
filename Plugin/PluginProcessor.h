@@ -657,11 +657,12 @@ public:
     /** @brief The journeys to choose from: the ones that come with the instrument, then the player's files. @return them */
     std::vector<JourneyEntry> journeys() const;
     /**
-     * @brief Starts a journey from its first step (the A/B morph lets go: it would hold the sound).
+     * @brief Starts a journey (the A/B morph lets go: it would hold the sound).
      * @param[in] entry  which
+     * @param[in] step   the step it begins with
      * @return false when it cannot be read or names no known preset
      */
-    bool startJourney( const JourneyEntry &entry );
+    bool startJourney( const JourneyEntry &entry, int step = 0 );
     /**
      * @brief Starts a journey at one of its steps (startJourney, and a process that takes over from another).
      * @param[in] j      the journey
@@ -867,6 +868,9 @@ private:
     void openDesk();
     /** @brief After a failed card the standalone starts itself again and plays on; the new one takes up what was left. */
     void relaunchTick();
+    /** @brief ADDITIV_JOURNEY: the standalone begins on a journey by itself, once, for a test. */
+    void askedJourney();
+    bool m_journeyAsked = false;   ///< askedJourney() has looked
     bool m_journeyKeyed = false;   ///< a step of the journey has played: the next comes in its key (journeyKey)
     double                              m_journeyLastTick = 0.0;   ///< seconds of the last tick, 0 before the first
     additiv::Journey                    m_draft;                   ///< the journey being written

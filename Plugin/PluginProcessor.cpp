@@ -234,6 +234,7 @@ void AdditivProcessor::timerCallback()
         m_route.stop();
     }
     relaunchTick();
+    askedJourney();
     journeyTick();
     mapTick();
     sceneTick();
@@ -1390,14 +1391,31 @@ std::vector<AdditivProcessor::JourneyEntry> AdditivProcessor::journeys() const
     return out;
 }
 
-bool AdditivProcessor::startJourney( const JourneyEntry &entry )
+void AdditivProcessor::askedJourney()
+{
+    // ADDITIV_JOURNEY=name|step (the step from 0, may be left out): the standalone begins on a journey, for a test
+    // without hands. Not in the process that took over from a failed one: it goes on with what that one left.
+    if ( m_journeyAsked || !m_engine.prepared() ) return;
+    m_journeyAsked = true;
+    const juce::String want = juce::SystemStats::getEnvironmentVariable( "ADDITIV_JOURNEY", {} );
+    if ( want.isEmpty() || m_cameBack || wrapperType != wrapperType_Standalone ) return;
+    const juce::String name = want.upToFirstOccurrenceOf( "|", false, false );
+    for ( const JourneyEntry &entry : journeys() )
+        if ( entry.m_name == name )
+        {
+            startJourney( entry, want.fromFirstOccurrenceOf( "|", false, false ).getIntValue() );
+            break;
+        }
+}
+
+bool AdditivProcessor::startJourney( const JourneyEntry &entry, int step )
 {
     additiv::Journey j;
     const bool       read = entry.m_builtin >= 0 ? j.parse( additiv::builtinJourneyText( entry.m_builtin ) )
                                                  : j.load( entry.m_file.getFullPathName().toRawUTF8() );
     if ( !read ) return false;
     if ( j.m_name.empty() ) j.m_name = entry.m_name.toStdString();
-    return playJourney( j, 0, false );   // the first step in its own key
+    return playJourney( j, step, false );   // its first step in its own key
 }
 
 bool AdditivProcessor::playJourney( const additiv::Journey &j, int step, bool keyed )

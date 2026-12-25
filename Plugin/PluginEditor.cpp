@@ -1312,12 +1312,18 @@ void AdditivEditor::timerCallback()
         {
             float prep = 0.0f, gpu = 0.0f, fx = 0.0f;
             e.takeWorstParts( prep, gpu, fx );
+            float left = 0.0f, right = 0.0f;
+            m_proc.takePeaks( left, right, 1 );   // the mixer's reading, which nobody looks at in a test
             juce::File( path ).appendText(
                 juce::String( m_logTick / 15 ) + " s: worst block " + juce::String( e.takeWorstBlockMs(), 3 ) +
                 " ms (prep " + juce::String( prep, 3 ) + ", gpu " + juce::String( gpu, 3 ) + ", effects " +
                 juce::String( fx, 3 ) + "), min fill " + juce::String( e.takeMinFill() ) + " of " +
                 juce::String( e.latencySamples() ) + ", callback " + juce::String( e.takeMaxCallback() ) +
-                ", underruns " + juce::String( static_cast<int>( e.underruns() ) ) + "\n" );
+                ", underruns " + juce::String( static_cast<int>( e.underruns() ) ) +
+                ( m_proc.journeyPlayer().running() ? ", step " + juce::String( m_proc.journeyPlayer().step() )
+                                                   : juce::String() ) +
+                ", preset " + juce::String( m_proc.currentPreset() ) + ", meter " +
+                juce::String( std::max( left, right ), 6 ) + " " + juce::String( e.cardError() ) + "\n" );
         }
     }
 }
