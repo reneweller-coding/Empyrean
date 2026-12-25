@@ -24,9 +24,9 @@
   in the instrument nothing changes; a rendered journey with one of them moves four times as fast as before, as it does
   when it is played.
 - **A sea for the whole night** (25.12.2026). A wave's place was its frequency times a clock: while a journey glided from
-  a long swell to a short one, the waves raced, dozens to two hundred a minute instead of four to nine. And the clock
-  added up in single precision: after an hour it lost a twelfth of its speed, after eighteen it stood still. Every train
-  of waves carries its own phase now. The same for a held note's drift, shimmer, grains, streams and lanes, the matrix'
+  a long swell to a short one, the waves raced, dozens a minute early in the night and hundreds later, instead of four to
+  nine. And the clock added up in single precision: after an hour it ran at 92 % of its speed, after five at 73 %, after
+  ten at 146 %, and after eighteen it stood still. Every train of waves carries its own phase now. The same for a held note's drift, shimmer, grains, streams and lanes, the matrix'
   envelopes 1 and 2, Time Bend and the running pictures.
 - **A near event keeps what it began with** (25.12.2026). At half the glide of a journey a sounding flute changed into
   the next preset's instrument, or fell silent, and a recording was exchanged under it. An event ends as it began --

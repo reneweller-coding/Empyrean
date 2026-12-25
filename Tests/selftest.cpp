@@ -7042,12 +7042,15 @@ int main( int argc, char **argv )
         Swell            sea;
         float            clock = 0.0f;
         const auto       five = static_cast<std::int64_t>( Hours * 3600.0 / Dt );
+        const auto       minute = static_cast<std::int64_t>( 60.0 / Dt );
+        float            minuteAgo = 0.0f;   // its speed now: over the hours, what it runs too fast and too slow cancels
         for ( std::int64_t b = 0; b < five; ++b )
         {
+            if ( b == five - minute ) minuteAgo = clock;
             sea.step( From, Dt, b == 0 );
             clock += static_cast<float>( Dt );
         }
-        const double ran = clock / ( Hours * 3600.0 );
+        const double ran = static_cast<double>( clock - minuteAgo ) / 60.0;
         int          waves[3] = {}, raced[3] = {};
         double       now = sea.height( 40.0 ), old = 0.0, was = now, wasOld = 0.0, step = 0.0;
         const double spans[3] = { 120.0, Glide, 120.0 };
@@ -7068,7 +7071,7 @@ int main( int argc, char **argv )
         const double pace[3] = { waves[0] / 2.0, waves[1] / ( Glide / 60.0 ), waves[2] / 2.0 };
         check(
             pace[0] > 3.0 && pace[0] < 7.0 && pace[1] > 4.0 && pace[1] < 12.0 && pace[2] > 7.0 && pace[2] < 14.0 &&
-                raced[1] > 60 && step < 0.02,
+                raced[1] > 60 && ran < 0.8 && step < 0.02,
             "sea: the waves keep their pace while the swell glides",
             fmt( "a minute: %.1f, in the glide %.1f, after it %.1f; as it was %.1f, %.0f, %.1f, and its clock ran at "
                  "%.0f %% after five hours",
