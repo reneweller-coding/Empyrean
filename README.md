@@ -73,7 +73,7 @@ with pictures by [KaleidoscopeEnhanced](https://github.com/reneweller-coding/Kal
   partials, merging black holes, hydrogen's spectral lines with their Zeeman triplets, starlight twinkling through
   Fresnel turbulence, whistlers in the magnetosphere.
 - **The ear:** binaural per partial -- head shadow, pinna and the time round the head worked out for every one of the
-  near plane's partials --, a melody heard only between the ears, streams that part and fuse by common fate.
+  near plane's partials, so that front, back and height differ as left and right do --, a melody heard only between the ears, streams that part and fuse by common fate.
 - **Tuning that listens:** just intonation, Self-Tune pulling nearly meeting harmonics together, Sethares' scales from
   the cloud's own spectrum, the conductor's root walking as a quantum wave on the Tonnetz.
 - **A mind of its own:** a reservoir of 2048 neurons as a modulation source, the instrument dreaming of what it
@@ -153,7 +153,7 @@ with pictures by [KaleidoscopeEnhanced](https://github.com/reneweller-coding/Kal
   does, the few knobs that matter for this sound, variations to evolve a sound by ear, macros taught by example, and
   presets found by a recording.
 - **ASIO** in the standalone, a meter, A | B against the preset, zoom; the tuning and the journeys drawn; words in the
-  palette ("dark calm wide").
+  palette ("dark calm wide"); presets found by what sounds in them ("rain", "frogs", "Glocken").
 - **By hand:** a journey written on its timeline (edges, glides, order), the hall's memory painted, the map's waypoints
   dragged, the scale's pitches played on the tuning's ruler; the map zooms and moves, with names at the points.
 - **Sources in sight:** a modulation dock with every source live -- drag one onto any knob; the pages in sections,

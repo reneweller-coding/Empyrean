@@ -350,7 +350,7 @@ const Info InfoTable[] = {
     { "binaural",
       "For headphones: every partial at a point of its own round the head. The listener's: presets never switch it." },
     { "binaural_span", "From the front half to all round the head." },
-    { "binaural_height", "How far the partials rise and fall." },
+    { "binaural_height", "How far the partials rise and fall; the folds of the ear colour them by it, from 3 to 12 kHz." },
     { "binaural_orbit", "Turns the whole cloud round the listener." },
     { "memory_level", "Every note let go leaves a ghost that blooms, fades, blurs and recedes." },
     { "memory_time", "How long a ghost takes to fade." },
