@@ -1532,8 +1532,8 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             colour = fmaxf( colour, keep ) * ( 1.0f + ( cv.m_floorGain - 1.0f ) * keep );   // and Floor raises it
         }
         // The voice's level, as late as this partial's clock (the dispersion), from the ring.
-        const float level = lateBy > 0.0f ? gainAgo( ring + static_cast<size_t>( v ) * GainRing, hdr->m_blockIndex,
-                                                     lateBy * fs / static_cast<float>( n ) )
+        const float level = c.m_late > 0.0f ? gainAgo( ring + static_cast<size_t>( v ) * GainRing, hdr->m_blockIndex,
+                                                     c.m_late * fs / static_cast<float>( n ) )
                                           : cv.m_gain;
         target = amp0 * sh * fade * env * grainEnv * level * exp2f( -dist ) * absorb * colour * holeGain * skyGain;
         // The hall's ear: this partial's amplitude in its band, in whole numbers (the sum is the same in

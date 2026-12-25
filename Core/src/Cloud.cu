@@ -513,7 +513,8 @@ struct CloudEngine::Impl
         m_starUp = false;
         m_iceUp = false;
         m_dHallHist = nullptr;
-        m_dHallMemory = m_dDensity = m_dTau = nullptr;
+        m_dHallMemory = m_dDensity = nullptr;
+        m_dTau = nullptr;
         m_dClarHist = nullptr;
         m_dClarCut = nullptr;
         m_dOrbitA = m_dOrbitB = nullptr;
