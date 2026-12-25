@@ -28,7 +28,7 @@ struct Relaunch
     /**
      * @brief Whether a new process may be started: a standalone, and not more than MostPerHour times in an hour.
      * @param[in] app  the instrument's name
-     * @return false in a host, in a test (a muted start), or when it has been tried too often
+     * @return false in a host, or when it has been tried too often (a muted start is the caller's to judge)
      */
     static bool allowed( const juce::String &app );
     /**
