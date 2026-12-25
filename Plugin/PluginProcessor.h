@@ -862,6 +862,7 @@ private:
     std::unique_ptr<frame::Relaunch>    m_back;            ///< what another process left for this one, until it is taken up
     double                              m_cardLostAt = 0.0;   ///< seconds since the card was seen to have failed
     bool                                m_leaving = false;    ///< a new process has been started, this one ends
+    bool                                m_cameBack = false;   ///< this process took over from one whose card had failed
     /** @brief Makes the desk and tells it what plays here. */
     void openDesk();
     /** @brief After a failed card the standalone starts itself again and plays on; the new one takes up what was left. */

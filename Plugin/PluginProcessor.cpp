@@ -105,6 +105,7 @@ AdditivProcessor::AdditivProcessor()
     {   // the process before this one lost its card and left a note: wait until it is gone, before the card is opened
         auto back = std::make_unique<frame::Relaunch>();
         if ( frame::Relaunch::take( App, *back ) ) m_back = std::move( back );
+        m_cameBack = m_back != nullptr;
     }
     startTimerHz( 30 );
 }
@@ -291,9 +292,10 @@ void AdditivProcessor::prepareToPlay( double sampleRate, int samplesPerBlock )
     {
         DBG( "Empyrean: the engine did not open: " << error );
     }
-    // ADDITIV_FAIL_CARD=seconds: the card seems to fail after so long, to see what the panel does then.
+    // ADDITIV_FAIL_CARD=seconds: the card seems to fail after so long, to see what the panel does then. Not once more in
+    // the process that took over (it inherits the environment).
     if ( const double at = juce::SystemStats::getEnvironmentVariable( "ADDITIV_FAIL_CARD", {} ).getDoubleValue();
-         at > 0.0 )
+         at > 0.0 && !m_cameBack )
         m_engine.failCardAfter( static_cast<int>( at * sampleRate / c.m_gpuBlock ) );
     {
         const std::lock_guard<std::mutex> lock( m_errorLock );
