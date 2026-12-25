@@ -172,27 +172,32 @@ struct Kind
 };
 /** @brief The kinds by type (every one that fits). */
 const Kind Types[] = {
-    { "Flute", "flute breath" }, { "Bowl", "bowl" },
-    { "Chime", "chime bell" },   { "Bow", "string" },
-    { "Tube", "tube" },          { "Krell", "synth" },
-    { "Drops", "drop water" },   { "Beacon", "radio space" },
-    { "Morse", "radio" },        { "Dial", "radio" },
-    { "Noise", "noise breath" }, { "Whistler", "whistler radio" },
+    { "Flute", "flute breath" }, { "Bowl", "bowl" },   { "Chime", "chime bell" },   { "Bow", "string" },
+    { "Tube", "tube" },          { "Krell", "synth" }, { "Drops", "drop water" },   { "Beacon", "radio space" },
+    { "Morse", "radio" },        { "Dial", "radio" },  { "Noise", "noise breath" }, { "Whistler", "whistler radio" },
     { "Murmur", "voice" },       { "Ice", "creak" },
 };
 /** @brief And by folder. */
 const Kind Folders[] = {
-    { "Archive/", "recording" },     { "/Radio/", "voice radio" },    { "/LoC/", "voice" },
-    { "/NASA/", "space" },           { "/Apollo-Mercury/", "voice" }, { "/Discovery/", "voice" },
-    { "/Shuttle/", "voice" },        { "/Beeps/", "radio" },
+    { "Archive/", "recording" },     { "/Radio/", "voice radio" }, { "/LoC/", "voice" },     { "/NASA/", "space" },
+    { "/Apollo-Mercury/", "voice" }, { "/Discovery/", "voice" },   { "/Shuttle/", "voice" }, { "/Beeps/", "radio" },
 };
 /** @brief And by a word of the name that is not in the vocabulary (Noctuary's names). */
 const Kind Named[] = {
-    { "shakuhachi", "flute bamboo" }, { "koto", "string harp" }, { "gamelan", "gong metal" },
-    { "ting", "bell metal" },         { "howl", "wolf" },        { "cave", "water" },
-    { "cistern", "water" },           { "lap", "guitar string" },{ "strain", "wreck ship creak" },
-    { "devil", "wind" },              { "marsquake", "planet" }, { "ganymede", "planet" },
-    { "enceladus", "planet" },        { "kepler", "star" },
+    { "shakuhachi", "flute bamboo" },
+    { "koto", "string harp" },
+    { "gamelan", "gong metal" },
+    { "ting", "bell metal" },
+    { "howl", "wolf" },
+    { "cave", "water" },
+    { "cistern", "water" },
+    { "lap", "guitar string" },
+    { "strain", "wreck ship creak" },
+    { "devil", "wind" },
+    { "marsquake", "planet" },
+    { "ganymede", "planet" },
+    { "enceladus", "planet" },
+    { "kepler", "star" },
 };
 /** @brief The words of Noctuary's names that say how, not what: a search for "dark" means the preset. */
 const char *const Manners =
@@ -290,8 +295,7 @@ std::uint64_t PresetSearch::partsOf( const float *values )
     {
         const Part &q = Parts[i];
         if ( values[static_cast<int>( q.m_level )] <= 0.0f ) continue;
-        if ( q.m_choice != q.m_level &&
-             static_cast<int>( values[static_cast<int>( q.m_choice )] + 0.5f ) != q.m_kind )
+        if ( q.m_choice != q.m_level && static_cast<int>( values[static_cast<int>( q.m_choice )] + 0.5f ) != q.m_kind )
             continue;
         p |= std::uint64_t{ 1 } << i;
     }
@@ -370,8 +374,9 @@ PresetSearch::PresetSearch( const std::function<bool()> &stop )
         }
         else if ( nearPresetValues( n, values.data() ) )
         {
-            const std::string type = paramDesc( ParamIdE::FORE_TYPE )
-                                         .m_choices[static_cast<int>( values[static_cast<size_t>( ParamIdE::FORE_TYPE )] )];
+            const std::string type =
+                paramDesc( ParamIdE::FORE_TYPE )
+                    .m_choices[static_cast<int>( values[static_cast<size_t>( ParamIdE::FORE_TYPE )] )];
             for ( const Kind &k : Types )
                 if ( type == k.m_of ) add( k.m_words );
         }

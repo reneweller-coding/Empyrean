@@ -49,7 +49,7 @@ struct Running
  */
 ADDITIV_HD inline float turnOf( float factor, const Running &count, float more, float *whole = nullptr )
 {
-    const float a = factor * count.m_most;               // rounded; what the rounding lost is exact in one fused step
+    const float a = factor * count.m_most;   // rounded; what the rounding lost is exact in one fused step
     const float lost = fmaf( factor, count.m_most, -a );
     const float full = floorf( a );
     const float x = ( a - full ) + lost + fmaf( factor, count.m_rest, more );
@@ -68,17 +68,17 @@ struct LaneClock
 /** @brief A voice's clocks as the card reads them, all at the end of the coming block; written by CloudEngine::launch(). */
 struct VoiceClocks
 {
-    Running   m_age;       ///< seconds since the note began
-    Running   m_drift;     ///< turns of Drift Rate
-    Running   m_shimmer;   ///< turns of Shimmer Rate
-    Running   m_air;       ///< turns of Flicker (the air's)
-    Running   m_stream;    ///< turns of Stream Rate
-    Running   m_grain;     ///< grains of the mean length gone by
-    Running   m_sync;      ///< turns of the partial sync's rate
-    Running   m_swarm;     ///< turns of the swarmalators' rate
-    LaneClock m_amp;       ///< the amplitude lane's time
-    LaneClock m_pitch;     ///< the pitch lane's
-    LaneClock m_pan;       ///< the stereo lane's
+    Running   m_age;                ///< seconds since the note began
+    Running   m_drift;              ///< turns of Drift Rate
+    Running   m_shimmer;            ///< turns of Shimmer Rate
+    Running   m_air;                ///< turns of Flicker (the air's)
+    Running   m_stream;             ///< turns of Stream Rate
+    Running   m_grain;              ///< grains of the mean length gone by
+    Running   m_sync;               ///< turns of the partial sync's rate
+    Running   m_swarm;              ///< turns of the swarmalators' rate
+    LaneClock m_amp;                ///< the amplitude lane's time
+    LaneClock m_pitch;              ///< the pitch lane's
+    LaneClock m_pan;                ///< the stereo lane's
     float     m_grainRate = 0.0f;   ///< grains of the mean length a second, now
     float     m_pad = 0.0f;         ///< keeps the voice a multiple of 16 bytes
 };
@@ -86,17 +86,17 @@ struct VoiceClocks
 /** @brief The rates a voice's clocks run at in one block. */
 struct VoiceRates
 {
-    float m_drift = 0.0f;       ///< Hz
-    float m_shimmer = 0.0f;     ///< Hz
-    float m_air = 0.0f;         ///< Hz
-    float m_stream = 0.0f;      ///< Hz
-    float m_grain = 0.0f;       ///< grains of the mean length a second
-    float m_sync = 0.0f;        ///< Hz
-    float m_swarm = 0.0f;       ///< Hz
-    float m_amp = 1.0f;         ///< the amplitude lane's speed
-    float m_pitch = 1.0f;       ///< the pitch lane's
-    float m_pan = 1.0f;         ///< the stereo lane's
-    float m_releaseAt = -1.0f;  ///< the note's time of release in seconds, negative while it is held
+    float m_drift = 0.0f;        ///< Hz
+    float m_shimmer = 0.0f;      ///< Hz
+    float m_air = 0.0f;          ///< Hz
+    float m_stream = 0.0f;       ///< Hz
+    float m_grain = 0.0f;        ///< grains of the mean length a second
+    float m_sync = 0.0f;         ///< Hz
+    float m_swarm = 0.0f;        ///< Hz
+    float m_amp = 1.0f;          ///< the amplitude lane's speed
+    float m_pitch = 1.0f;        ///< the pitch lane's
+    float m_pan = 1.0f;          ///< the stereo lane's
+    float m_releaseAt = -1.0f;   ///< the note's time of release in seconds, negative while it is held
 };
 
 /** @brief A voice's clocks on the host: every rate summed in double precision, so they are right after any night. */
@@ -156,16 +156,16 @@ public:
     }
 
 private:
-    double m_age = 0.0;                      ///< seconds
-    double m_drift = 0.0;                    ///< turns
-    double m_shimmer = 0.0;                  ///< turns
-    double m_air = 0.0;                      ///< turns
-    double m_stream = 0.0;                   ///< turns
-    double m_grain = 0.0;                    ///< grains
-    double m_sync = 0.0;                     ///< turns
-    double m_swarm = 0.0;                    ///< turns
-    double m_lane[3] = { 0.0, 0.0, 0.0 };    ///< each lane's time: amplitude, pitch, pan
-    double m_off[3] = { -1.0, -1.0, -1.0 };  ///< where each stood at the release, negative while held
+    double m_age = 0.0;                       ///< seconds
+    double m_drift = 0.0;                     ///< turns
+    double m_shimmer = 0.0;                   ///< turns
+    double m_air = 0.0;                       ///< turns
+    double m_stream = 0.0;                    ///< turns
+    double m_grain = 0.0;                     ///< grains
+    double m_sync = 0.0;                      ///< turns
+    double m_swarm = 0.0;                     ///< turns
+    double m_lane[3] = { 0.0, 0.0, 0.0 };     ///< each lane's time: amplitude, pitch, pan
+    double m_off[3] = { -1.0, -1.0, -1.0 };   ///< where each stood at the release, negative while held
 };
 
 }   // namespace additiv

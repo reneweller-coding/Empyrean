@@ -192,7 +192,7 @@ public:
      */
     void failCardAfter( int blocks ) { m_cardFailAsked.store( blocks, std::memory_order_release ); }
 
-    static constexpr double BridgeSec = 0.05;   ///< seconds over which the sound ends where samples are missing, and comes back
+    static constexpr double BridgeSec = 0.05;   ///< seconds of the fade where samples are missing, out and in
 
     /**
      * @brief Real time (a worker renders ahead) or offline (process() renders what it needs itself).
@@ -2425,18 +2425,18 @@ private:
     std::atomic<std::int64_t> m_renderPos{ 0 };   ///< timeline samples rendered (renderer writes)
     std::atomic<std::int64_t> m_outPos{ 0 };      ///< timeline samples handed out (audio thread writes)
     int                       m_bridgeLen = 0;    ///< BridgeSec in samples
-    bool                      m_gapOpen = false;  ///< the audio thread's: a gap is being bridged
-    std::int64_t              m_gapFrom = 0;      ///< its first missing sample
-    int                       m_gapAt = 0;        ///< samples past it, up to m_bridgeLen
-    int                       m_gapBack = 0;      ///< samples of the sound that came back, up to m_bridgeLen
-    float                     m_gapGain = 1.0f;   ///< the sound's gain where the gap began (it may have been coming back)
+    bool                      m_gapOpen = false;   ///< the audio thread's: a gap is being bridged
+    std::int64_t              m_gapFrom = 0;       ///< its first missing sample
+    int                       m_gapAt = 0;         ///< samples past it, up to m_bridgeLen
+    int                       m_gapBack = 0;       ///< samples of the sound that came back, up to m_bridgeLen
+    float m_gapGain = 1.0f;   ///< the sound's gain where the gap began (it may have been coming back)
 
-    bool              m_cardOver = false;          ///< the renderer's: the card failed, the sound is ended or ending
-    std::int64_t      m_cardFrom = 0;              ///< where on the timeline
-    int               m_cardAt = 0;                ///< samples past it, up to m_bridgeLen
-    char              m_cardText[320] = {};        ///< what cardError() tells; written once, before m_cardFailed
-    std::atomic<bool> m_cardFailed{ false };       ///< it is there to be read
-    std::atomic<int>  m_cardFailAsked{ -1 };       ///< failCardAfter()'s blocks, -1 none
+    bool              m_cardOver = false;      ///< the renderer's: the card failed, the sound is ended or ending
+    std::int64_t      m_cardFrom = 0;          ///< where on the timeline
+    int               m_cardAt = 0;            ///< samples past it, up to m_bridgeLen
+    char              m_cardText[320] = {};    ///< what cardError() tells; written once, before m_cardFailed
+    std::atomic<bool> m_cardFailed{ false };   ///< it is there to be read
+    std::atomic<int>  m_cardFailAsked{ -1 };   ///< failCardAfter()'s blocks, -1 none
 
     std::thread        m_worker;                   ///< the renderer in real-time mode
     std::atomic<bool>  m_running{ false };         ///< the worker runs

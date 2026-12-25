@@ -2081,7 +2081,8 @@ std::vector<CommandPalette::Command> AdditivEditor::paletteCommands()
     action( "Tour", "the first steps again", [this] { startTour(); } );
     action( "Snapshot", "keep the sound now (Focus page)",
             [this] { m_proc.takeSnapshot( m_cloud.thumbnail( 160, 60 ) ); } );
-    action( "Browse presets", "by name, group, star, recent, what sounds in them and how", [this] { m_browser.open(); } );
+    action( "Browse presets", "by name, group, star, recent, what sounds in them and how",
+            [this] { m_browser.open(); } );
     action( "Presets menu", "the bank's groups as a menu", [this] { showPresets(); } );
     for ( int t = 0; t < m_tabs.getNumTabs(); ++t )
         action( "Page: " + m_tabs.getTabNames()[t], "show it",

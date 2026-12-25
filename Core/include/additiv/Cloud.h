@@ -216,7 +216,7 @@ struct CloudVoice
     float m_shimmer = 0.4f;        ///< 0 .. 1, each partial's own amplitude wander
     float m_shimmerRate = 0.15f;   ///< Hz, the speed of the shimmer
     float m_stereo = 1.0f;         ///< 0 .. 1, how far the partials scatter across the stereo field
-    float m_time = 0.0f;         ///< seconds since the note began (written by launch(), which keeps the clocks themselves)
+    float m_time = 0.0f;   ///< seconds since the note began (written by launch(), which keeps the clocks themselves)
     float m_releaseAt = -1.0f;   ///< the note's time of release in seconds, -1 while it is held
     int   m_partials = 20000;    ///< partials this voice renders, 1 .. the engine's partialsPerVoice
     std::uint32_t m_seed = 1;    ///< the note's dice: initial phases, member offsets, drift and shimmer rates, pans
@@ -312,7 +312,7 @@ struct CloudVoice
     float m_keyDark = 0.0f;   ///< 0 .. 1: Key Dark, partials over 24 times the fundamental (1.5 .. 14 kHz) roll off
     float m_pad34b = 0.0f;   ///< likewise
     // 25.12.2026
-    VoiceClocks m_clock;     ///< the note's clocks at the end of the block (Clocks.h; filled by launch())
+    VoiceClocks m_clock;   ///< the note's clocks at the end of the block (Clocks.h; filled by launch())
 };
 
 /** @brief The voice filter's models; on the GPU each is its analogue prototype's magnitude at the partial's frequency. */

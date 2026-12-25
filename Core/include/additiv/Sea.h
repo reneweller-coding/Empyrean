@@ -66,8 +66,8 @@ private:
         double m_along = 0.0;    ///< its wave number along the shore, radians a metre
     };
 
-    std::array<Train, SurfWaves> m_trains;            ///< the trains
-    bool                         m_begun = false;     ///< it has run since reset()
+    std::array<Train, SurfWaves> m_trains;          ///< the trains
+    bool                         m_begun = false;   ///< it has run since reset()
 };
 
 }   // namespace additiv

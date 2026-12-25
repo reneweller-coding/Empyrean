@@ -96,8 +96,7 @@ public:
         g.drawText( e.m_name, NameX, 0, getWidth() / 2 - NameX, getHeight(), juce::Justification::centredLeft );
         if ( const juce::String why = reason(); why.isNotEmpty() )
         {   // found by its sound: what of it, after the name
-            const int x =
-                NameX + juce::roundToInt( juce::GlyphArrangement::getStringWidth( font, e.m_name ) ) + 12;
+            const int x = NameX + juce::roundToInt( juce::GlyphArrangement::getStringWidth( font, e.m_name ) ) + 12;
             g.setColour( skin.m_accent.withAlpha( never ? 0.4f : 0.85f ) );
             g.setFont( juce::FontOptions( 12.0f ) );
             g.drawText( why, x, 0, getWidth() / 2 - 8 - x, getHeight(), juce::Justification::centredLeft );

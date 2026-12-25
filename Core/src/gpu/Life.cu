@@ -186,11 +186,11 @@ __device__ float2 pictureCell( const BlockHeader *hdr, const float *land, const 
         // A step every tick: the rings cross the field in about three seconds; Character keeps them ringing.
         const float damp = 0.0005f + 0.004f * ( 1.0f - ch );
         float next = ( 2.0f * c.x - ( 1.0f - damp ) * c.y + 0.05f * ( l + rr + u + d - 4.0f * c.x ) ) / ( 1.0f + damp );
-        const float roll = static_cast<float>( hash32( static_cast<std::uint32_t>( y * LifeW + x ) * 0x9E3779B9U ^
-                                                       ( hdr->m_fieldTick + static_cast<std::uint32_t>( node ) ) *
-                                                           0x85EBCA6BU ) >>
-                                               8 ) *
-                           ( 1.0f / 16777216.0f );
+        const float roll =
+            static_cast<float>( hash32( static_cast<std::uint32_t>( y * LifeW + x ) * 0x9E3779B9U ^
+                                        ( hdr->m_fieldTick + static_cast<std::uint32_t>( node ) ) * 0x85EBCA6BU ) >>
+                                8 ) *
+            ( 1.0f / 16777216.0f );
         if ( roll < L.m_drops ) next += 1.5f;
         return make_float2( fminf( fmaxf( next, -4.0f ), 4.0f ), c.x );
     }
@@ -519,7 +519,7 @@ __global__ void __launch_bounds__( 1024 )
                    : isles[k];
     __syncthreads();
     constexpr float g = 0.6f, dt = 0.02f;
-    const int substeps = L.m_substeps * hdr->m_fieldTicks;
+    const int       substeps = L.m_substeps * hdr->m_fieldTicks;
     for ( int s = 0; s < substeps; ++s )
     {
         for ( int k = t; k < N; k += blockDim.x )

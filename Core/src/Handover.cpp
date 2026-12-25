@@ -76,7 +76,8 @@ StepPlan composeStep( const StepRequest &request, const KnobReader &knob )
     if ( factory ) (void)composeNear( request.m_preset, knob, p );   // its foreground, from its group's artist table
     // The cast (plan M8): a journey's other steps, or the preset's neighbours on the map; a player's own preset has none.
     int       pool[Engine::CastGuests] = {};
-    const int n = Engine::castPool( p.m_preset, request.m_steps, std::max( request.m_step, 0 ), request.m_cyclic, pool );
+    const int n =
+        Engine::castPool( p.m_preset, request.m_steps, std::max( request.m_step, 0 ), request.m_cyclic, pool );
     p.m_cast.assign( pool, pool + n );
     return p;
 }

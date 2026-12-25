@@ -33,29 +33,29 @@ using KnobReader = std::function<float( ParamIdE )>;
 /** @brief What arrives, and how. */
 struct StepRequest
 {
-    int          m_preset = -1;       ///< the factory preset, -1: a player's own (m_values)
-    const float *m_values = nullptr;  ///< a player's own preset: its NumParams values
-    std::string  m_mod;               ///< a player's own preset: its matrix, as text
-    double       m_glide = 0.0;       ///< seconds of the glide; 0: at once
-    bool         m_journey = false;   ///< a journey's step: glides StepGlideLeast at least, the conductor plays on
-    bool         m_atOnce = false;    ///< a journey's step with nothing before it (a rendering's first): no glide
-    bool         m_keyed = false;     ///< a journey's step has played before it: it comes in that one's key (journeyKey)
-    std::vector<int> m_steps;         ///< a journey's steps as factory presets (-1 for one that is not), for the cast
-    int              m_step = 0;      ///< which of them this is
+    int          m_preset = -1;        ///< the factory preset, -1: a player's own (m_values)
+    const float *m_values = nullptr;   ///< a player's own preset: its NumParams values
+    std::string  m_mod;                ///< a player's own preset: its matrix, as text
+    double       m_glide = 0.0;        ///< seconds of the glide; 0: at once
+    bool         m_journey = false;    ///< a journey's step: glides StepGlideLeast at least, the conductor plays on
+    bool         m_atOnce = false;     ///< a journey's step with nothing before it (a rendering's first): no glide
+    bool         m_keyed = false;   ///< a journey's step has played before it: it comes in that one's key (journeyKey)
+    std::vector<int> m_steps;       ///< a journey's steps as factory presets (-1 for one that is not), for the cast
+    int              m_step = 0;    ///< which of them this is
     bool             m_cyclic = false;   ///< whether the journey begins again after its last
 };
 
 /** @brief What it changes, ready to be carried out. */
 struct StepPlan
 {
-    bool                                     m_ok = false;       ///< something arrives (false: an unknown preset)
-    int                                      m_preset = -1;      ///< the factory preset, -1 a player's own
-    double                                   m_glide = 0.0;      ///< seconds of the glide, 0 at once
-    bool                                     m_fill = false;     ///< the conductor fills its chord (nothing glides)
-    std::vector<std::pair<ParamIdE, float>>  m_set;              ///< the parameters it sets, each once, in their order
-    std::string                              m_mod;              ///< its matrix, as text
-    int                                      m_near = -1;        ///< the near preset it brings, -1: the foreground stays
-    std::vector<int>                         m_cast;             ///< the cast's guests, factory presets (Engine::castPool)
+    bool                                    m_ok = false;     ///< something arrives (false: an unknown preset)
+    int                                     m_preset = -1;    ///< the factory preset, -1 a player's own
+    double                                  m_glide = 0.0;    ///< seconds of the glide, 0 at once
+    bool                                    m_fill = false;   ///< the conductor fills its chord (nothing glides)
+    std::vector<std::pair<ParamIdE, float>> m_set;            ///< the parameters it sets, each once, in their order
+    std::string                             m_mod;            ///< its matrix, as text
+    int                                     m_near = -1;      ///< the near preset it brings, -1: the foreground stays
+    std::vector<int>                        m_cast;           ///< the cast's guests, factory presets (Engine::castPool)
 };
 
 /**

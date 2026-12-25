@@ -261,12 +261,12 @@ std::string jsonString( const char *s )
  */
 void search( const char *words )
 {
-    const auto         t0 = std::chrono::steady_clock::now();
-    const PresetSearch index;
-    const auto         t1 = std::chrono::steady_clock::now();
-    const auto         ask = index.ask( words );
-    const std::string  text = PresetSearch::fold( words );
-    int                before = 0, by[5] = {};
+    const auto               t0 = std::chrono::steady_clock::now();
+    const PresetSearch       index;
+    const auto               t1 = std::chrono::steady_clock::now();
+    const auto               ask = index.ask( words );
+    const std::string        text = PresetSearch::fold( words );
+    int                      before = 0, by[5] = {};
     std::vector<std::string> some;
     std::string              why;
     for ( int i = 0; i < index.size(); ++i )
@@ -281,8 +281,8 @@ void search( const char *words )
     }
     const auto t2 = std::chrono::steady_clock::now();
     auto       ms = []( auto d ) { return std::chrono::duration<double, std::milli>( d ).count(); };
-    std::printf( "%s: before %d, now %d (name %d, group %d, sound %d, near %d); index %.0f ms, search %.1f ms\n", words, before,
-                 index.size() - by[0], by[4], by[3], by[2], by[1], ms( t1 - t0 ), ms( t2 - t1 ) );
+    std::printf( "%s: before %d, now %d (name %d, group %d, sound %d, near %d); index %.0f ms, search %.1f ms\n", words,
+                 before, index.size() - by[0], by[4], by[3], by[2], by[1], ms( t1 - t0 ), ms( t2 - t1 ) );
     for ( size_t k = 0; k < 6 && k < some.size(); ++k )
         std::printf( "    %s\n", some[k * some.size() / std::min<size_t>( 6, some.size() )].c_str() );
 }

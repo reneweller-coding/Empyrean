@@ -25,9 +25,9 @@
 namespace additiv
 {
 
-constexpr int   PinnaBins = 160;         ///< bands of its mean over all directions, on the log axis from LandLowHz up
-constexpr float PinnaOctaves = 10.0f;    ///< octaves they span
-constexpr float PinnaSteep = 1.0471976f; ///< radians: the elevations it is read at, up and down (60 degrees)
+constexpr int   PinnaBins = 160;           ///< bands of its mean over all directions, on the log axis from LandLowHz up
+constexpr float PinnaOctaves = 10.0f;      ///< octaves they span
+constexpr float PinnaSteep = 1.0471976f;   ///< radians: the elevations it is read at, up and down (60 degrees)
 
 /**
  * @brief The pinna's response for one direction.

@@ -82,7 +82,7 @@ private:
         float m_traits[4] = {};        ///< brightness, motion, width, noise in spreads (the player's: unknown, nought)
         bool  m_measured = false;      ///< the traits are measured
         bool  m_hands = false;         ///< made for the hands (the conductor rests)
-        std::uint64_t m_parts = 0;     ///< the player's: its sounding parts (the bank's are in the index)
+        std::uint64_t m_parts = 0;             ///< the player's: its sounding parts (the bank's are in the index)
     };
     /** @brief One category on the left: All, Favourites, Never again, Recent, Yours, a section or a group. */
     struct Category
@@ -144,11 +144,11 @@ private:
     AdditivProcessor     &m_proc;           ///< whose presets
     std::vector<Entry>    m_all;            ///< every preset
     std::vector<int>      m_shown;          ///< those that pass
-    std::vector<std::string> m_why;         ///< per shown one what its sound was found by, "" by name or group
-    BankSearch               m_bank;        ///< the search's index
+    std::vector<std::string> m_why;            ///< per shown one what its sound was found by, "" by name or group
+    BankSearch               m_bank;           ///< the search's index
     std::vector<Category> m_categories;     ///< the categories
     int                   m_category = 0;   ///< the one chosen
-    juce::TextEditor      m_search;         ///< by name, group or sound
+    juce::TextEditor         m_search;         ///< by name, group or sound
     std::unique_ptr<Categories>
         m_categoryModel;   ///< the categories' list's model (made before the list, gone after it)
     std::unique_ptr<juce::ListBox>           m_categoryList;       ///< the categories' list

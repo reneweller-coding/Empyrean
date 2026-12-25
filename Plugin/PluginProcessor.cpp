@@ -209,7 +209,8 @@ void AdditivProcessor::prepareToPlay( double sampleRate, int samplesPerBlock )
         DBG( "Empyrean: the engine did not open: " << error );
     }
     // ADDITIV_FAIL_CARD=seconds: the card seems to fail after so long, to see what the panel does then.
-    if ( const double at = juce::SystemStats::getEnvironmentVariable( "ADDITIV_FAIL_CARD", {} ).getDoubleValue(); at > 0.0 )
+    if ( const double at = juce::SystemStats::getEnvironmentVariable( "ADDITIV_FAIL_CARD", {} ).getDoubleValue();
+         at > 0.0 )
         m_engine.failCardAfter( static_cast<int>( at * sampleRate / c.m_gpuBlock ) );
     {
         const std::lock_guard<std::mutex> lock( m_errorLock );
@@ -364,7 +365,7 @@ void AdditivProcessor::castFor( int index )
 {
     const additiv::StepRequest r = stepRequest( index, 0.0 );
     int                        pool[additiv::Engine::CastGuests] = {};
-    const int n = additiv::Engine::castPool( index, r.m_steps, r.m_step, r.m_cyclic, pool );
+    const int                  n = additiv::Engine::castPool( index, r.m_steps, r.m_step, r.m_cyclic, pool );
     m_engine.setCastPresets( std::vector<int>( pool, pool + n ) );
 }
 

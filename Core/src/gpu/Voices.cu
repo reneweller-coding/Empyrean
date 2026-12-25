@@ -838,8 +838,8 @@ __device__ float physStep( const Physarum &P, const float *trail, const float4 *
         {
         }
         else if ( f < l && f < r )
-            h += hash01( seed ^ ( ( tick + static_cast<std::uint32_t>( k ) ) * 0x9E3779B9U ), up, 92 ) < 0.5f ? RA
-                                                                                                                 : -RA;
+            h +=
+                hash01( seed ^ ( ( tick + static_cast<std::uint32_t>( k ) ) * 0x9E3779B9U ), up, 92 ) < 0.5f ? RA : -RA;
         else if ( l > r )
             h += RA;
         else
@@ -927,9 +927,10 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
                               float2 *ampQ, float2 *snap, const float2 *lifeA, const float2 *lifeB, float *theta,
                               float *sx, const float2 *order, size_t plane, float2 *flockA, float2 *flockB,
                               const float *qa, const float *qb, const float *filterTable, unsigned long long *hallHist,
-                              const float *density, double *tau, float4 *orbitA, float4 *orbitB, const float *dreamState,
-                              const float4 *swarmView, const float *physTrail, unsigned int *physDeposit,
-                              const float2 *haloState, unsigned long long *clarHist, const float *clarCut )
+                              const float *density, double *tau, float4 *orbitA, float4 *orbitB,
+                              const float *dreamState, const float4 *swarmView, const float *physTrail,
+                              unsigned int *physDeposit, const float2 *haloState, unsigned long long *clarHist,
+                              const float *clarCut )
 {
     const int gid = blockIdx.x * blockDim.x + threadIdx.x;
     const int v = gid / pcap;
@@ -1154,9 +1155,10 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
             const Running dr = own( clock.m_drift, cv.m_driftRate ), sr = own( clock.m_shimmer, cv.m_shimmerRate );
             drift = cv.m_drift * ( 0.65f * slowSine( 0.5f + hash01( seed, up, 2 ), dr, hash01( seed, up, 3 ) ) +
                                    0.35f * slowSine( 1.2f + hash01( seed, up, 4 ), dr, hash01( seed, up, 5 ) ) );
-            sh = fmaxf( 0.0f, 1.0f + cv.m_shimmer *
-                                         ( 0.7f * slowSine( 0.5f + hash01( seed, up, 6 ), sr, hash01( seed, up, 7 ) ) +
-                                           0.3f * slowSine( 1.3f + hash01( seed, up, 8 ), sr, hash01( seed, up, 9 ) ) ) );
+            sh = fmaxf( 0.0f,
+                        1.0f + cv.m_shimmer *
+                                   ( 0.7f * slowSine( 0.5f + hash01( seed, up, 6 ), sr, hash01( seed, up, 7 ) ) +
+                                     0.3f * slowSine( 1.3f + hash01( seed, up, 8 ), sr, hash01( seed, up, 9 ) ) ) );
             // Streams (Phase 30): the partials parted into streams, each with a slow vibrato and tremolo of its own --
             // common fate within a stream, none between them, so the ear hears each as a sound of its own (Bregman)
             // -- or, by Fusion, all moving as one, and the voice fuses. On the voice's clock, so that a stream's
@@ -1386,7 +1388,8 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
         if ( swarmSide != 0.0f ) place = fminf( fmaxf( place + swarmSide, -1.0f ), 1.0f );
         if ( cv.m_pitch.m_amount != 0.0f ) cents += laneValue( cv.m_pitch, clock.m_pitch, c, 40, true, depth ) * depth;
         if ( cv.m_pan.m_amount != 0.0f )
-            place = fminf( fmaxf( place + laneValue( cv.m_pan, clock.m_pan, c, 50, true, depth ) * depth, -1.0f ), 1.0f );
+            place =
+                fminf( fmaxf( place + laneValue( cv.m_pan, clock.m_pan, c, 50, true, depth ) * depth, -1.0f ), 1.0f );
         // The swarmalators (Phase 28): the partial rides one -- its place across and from near to far is the
         // swarmalator's, its loudness pulses with its phase (the phase turning on at the rate).
         float swarmDist = 0.0f;
@@ -1533,8 +1536,8 @@ __global__ void updateKernel( const BlockHeader *hdr, const CloudVoice *voices, 
         }
         // The voice's level, as late as this partial's clock (the dispersion), from the ring.
         const float level = c.m_late > 0.0f ? gainAgo( ring + static_cast<size_t>( v ) * GainRing, hdr->m_blockIndex,
-                                                     c.m_late * fs / static_cast<float>( n ) )
-                                          : cv.m_gain;
+                                                       c.m_late * fs / static_cast<float>( n ) )
+                                            : cv.m_gain;
         target = amp0 * sh * fade * env * grainEnv * level * exp2f( -dist ) * absorb * colour * holeGain * skyGain;
         // The hall's ear: this partial's amplitude in its band, in whole numbers (the sum is the same in
         // any order). Amplitudes, not powers: a chord's upper harmonics count as heard too, not only the

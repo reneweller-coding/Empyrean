@@ -1231,7 +1231,8 @@ void Engine::updateSound()
         // The near layer does not glide (25.12.2026): the event that sounds plays on as it began, the next is the new
         // preset's (NearLayer::read). A blend of a flute and a bowl is neither, and at half the way it jumped.
         for ( int i = 0; i < NumParams; ++i )
-            if ( isNearParam( i ) ) m_sound.m_values[static_cast<size_t>( i )] = m_target.m_values[static_cast<size_t>( i )];
+            if ( isNearParam( i ) )
+                m_sound.m_values[static_cast<size_t>( i )] = m_target.m_values[static_cast<size_t>( i )];
     }
     else if ( map )
     {
@@ -6834,8 +6835,8 @@ void Engine::renderBlock()
                 constexpr double tick = 1.0 / FieldTicksPerSecond;
                 L.m_drops = static_cast<float>( ( 0.5 + 30.0 * static_cast<double>( rate ) * rate ) * tick /
                                                 ( LifeW * LifeH ) );   // drops a second, over every cell
-                L.m_turnStep = static_cast<float>( TwoPiD *
-                                                   static_cast<double>( cur( ParamIdE::LIFE_TURN ) ) / 60.0 * tick );
+                L.m_turnStep =
+                    static_cast<float>( TwoPiD * static_cast<double>( cur( ParamIdE::LIFE_TURN ) ) / 60.0 * tick );
             }
             else if ( L.m_mode == LifeModeE::ISLANDS )
             {

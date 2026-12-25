@@ -12,7 +12,7 @@
 namespace
 {
 
-constexpr size_t MostShown = 80;     ///< rows of the list
+constexpr size_t MostShown = 80;      ///< rows of the list
 constexpr float  SoundScore = 1.0f;   ///< a word found in a preset's sound, between fit()'s inside and its scattered
 
 /**

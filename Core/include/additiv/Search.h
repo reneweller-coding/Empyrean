@@ -43,10 +43,10 @@ public:
     /** @brief One word of a search, looked up once. */
     struct Word
     {
-        std::string               m_text;    ///< as typed, folded
+        std::string               m_text;        ///< as typed, folded
         std::uint64_t             m_parts = 0;   ///< the sounding parts it names, a bit each
-        std::vector<std::uint8_t> m_near;    ///< per near preset: whether it names it
-        std::vector<std::uint8_t> m_said;    ///< per preset: whether a word of its name or its group means it
+        std::vector<std::uint8_t> m_near;        ///< per near preset: whether it names it
+        std::vector<std::uint8_t> m_said;        ///< per preset: whether a word of its name or its group means it
     };
     /** @brief A search, ready to be asked of every preset. */
     struct Query
@@ -122,13 +122,13 @@ private:
      */
     std::vector<int> classesOfText( const std::string &text ) const;
 
-    std::vector<Row>                      m_rows;       ///< per preset
-    std::vector<std::string>              m_groups;     ///< per group, folded
-    std::vector<std::vector<std::string>> m_classes;    ///< the vocabulary: per class its words
-    std::vector<std::vector<int>>         m_partIn;     ///< per sounding part its classes
-    std::vector<std::vector<int>>         m_nearIn;     ///< per near preset its classes
-    std::vector<std::vector<int>>         m_nameIn;     ///< per class the presets whose name means it
-    std::vector<std::vector<int>>         m_groupIn;    ///< per group its classes
+    std::vector<Row>                      m_rows;      ///< per preset
+    std::vector<std::string>              m_groups;    ///< per group, folded
+    std::vector<std::vector<std::string>> m_classes;   ///< the vocabulary: per class its words
+    std::vector<std::vector<int>>         m_partIn;    ///< per sounding part its classes
+    std::vector<std::vector<int>>         m_nearIn;    ///< per near preset its classes
+    std::vector<std::vector<int>>         m_nameIn;    ///< per class the presets whose name means it
+    std::vector<std::vector<int>>         m_groupIn;   ///< per group its classes
 };
 
 }   // namespace additiv

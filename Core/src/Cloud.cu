@@ -59,8 +59,8 @@ bool ok( cudaError_t e, const char *what, std::string *error )
 /** @brief The process' first failure of the card (CloudEngine::lost): the text, and whether it is there to be read. */
 struct Lost
 {
-    char             m_text[200] = {};      ///< which call and what CUDA said
-    std::atomic<int> m_state{ 0 };          ///< 0 nothing, 1 being written, 2 there
+    char             m_text[200] = {};   ///< which call and what CUDA said
+    std::atomic<int> m_state{ 0 };       ///< 0 nothing, 1 being written, 2 there
 };
 Lost g_lost;   ///< the one of the process
 
@@ -156,7 +156,7 @@ struct CloudEngine::Impl
     float              *m_dDensity = nullptr;       ///< device: the spectrum's density, per band
     unsigned long long *m_dClarHist = nullptr;      ///< device: per band the partials' power this block, for Clarity
     float              *m_dClarCut = nullptr;       ///< device: per band Clarity's cut in dB
-    double             *m_dTau = nullptr;           ///< device: per partial its own clock's lead over the voice's (Time Bend)
+    double             *m_dTau = nullptr;   ///< device: per partial its own clock's lead over the voice's (Time Bend)
     float4             *m_dOrbitA = nullptr;        ///< device: the Orbit field's state, buffer A
     float4             *m_dOrbitB = nullptr;        ///< device: buffer B
     float              *m_hHallMemory = nullptr;    ///< pinned host: the memory as the last snapshot brought it down
@@ -203,10 +203,10 @@ struct CloudEngine::Impl
     float        *m_dGainRing = nullptr;         ///< device: per voice GainRing levels, for the dispersion
     SpectralField m_field;                       ///< the host's copy of the field and the dispersion
     std::uint32_t m_blockIndex = 0;              ///< blocks launched since open()
-    std::uint32_t m_fieldTick = 0;               ///< ticks the fields have taken since open() (FieldTicksPerSecond)
-    std::int64_t  m_samples = 0;                 ///< samples launched since open(), the ticks' clock
-    int           m_tickNodes = 1;               ///< the most ticks a block holds: the graph's steps of the wind and the rest
-    int           m_lifeNodes = 2;               ///< the most steps of the living field a block holds
+    std::uint32_t      m_fieldTick = 0;   ///< ticks the fields have taken since open() (FieldTicksPerSecond)
+    std::int64_t       m_samples = 0;     ///< samples launched since open(), the ticks' clock
+    int                m_tickNodes = 1;   ///< the most ticks a block holds: the graph's steps of the wind and the rest
+    int                m_lifeNodes = 2;   ///< the most steps of the living field a block holds
     float        *m_dModalScratch = nullptr;     ///< device: per modal CUDA block two channels of sums
     float        *m_dWindA = nullptr;            ///< device: the wind's lattice, nine directions a cell, buffer A
     float        *m_dWindB = nullptr;            ///< device: buffer B
@@ -301,10 +301,10 @@ struct CloudEngine::Impl
     float m_gpuMs = 0.0f;           ///< GPU time of the last finished block
     bool  m_launched = false;       ///< a block is in flight
     // The card's failure (25.12.2026)
-    bool m_dead = false;            ///< it failed: nothing more is asked of it
-    bool m_stuck = false;           ///< it never answered: not even its memory is asked back (that would wait for ever)
-    char m_fault[200] = {};         ///< which call and what CUDA said of it
-    int  m_failIn = -1;             ///< the tests' failure: blocks until it, -1 none
+    bool m_dead = false;      ///< it failed: nothing more is asked of it
+    bool m_stuck = false;     ///< it never answered: not even its memory is asked back (that would wait for ever)
+    char m_fault[200] = {};   ///< which call and what CUDA said of it
+    int  m_failIn = -1;       ///< the tests' failure: blocks until it, -1 none
 
     /**
      * @brief Notes the card's failure; on the renderer, so without a lock and without memory from the heap.
@@ -694,7 +694,10 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
     auto im = std::make_unique<Impl>();
     im->m_cfg = config;
     const auto perBlock = [&config]( int perSecond )
-    { return std::max( static_cast<int>( std::ceil( config.m_blockSize * perSecond / config.m_sampleRate - 1e-9 ) ), 1 ); };
+    {
+        return std::max( static_cast<int>( std::ceil( config.m_blockSize * perSecond / config.m_sampleRate - 1e-9 ) ),
+                         1 );
+    };
     im->m_tickNodes = perBlock( FieldTicksPerSecond );
     im->m_lifeNodes = std::max( perBlock( LifeStepsPerSecond ), im->m_tickNodes );
     im->m_pcap = ( config.m_partialsPerVoice + Chunk - 1 ) / Chunk * Chunk;
@@ -866,8 +869,7 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
            ok( cudaMalloc( &m.m_dChorus, sizeof( float4 ) * 4 * ChorusCallers ), "cudaMalloc chorus", error ) &&
            ok( cudaMalloc( &m.m_dChorusScratch, sizeof( float ) * 4 * static_cast<size_t>( n ) * ChorusBlocks ),
                "cudaMalloc chorus", error ) &&
-           ok( cudaMalloc( &m.m_dMirror, sizeof( float ) * MirrorFloats ),
-               "cudaMalloc mirror", error ) &&
+           ok( cudaMalloc( &m.m_dMirror, sizeof( float ) * MirrorFloats ), "cudaMalloc mirror", error ) &&
            ok( cudaMalloc( &m.m_dStarModes, sizeof( float4 ) * StarModes ), "cudaMalloc star", error ) &&
            ok( cudaMalloc( &m.m_dStar, sizeof( float4 ) * 2 * StarModes ), "cudaMalloc star", error ) &&
            ok( cudaMalloc( &m.m_dStarScratch, sizeof( float ) * 4 * static_cast<size_t>( n ) * StarBlocks ),
@@ -1008,9 +1010,7 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
         ok( cudaMemsetAsync( m.m_dChorusScratch, 0, sizeof( float ) * 4 * static_cast<size_t>( n ) * ChorusBlocks,
                              m.m_stream ),
             "cudaMemsetAsync", error ) &&
-        ok( cudaMemsetAsync( m.m_dMirror, 0, sizeof( float ) * MirrorFloats,
-                             m.m_stream ),
-            "cudaMemsetAsync", error ) &&
+        ok( cudaMemsetAsync( m.m_dMirror, 0, sizeof( float ) * MirrorFloats, m.m_stream ), "cudaMemsetAsync", error ) &&
         ok( cudaMemsetAsync( m.m_dStarModes, 0, sizeof( float4 ) * StarModes, m.m_stream ), "cudaMemsetAsync",
             error ) &&
         ok( cudaMemsetAsync( m.m_dStar, 0, sizeof( float4 ) * 2 * StarModes, m.m_stream ), "cudaMemsetAsync", error ) &&
@@ -1122,8 +1122,9 @@ bool CloudEngine::open( const CloudConfig &config, std::string *error )
                 const double rms = std::sqrt( sq / ScintScreen );
                 for ( float &v : screen ) v = static_cast<float>( v / std::max( rms, 1e-12 ) );
             }
-            good = good && ok( uploadVoiceTables( xy, linesF, screen.data(), pinnaEven( LandLowHz ) ),
-                                "cudaMemcpyToSymbol halo", error ) &&
+            good = good &&
+                   ok( uploadVoiceTables( xy, linesF, screen.data(), pinnaEven( LandLowHz ) ),
+                       "cudaMemcpyToSymbol halo", error ) &&
                    ok( uploadRoomTables( xy, nbr, fir ), "cudaMemcpyToSymbol halo, room", error );
         }
         m.m_lifeCells.assign( static_cast<size_t>( LifeCells ), 0.0f );
@@ -1803,9 +1804,9 @@ void CloudEngine::launch()
     {   // The fields' ticks in this block (25.12.2026): counted from the samples, so any block and any rate give the same
         // motion. A field that begins afresh takes its first step at once.
         const std::int64_t fs = std::max<std::int64_t>( std::llround( m.m_cfg.m_sampleRate ), 1 );
-        const auto due = [fs]( std::int64_t s ) { return ( s * FieldTicksPerSecond + fs - 1 ) / fs; };
-        const int  ticks = static_cast<int>( due( m.m_samples + n ) - due( m.m_samples ) );
-        const bool fresh =
+        const auto         due = [fs]( std::int64_t s ) { return ( s * FieldTicksPerSecond + fs - 1 ) / fs; };
+        const int          ticks = static_cast<int>( due( m.m_samples + n ) - due( m.m_samples ) );
+        const bool         fresh =
             m.m_weather.m_reset || m.m_weather.m_rainFresh || m.m_weather.m_windFresh || m.m_phys.m_fresh;
         m.m_samples += n;
         hdr->m_fieldTick = m.m_fieldTick;
@@ -1909,10 +1910,9 @@ void CloudEngine::launch()
     hdr->m_life = m.m_life;
     // Video feedback and the pond take their steps from the ticks; the grown fields from Life Rate (the caller's).
     const bool ticked = m.m_life.m_mode == LifeModeE::FEEDBACK || m.m_life.m_mode == LifeModeE::RAIN;
-    hdr->m_life.m_steps =
-        m.m_life.m_mode == LifeModeE::OFF
-            ? 0
-            : std::clamp( ticked ? hdr->m_fieldTicks : m.m_life.m_steps, 0, m.m_lifeNodes );
+    hdr->m_life.m_steps = m.m_life.m_mode == LifeModeE::OFF
+                              ? 0
+                              : std::clamp( ticked ? hdr->m_fieldTicks : m.m_life.m_steps, 0, m.m_lifeNodes );
     hdr->m_life.m_substeps = std::max( m.m_life.m_substeps, 1 );
     hdr->m_lifeParity = m.m_lifeParity;
     m.m_lifeParity = ( m.m_lifeParity + hdr->m_life.m_steps ) & 1;   // where the field is after this block

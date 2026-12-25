@@ -14,9 +14,10 @@ namespace additiv
 namespace
 {
 
-constexpr double Gravity = 9.81;        ///< m/s^2: a deep-water wave of w radians a second has k = w^2 / g
-constexpr double SlantMost = 0.6;       ///< radians either side of straight in (34 degrees)
-constexpr double TurnShare = 0.15;      ///< the crests turn no faster than this share of the train's own frequency, at the ends
+constexpr double Gravity = 9.81;    ///< m/s^2: a deep-water wave of w radians a second has k = w^2 / g
+constexpr double SlantMost = 0.6;   ///< radians either side of straight in (34 degrees)
+constexpr double TurnShare =
+    0.15;   ///< the crests turn no faster than this share of the train's own frequency, at the ends
 constexpr double ShoreMiddle = 0.5 * SurfStretch * ( SurfSegments - 1 );   ///< metres from its left end
 
 /**
