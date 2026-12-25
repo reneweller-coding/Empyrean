@@ -311,7 +311,7 @@ void JourneyView::refreshJourneys()
             // with its length: a pass at the middle of its ranges (the dice make each night a little longer or shorter)
             juce::String label = j.m_name;
             if ( j.m_length > 0.0 )
-                label << "   (" << additiv::Journey::timeText( j.m_length ) << ( j.m_cyclic ? " a pass)" : ")" );
+                label << "   (" << additiv::Journey::timeText( j.m_length ) << ( m_proc.desk().goesRound( j.m_cyclic ) ? " a pass)" : ")" );
             m_journeys.addItem( label, static_cast<int>( i ) + 1 );
         }
     }
@@ -704,7 +704,7 @@ void JourneyTimeline::paint( juce::Graphics &g )
     {
         juce::String head = juce::String( j.m_name ) + "   " + juce::String( static_cast<int>( j.m_steps.size() ) ) +
                             " steps, about " + juce::String( additiv::Journey::timeText( total ) ) +
-                            ( j.m_cyclic ? ", then again" : "" );
+                            ( m_proc.desk().goesRound( j.m_cyclic ) ? ", then again" : "" );
         if ( running )
             head << "   -- step " << ( player.step() + 1 ) << ", "
                  << juce::String( additiv::Journey::timeText( player.remaining() ) )

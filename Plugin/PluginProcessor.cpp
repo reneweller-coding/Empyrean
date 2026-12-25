@@ -147,6 +147,8 @@ void AdditivProcessor::openDesk()
     };
     h.m_journeyRuns = [this] { return m_journeyPlayer.running(); };
     h.m_nightLeft = [this] { return nightLeft(); };
+    h.m_journeyRound = [this] { return m_journeyPlayer.journey().m_cyclic; };
+    h.m_roundChanged = [this] { m_journeyPlayer.setCyclic( m_desk->goesRound( m_journey.m_cyclic ) ); };
     h.m_sleep = [this] { panic(); };   // silent already: the voices and halls are emptied, held until somebody plays
     h.m_play = [this]( const juce::String &name )
     {
@@ -166,7 +168,7 @@ void AdditivProcessor::openDesk()
 
 double AdditivProcessor::nightLeft() const
 {
-    if ( !m_journeyPlayer.running() || m_journey.m_cyclic ) return -1.0;
+    if ( !m_journeyPlayer.running() ) return -1.0;
     double left = std::max( 0.0, m_journeyPlayer.remaining() );
     for ( size_t k = static_cast<size_t>( m_journeyPlayer.step() + 1 ); k < m_journey.m_steps.size(); ++k )
         left += 0.5 * ( m_journey.m_steps[k].m_dwellLo + m_journey.m_steps[k].m_dwellHi );
@@ -401,7 +403,7 @@ additiv::StepRequest AdditivProcessor::stepRequest( int preset, double glide ) c
         for ( const additiv::JourneyStep &st : m_journey.m_steps )
             r.m_steps.push_back( additiv::findPreset( st.m_preset.c_str() ) );
         r.m_step = std::max( m_journeyPlayer.step(), 0 );
-        r.m_cyclic = m_journey.m_cyclic;
+        r.m_cyclic = m_journeyPlayer.journey().m_cyclic;
     }
     return r;
 }
@@ -1473,6 +1475,7 @@ bool AdditivProcessor::playJourney( const additiv::Journey &j, int step, bool ke
     m_journeyPlayer.setSkip( m_neverAgain );
     m_journeyPlayer.start( m_journey, static_cast<std::uint64_t>( juce::Time::currentTimeMillis() ) | 1ull,
                            std::clamp( step, 0, static_cast<int>( j.m_steps.size() ) - 1 ) );
+    m_journeyPlayer.setCyclic( m_desk->goesRound( m_journey.m_cyclic ) );
     m_journeyLastTick = 0.0;
     m_journeyKeyed = keyed;
     journeyTick();   // the step begins now
@@ -1526,6 +1529,7 @@ void AdditivProcessor::skipJourneyTo( int step )
 {
     if ( !m_journeyPlayer.running() || m_journey.m_steps.empty() ) return;
     m_journeyPlayer.start( m_journey, static_cast<std::uint64_t>( juce::Time::currentTimeMillis() ) | 1ull, step );
+    m_journeyPlayer.setCyclic( m_desk->goesRound( m_journey.m_cyclic ) );
     m_journeyLastTick = 0.0;
     journeyTick();   // the step begins now
 }

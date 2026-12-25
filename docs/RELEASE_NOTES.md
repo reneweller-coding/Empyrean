@@ -1,11 +1,12 @@
 # Release notes
 
-## Next: a night's listening
+## 1.6.0 (25.12.2026): a night's listening
 
 - **The sleep timer and the night's curve** (Settings, Night and listening; as in Noctuary). Silence in a quarter of an hour
   to eight hours, or with the end of the journey, faded over the last half hour or what you choose. A journey of three hours
   or more can sink by 3, 6 or 9 dB after its first hour and a quarter and come back before its end, as Robert Rich's sleep
-  concerts do (6 dB on average over three of them). It starts even; Empyrean Journeys has the same choice.
+  concerts do (6 dB on average over three of them). It starts even; Empyrean Journeys has the same choice. A night of the
+  night director has an end; the built-in journeys begin again, unless you choose there that they end as well.
 - **The last ten minutes are kept.** The standalone always has them in memory; F8 writes them to a FLAC file. It can record as
   well, as FLAC or WAV, with the minutes kept in front.
 - **F6 likes what plays, F7 never wants it again**, and in the morning the list of the night says what played when.
