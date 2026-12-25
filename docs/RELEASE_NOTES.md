@@ -35,7 +35,8 @@
   the background, not by the window.
 - **Front, back and height in Binaural** (25.12.2026). The folds of the ear were worked out and then divided out again:
   behind sounded like in front, above like below. Between 3 and 12 kHz they differ now, in narrow bands by ten dB and
-  more; dark sounds have little up there, so with them it is slight. Left and right stay, the loudness to half a dB, and
+  more, over a whole sound by up to five; dark sounds have little up there, so with them it is slight. No preset turns
+  Binaural on, it is the listener's switch (Space, Binaural). Left and right stay, the loudness to half a dB, and
   without Binaural nothing changes. The near events have their place round the head too, and stay in the room when a
   headset turns. (The halo is still panned from side to side, with Binaural as without.)
 - **The preset search finds what sounds** (25.12.2026). Rain, chimes, thunder, harp, sea, bells, choir, flute, frogs, ice,
