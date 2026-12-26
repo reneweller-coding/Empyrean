@@ -1,6 +1,6 @@
 # Release notes
 
-## 1.7.0: every journey has an end, and the pictures see each note
+## 1.7.0 (26.12.2026): every journey has an end, and the pictures see each note
 
 - **A journey has an end.** The built-in journeys went round until somebody stopped them. Now a night ends with its last
   step, as in Zodiacal: the sleep timer can follow it, and the night's curve knows when it is morning; the last preset plays
