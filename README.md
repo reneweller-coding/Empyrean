@@ -152,7 +152,7 @@ with pictures by [KaleidoscopeEnhanced](https://github.com/reneweller-coding/Kal
 - **Simple ways in (the Focus page):** nudges (brighter, calmer, wider, airier) built on a measure of what every knob
   does, the few knobs that matter for this sound, variations to evolve a sound by ear, macros taught by example, and
   presets found by a recording.
-- **ASIO** in the standalone, a meter, A | B against the preset, zoom; the tuning and the journeys drawn; words in the
+- **ASIO** in the standalone, chosen by itself at 48 kHz until you choose (Voicemeeter's output if it runs), a meter, A | B against the preset, zoom; the tuning and the journeys drawn; words in the
   palette ("dark calm wide"); presets found by what sounds in them ("rain", "frogs", "Glocken").
 - **By hand:** a journey written on its timeline (edges, glides, order), the hall's memory painted, the map's waypoints
   dragged, the scale's pitches played on the tuning's ruler; the map zooms and moves, with names at the points.

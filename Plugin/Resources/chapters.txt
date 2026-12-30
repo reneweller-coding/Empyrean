@@ -364,6 +364,8 @@ The night curve: how far a journey of three hours or more stands under its begin
 
 Quiet listening keeps the bass at bedroom level. The quieter the music, the less of its bass the ear hears -- from living-room to bedroom level a tone of 60 hertz loses about eight decibels against one of 1000. The setting takes away what lies above the bass, gently, by up to twelve decibels, and you turn the amplifier up by as much; nothing gets louder in the instrument, so nothing can clip.
 
+Sound out (the standalone; Options > Audio/MIDI Settings): as long as nothing is chosen there, the program opens at 48 kHz and, on Windows, through ASIO: Voicemeeter's output if Voicemeeter runs, else the ASIO driver of the device Windows plays through, else Windows' own output. A choice made there stays.
+
 The last minutes are kept: ten of them, in memory, at all times in the standalone. When something beautiful has just gone by, F8 writes them to a file in your music folder, under Empyrean, with a second's fade at either end. Record there records from now on, as FLAC or WAV; "with the minutes kept in front" begins with what has already sounded.
 
 F6 likes the preset that plays (the browser's star), F7 never wants it again (journeys and the night director pass over it); the same key again takes it back. In the morning What played this night has the whole list: when, which preset, what you thought of it, what was kept -- also as a text file in your documents, under Empyrean, Nights.

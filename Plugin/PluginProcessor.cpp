@@ -5,14 +5,10 @@
  *
  * @par Compile Flags:
  *   @arg @c ADDITIV_VERSION - the project's version (the top CMakeLists.txt), written into the saved state
- *   @arg @c JucePlugin_Build_Standalone - JUCE's: the standalone is built, and its holder's settings can be reached
  */
 #include "additiv/Scene.h"
 #include "PluginProcessor.h"
-#if JucePlugin_Build_Standalone
-  #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
-#endif
-
+#include "AudioStart.h"
 #include "PluginEditor.h"
 
 #include "additiv/Motion.h"
@@ -116,13 +112,10 @@ AdditivProcessor::AdditivProcessor()
         const juce::String     lat = st.value( "night_lat" ), lon = st.value( "night_lon" );
         if ( lat.isNotEmpty() && lon.isNotEmpty() ) m_engine.setLocation( lat.getDoubleValue(), lon.getDoubleValue() );
     }
-#if JucePlugin_Build_Standalone
-    // A test's or a picture's run gets a copy of the settings (25.12.2026, as in Noctuary): JUCE's holder saves the
-    // session and the window into them on closing, and the player's next evening opened with what a test had left.
-    if ( auto *holder = juce::StandalonePluginHolder::getInstance();
-         !usesPlayersSettings() && holder != nullptr && holder->settings != nullptr )
-        holder->settings.setOwned( new juce::PropertySet( *holder->settings ) );
-#endif
+    // 48 kHz and ASIO, as long as nobody has chosen (30.12.2026). A test's or a picture's run gets a copy of the settings
+    // (25.12.2026, as in Noctuary): JUCE's holder saves the session and the window into them on closing, and the player's
+    // next evening opened with what a test had left.
+    frame::audioStart( !usesPlayersSettings() );
     openDesk();
     if ( wrapperType == wrapperType_Standalone )
     {   // the process before this one lost its card and left a note: wait until it is gone, before the card is opened
