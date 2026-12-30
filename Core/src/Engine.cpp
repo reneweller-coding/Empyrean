@@ -1703,6 +1703,7 @@ void Engine::readBrainParams()
     // The floor (Phase 32): what stands beside the foundation, and how it holds.
     m_floorShare = 0.25f * std::clamp( g( ParamIdE::FLOOR ), 0.0f, 1.0f );
     m_pedal = std::clamp( g( ParamIdE::PEDAL ), 0.0f, 1.0f );
+    m_bp.m_bassFixed = m_pedal > 0.0f;   // it holds the foundation back: no piece whose bass walks
     m_floorSub = std::clamp( g( ParamIdE::FLOOR_SUB ), 0.0f, 1.0f );
     m_floorFifth = std::clamp( g( ParamIdE::FLOOR_FIFTH ), 0.0f, 1.0f );
     m_floorBreath = std::clamp( g( ParamIdE::FLOOR_BREATH ), 0.0f, 1.0f );

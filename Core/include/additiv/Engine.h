@@ -242,6 +242,18 @@ public:
     void setHoldPitch( int mode ) { m_holdPitch = mode; }
     /** @brief What setHoldPitch() set. @return 0 off, 1 sounding notes keep their pitch */
     int holdPitch() const { return m_holdPitch; }
+    /**
+     * @brief The kinds of piece the conductors play (30.12.2026): ordinary ones, or the figures written out for deep and
+     *        for mystic pieces (ClusterBrain::Figure), as far as the tuning holds them. From the next piece on; the
+     *        first after reset() too.
+     * @param[in] kind    0 ordinary, 1 Deep, 2 Mystic
+     * @param[in] figure  only this one, 1 .. ClusterBrain::Figures, for tests and samples; 0: drawn
+     */
+    void setPieces( int kind, int figure = 0 )
+    {
+        m_bp.m_pieceKind = m_bp2.m_pieceKind = kind;
+        m_bp.m_figure = m_bp2.m_figure = figure;
+    }
 
     /** @brief One note the conductors or the foundation begin or let go (auditConductor() reports it). */
     struct AuditNote
@@ -1474,8 +1486,8 @@ private:
     bool floorRubs( int note ) const;
     /** @brief The foundation's note as the root asks for it now. @return the MIDI note, -1 without a foundation */
     int wantedFoundation() const;
-    /** @brief The root the foundation stands on: the conductor's, or the pitch class Pedal holds. @return a MIDI note or pitch class (only its class counts) */
-    int floorRoot() const { return m_pedalPc >= 0 ? m_pedalPc : m_brain.root(); }
+    /** @brief The tone the foundation stands on: the conductor's root -- or where a figure's bass goes (30.12.2026) --, or the pitch class Pedal holds. @return a MIDI note or pitch class (only its class counts) */
+    int floorRoot() const { return m_pedalPc >= 0 ? m_pedalPc : m_brain.root() + m_brain.frameBassOffset(); }
     /**
      * @brief Pedal: the pitch class the foundation holds, against the root's moves for up to three minutes, or on the
      *        key's tonic at 1.

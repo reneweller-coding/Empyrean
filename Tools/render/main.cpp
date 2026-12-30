@@ -375,6 +375,7 @@ int main( int argc, char **argv )
     int                      jamHear = 0;
     frame::JamNetwork        jamNet;
     std::string              cast = "off";    // --cast: auto, off, or "Name;Name;Name" (plan M8)
+    int                      pieceKind = 0, pieceFigure = 0;   // --pieces deep|mystic, --figure N (Engine::setPieces())
     int                      castForce = -1;  // --cast-force: every conductor's note on one sound (plan M1's check)
     for ( int i = 1; i < argc; ++i )
     {
@@ -384,6 +385,11 @@ int main( int argc, char **argv )
             seconds = std::atof( argv[++i] );
         else if ( a == "--out" && has )
             out = argv[++i];
+        else if ( ( a == "--pieces" || a == "--figure" ) && has )
+        {
+            const std::string v = argv[++i];
+            ( a == "--figure" ? pieceFigure : pieceKind ) = v == "deep" ? 1 : v == "mystic" ? 2 : std::atoi( v.c_str() );
+        }
         else if ( a == "--seed" && has )
             seed = std::strtoull( argv[++i], nullptr, 10 );
         else if ( a == "--set" && has )
@@ -644,6 +650,7 @@ int main( int argc, char **argv )
                                             : -1,
                  std::max( player.step(), 0 ) );
     e.forceCast( castForce );
+    e.setPieces( pieceKind, pieceFigure );
     if ( !brain ) e.setParam( ParamIdE::BRAIN_ON, 0.0f );
     EngineConfig c;
     c.m_sampleRate = DefaultSampleRate;
