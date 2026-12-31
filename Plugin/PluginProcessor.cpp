@@ -1498,10 +1498,16 @@ void AdditivProcessor::journeyTick()
     if ( m_journeyLastTick <= 0.0 ) m_journeyLastTick = now;
     const double dt = juce::jlimit( 0.0, 5.0, now - m_journeyLastTick );
     m_journeyLastTick = now;
-    if ( !m_journeyPlayer.running() ) return;
+    if ( !m_journeyPlayer.running() )
+    {
+        m_journeyStay.store( 0.0, std::memory_order_relaxed );
+        return;
+    }
     additiv::JourneyStep st;
     double               glide = 60.0;
-    if ( !m_journeyPlayer.advance( dt, st, glide ) ) return;
+    const bool           begins = m_journeyPlayer.advance( dt, st, glide );
+    m_journeyStay.store( m_journeyPlayer.stay(), std::memory_order_relaxed );   // the pieces are cut to it (31.12.2026)
+    if ( !begins ) return;
     const int index = additiv::findPreset( st.m_preset.c_str() );
     const int own =
         index < 0 ? findUserPreset( juce::String( st.m_preset ) ) : -1;   // one of the player's presets by that name
@@ -1799,6 +1805,7 @@ void AdditivProcessor::processBlock( juce::AudioBuffer<float> &buffer, juce::Mid
         m_spare.setSize( 1, n, false, false, true );
         R = m_spare.getWritePointer( 0 );
     }
+    m_engine.setStay( m_journeyStay.load( std::memory_order_relaxed ) );
     m_engine.process( L, R, n );
     m_cues->alive();   // a visualiser is told what sounds only while something does
     m_desk->process( L, R, n );   // last of all: the tape, quiet listening, the night's curve, the sleep timer
@@ -1943,6 +1950,8 @@ void AdditivProcessor::setStateInformation( const void *data, int size )
     // instrument starts. Before a release: CAST_ON 0, NOTE_VARY 0, PIECE_FORM 0, BRAIN2_ANSWER 0, FLOOR_SPREAD 0.)
     static const Neutral neutral[] = {
         { ParamIdE::BRAIN_PACE, 1.0f },   // the pace as before
+        { ParamIdE::PIECE_RESTS, 0.0f },     // whoever played played on
+        { ParamIdE::PIECE_HARMONY, 0.0f },   // and the frame found its chords in the scale
     };
     for ( const ParamDesc &d : additiv::paramTable() )
     {

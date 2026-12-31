@@ -375,7 +375,7 @@ int main( int argc, char **argv )
     int                      jamHear = 0;
     frame::JamNetwork        jamNet;
     std::string              cast = "off";    // --cast: auto, off, or "Name;Name;Name" (plan M8)
-    int                      pieceKind = 0, pieceFigure = 0;   // --pieces deep|mystic, --figure N (Engine::setPieces())
+    int                      pieceKind = -1, pieceFigure = 0;   // --pieces deep|mystic, --figure N (Engine::setPieces())
     int                      castForce = -1;  // --cast-force: every conductor's note on one sound (plan M1's check)
     for ( int i = 1; i < argc; ++i )
     {
@@ -388,7 +388,7 @@ int main( int argc, char **argv )
         else if ( ( a == "--pieces" || a == "--figure" ) && has )
         {
             const std::string v = argv[++i];
-            ( a == "--figure" ? pieceFigure : pieceKind ) = v == "deep" ? 1 : v == "mystic" ? 2 : std::atoi( v.c_str() );
+            ( a == "--figure" ? pieceFigure : pieceKind ) = v == "deep" ? 1 : v == "mystic" ? 2 : v == "dark" ? 3 : v == "light" ? 4 : v == "auto" ? 5 : std::atoi( v.c_str() );
         }
         else if ( a == "--seed" && has )
             seed = std::strtoull( argv[++i], nullptr, 10 );
@@ -822,6 +822,7 @@ int main( int argc, char **argv )
                              st.m_preset.c_str(), glide );
             }
         }
+        e.setStay( player.stay() );
         e.process( L.data(), R.data(), n );
         if ( wav.frames() >= perFile )
         {

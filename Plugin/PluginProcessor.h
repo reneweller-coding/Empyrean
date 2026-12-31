@@ -878,6 +878,7 @@ private:
     bool m_journeyAsked = false;   ///< askedJourney() has looked
     bool m_journeyKeyed = false;   ///< a step of the journey has played: the next comes in its key (journeyKey)
     double                              m_journeyLastTick = 0.0;   ///< seconds of the last tick, 0 before the first
+    std::atomic<double> m_journeyStay{ 0.0 };   ///< JourneyPlayer::stay() for the audio thread (Engine::setStay)
     additiv::Journey                    m_draft;                   ///< the journey being written
     additiv::Landscape                  m_userLand;                ///< the player's own landscape, as read
     additiv::MapBlender                 m_blender;                 ///< the map's blend (keeps the presets it has read)

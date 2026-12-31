@@ -250,7 +250,8 @@ CastPage::CastPage( AdditivProcessor &proc, const frame::ControlActions &actions
                       ParamIdE::NOTE_VARY },
                     { ParamIdE::CAST_ON } },
                   { "Pieces", frame::FamilyE::MOTION,
-                    { ParamIdE::PIECE_FORM, ParamIdE::BRAIN2_ANSWER, ParamIdE::BRAIN_PACE } },
+                    { ParamIdE::PIECE_FORM, ParamIdE::PIECE_SHAPE, ParamIdE::PIECE_RESTS, ParamIdE::PIECE_HARMONY,
+                      ParamIdE::BRAIN2_ANSWER, ParamIdE::BRAIN_PACE } },
                   { "Floor", frame::FamilyE::ENVELOPE, { ParamIdE::FLOOR_SPREAD } } },
                 live ),
       m_view( proc )

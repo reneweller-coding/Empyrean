@@ -395,11 +395,11 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     // under the recordings', presence and air 2 to 5 dB over them.
     // 27.11.2026, the user's choice "Boden 3 dB leiser": the sub and the bass band 3 dB lower -- the bass now where
     // Robert Rich's recordings keep it (-10.6 .. -5.7), so the body over it is not held down by the floor.
-    static const float BalanceLo[BalanceMatch::Bands] = { -17.0f, -10.6f, -9.0f, -13.1f, -22.0f, -36.8f };
-    static const float BalanceHi[BalanceMatch::Bands] = { -8.3f, -6.2f, -3.6f, -6.4f, -15.3f, -22.5f };
+    // (the numbers: BalanceLo and BalanceHi in the header, for leanBalance())
     m_balance.prepare( m_cfg.m_sampleRate );
     m_midDipDb = 1.0f;   // the mid dip set again for this rate (render)
     m_midDipState.reset();
+    m_pieceTone.reset();
     m_tame.prepare( m_cfg.m_sampleRate );
     m_balance.setRanges( BalanceLo, BalanceHi );
     // The sub as the references measure it, from 22.1 Hz (29.11.2026, as Noctuary and the generators): their third
@@ -1140,6 +1140,7 @@ void Engine::stepNear( double dt )
     in.m_sinceOnset = m_brain.sinceOnset();
     in.m_frameCentre = m_brain.frameCentre();
     in.m_frameChord = m_brain.frameChord();
+    in.m_welcome = m_brain.pieceNear();   // the foreground comes in episodes (31.12.2026)
     for ( const Voice &v : m_voices )
         if ( v.m_note >= 0 && v.m_released && ( v.m_source == 1 || v.m_source == 2 ) )
         {
@@ -1651,6 +1652,11 @@ void Engine::readBrainParams()
     // Vary (plan M6) lengthens a note's attack by up to 1.5 times at 1: the frame waits for the longest.
     m_bp.m_attack = g( ParamIdE::ATTACK ) * std::pow( 1.5f, std::clamp( g( ParamIdE::NOTE_VARY ), 0.0f, 1.0f ) );
     m_bp.m_form = std::clamp( g( ParamIdE::PIECE_FORM ), 0.0f, 1.0f );   // plan M4: the density behind it is the lead's
+    // A piece's plan (31.12.2026, Noctuary's docs/ARRANGEMENT.md): its shape, who rests in it, its chords
+    m_bp.m_shape = static_cast<int>( std::lround( g( ParamIdE::PIECE_SHAPE ) ) );
+    m_bp.m_rests = g( ParamIdE::PIECE_RESTS );
+    m_bp.m_pieceKind = m_pieceKindForced >= 0 ? m_pieceKindForced : static_cast<int>( std::lround( g( ParamIdE::PIECE_HARMONY ) ) );
+    m_bp.m_scaleSerial = m_scaleSerial;
     m_bp.m_pace = std::clamp( g( ParamIdE::BRAIN_PACE ), 0.5f, 4.0f );   // both conductors (copied below)
     m_bp.m_spectrum = &m_brainSpec;
     // The rest a pitch keeps after it is let go before the conductor may take it again (20.11.2026). Noctuary's presets
@@ -1986,7 +1992,14 @@ void Engine::followFloor( const float *L, const float *R, int n )
         }
     }
     const double dt = n / fs, follow = 1.0 - std::exp( -dt / 2.0 );
-    if ( mixing() ) return;   // the layers' mixer changes the mix (18.12.2026): the floor's share is not the music's
+    // the layers' mixer changes the mix (18.12.2026): the floor's share is not the music's; nor is it while the bass rests
+    if ( mixing() || m_brain.bassPresence() < 1.0f ) return;
+    if ( const double swell = m_brain.bassSwellDb(); swell != 0.0 )
+    {   // as the preset has it: the swell is the piece's, not a floor to be brought back
+        const double back = low * ( std::pow( 10.0, -0.1 * swell ) - 1.0 );
+        low += back;
+        all += back;
+    }
     m_floorLow += ( low / n - m_floorLow ) * follow;
     m_floorAll += ( all / n - m_floorAll ) * follow;
     if ( m_floorShare > 0.0f && m_foundationNote >= 0 && m_floorAll > 1.0e-12 )
@@ -2040,12 +2053,14 @@ void Engine::refreshScale()
         else if ( m_scaleChoice < 0 )
             makeBuiltinScale( 0, m_scale );   // the Scala slot comes with the editor: 12-TET until then
         m_scaleChoice = choice;
+        ++m_scaleSerial;
     }
     const int root = std::clamp( static_cast<int>( std::lround( base( ParamIdE::ROOT_NOTE ) ) ), 0, 11 );
     if ( root != m_rootPc )
     {   // a journey's step brings its key: the conductor plays on and comes home to the new one (25.12.2026)
         m_rootPc = root;
         m_brain.setHome( root );
+        ++m_scaleSerial;   // the scale's tones stand on another key
     }
     m_snapKeys = std::lround( base( ParamIdE::KEY_MAP ) ) == 0;
 }
@@ -2320,17 +2335,17 @@ void Engine::beginOn( int i, int note, float velocity, float distance, int sourc
     v.m_glowTarget.fill( 0.0f );
     v.m_subOn = ( v.m_cast > 0 ? m_guests[static_cast<size_t>( v.m_cast - 1 )].m_blk : m_blk ).m_subharmonics > 0.0f;
     // Plan M4 and M6: a conductor's note takes the piece's form and its own small differences when it begins, and keeps
-    // them. Form: at the piece's edges darker (by up to Form x 30 %) and farther (by up to Form x 0.2); at its height
-    // as the preset is. Vary: brightness +-15 %, width +-25 %, attack x0.75 .. x1.5, the plane +-0.08, all times Vary,
+    // them. Form: where the piece stands low softer, farther (by up to Form x 0.2) and, by a light of its own, darker; at
+    // its height a little louder, on the average at the preset's level (ClusterBrain::formBright(), formFar(), formGainDb()). Vary: brightness +-15 %, width +-25 %, attack x0.75 .. x1.5, the plane +-0.08, all times Vary,
     // and a slow swell of up to 2 dB x Vary (where the preset breathes, its breath's depth and rate varied instead).
-    v.m_formBright = v.m_varyBright = v.m_varyWidth = v.m_varyAttack = v.m_breathDepth = v.m_breathRate = 1.0f;
+    v.m_formBright = v.m_formGain = v.m_varyBright = v.m_varyWidth = v.m_varyAttack = v.m_breathDepth = v.m_breathRate = 1.0f;
     v.m_swellDb = 0.0f;
     if ( source == 1 || source == 2 )
     {
         const float form = std::clamp( cur( ParamIdE::PIECE_FORM ), 0.0f, 1.0f );
-        const float a = std::clamp( m_brain.pieceArc(), 0.0f, 1.0f );
-        v.m_formBright = 1.0f - 0.3f * form * ( 1.0f - a );
-        v.m_place = std::clamp( v.m_place + 0.2f * form * ( 1.0f - a ), 0.0f, 1.0f );
+        v.m_formBright = m_brain.formBright( form );
+        v.m_formGain = dbToGain( m_brain.formGainDb( form ) );
+        v.m_place = std::clamp( v.m_place + m_brain.formFar( form ), 0.0f, 1.0f );
         const float vary = std::clamp( cur( ParamIdE::NOTE_VARY ), 0.0f, 1.0f );
         if ( vary > 0.0f )
         {
@@ -6376,6 +6391,12 @@ void Engine::renderBlock()
                              : gl;
         cv.m_level = level * lm * std::exp2( expr( MpeTargetE::LEVEL ) );   // up to 6 dB
         cv.m_gain = gain * m_rissetGain;   // Risset's pulse (Phase 30), 1 when it is off
+        cv.m_gain *= v.m_formGain;
+        // The bass that rests (31.12.2026, ClusterBrain::bassPresence()): the floor's voices under 100 Hz glide away and
+        // back, while its fifth and its octave over them stay;
+        // and between its rests it swells and recedes with the piece (bassSwellDb()).
+        if ( v.m_source == FoundationSource && v.m_hz < 100.0 )
+            cv.m_gain *= m_brain.bassPresence() * dbToGain( m_brain.bassSwellDb() );
         if ( v.m_swellDb > 0.0f )   // Vary (plan M6): the note's slow swell; the card ramps the gain across the block
             cv.m_gain *= std::exp2( 0.16609640f * v.m_swellDb *
                                     std::sin( TwoPi * v.m_swellHz * static_cast<float>( v.m_age ) + v.m_swellPhase ) );
@@ -7519,6 +7540,7 @@ void Engine::renderBlock()
     }
     // The tonal balance (21.10.2026, Balance.h): the same on both ears, so the binaural mode keeps it too.
     m_balance.set( cur( ParamIdE::BALANCE ) );
+    leanBalance( m_balance, BalanceLo, BalanceHi, m_brain.bassPresence(), m_brain.bassSwellDb() );
     m_balance.process( m_nearL.data(), m_nearR.data(), G );
     {   // the mids taken down after the balance (29.11.2026): -6.0 dB at 775 Hz times Balance
         const float dip = -6.0f * std::clamp( cur( ParamIdE::BALANCE ), 0.0f, 1.0f );
@@ -7531,6 +7553,9 @@ void Engine::renderBlock()
         }
     }
     m_midDip.process( m_midDipState, m_nearL.data(), m_nearR.data(), G );
+    // the piece's own light and width (31.12.2026); the binaural mode's two ears keep their width
+    m_pieceTone.process( dbToGain( m_brain.toneDb() ), cur( ParamIdE::BINAURAL ) >= 0.5f ? 1.0f : dbToGain( m_brain.wideDb() ),
+                         m_nearL.data(), m_nearR.data(), G, m_cfg.m_sampleRate );
     // The highs tamed (25.11.2026, Tame.h): what the Balance's four slow decibels leave over Rich's calm presence and air.
     m_tame.process( m_nearL.data(), m_nearR.data(), G, cur( ParamIdE::TAME ) );
     followFloor( m_nearL.data(), m_nearR.data(), G );   // Floor (Phase 32): how much of the mix is the floor

@@ -336,7 +336,8 @@ bool keptByPresets( ParamIdE id )
            // the listener's cast and conductors (27.11.2026): the bank does not name them, a journey's step keeps them
            id == ParamIdE::CAST_ON || id == ParamIdE::CAST_PIECES || id == ParamIdE::CAST_SPLIT ||
            id == ParamIdE::CAST_LEVEL || id == ParamIdE::NOTE_VARY || id == ParamIdE::PIECE_FORM ||
-           id == ParamIdE::BRAIN2_ANSWER || id == ParamIdE::BRAIN_PACE ||
+           id == ParamIdE::BRAIN2_ANSWER || id == ParamIdE::BRAIN_PACE || id == ParamIdE::PIECE_SHAPE ||
+           id == ParamIdE::PIECE_RESTS || id == ParamIdE::PIECE_HARMONY ||
            id == ParamIdE::FLOOR_SPREAD ||   // the floor of more than one tone is the listener's too
            // the near layer (29.11.2026): a sound preset leaves it standing; Auto brings a foreground from the bank
            isNearParam( static_cast<int>( id ) );

@@ -30,6 +30,8 @@
 #include "additiv/Dsp.h"
 #include "additiv/Effects.h"
 #include "additiv/Balance.h"
+#include "additiv/BassRest.h"
+#include "additiv/PieceTone.h"
 #include "additiv/Tame.h"
 #include "additiv/Image.h"
 #include "additiv/Limiter.h"
@@ -246,14 +248,21 @@ public:
      * @brief The kinds of piece the conductors play (30.12.2026): ordinary ones, or the figures written out for deep and
      *        for mystic pieces (ClusterBrain::Figure), as far as the tuning holds them. From the next piece on; the
      *        first after reset() too.
-     * @param[in] kind    0 ordinary, 1 Deep, 2 Mystic
+     * @param[in] kind    0 ordinary, 1 Deep, 2 Mystic, 3 Dark, 4 Light, 5 Auto; -1 as the Harmony knob says (the default)
      * @param[in] figure  only this one, 1 .. ClusterBrain::Figures, for tests and samples; 0: drawn
      */
     void setPieces( int kind, int figure = 0 )
     {
-        m_bp.m_pieceKind = m_bp2.m_pieceKind = kind;
+        m_pieceKindForced = kind;
         m_bp.m_figure = m_bp2.m_figure = figure;
     }
+    /**
+     * @brief How long this preset is still heard before a journey's next step has taken over (JourneyPlayer::stay();
+     *        31.12.2026): a piece that begins is cut to it, so that a step does not end in the middle of one. The render
+     *        thread, every block while a journey plays.
+     * @param[in] seconds  that long from now; 0: nothing is known, the pieces are as long as they are drawn
+     */
+    void setStay( double seconds ) { m_bp.m_stay = m_bp2.m_stay = seconds; }
 
     /** @brief One note the conductors or the foundation begin or let go (auditConductor() reports it). */
     struct AuditNote
@@ -1182,13 +1191,14 @@ private:
         float m_suck = 0.0f;       ///< 1 .. 0 over 0.15 s after the note began: the swell drawn into it
         int   m_cast = 0;          ///< the cast (plan M1): its sound, 0 home, 1 .. CastGuests a guest
         // Plan M4 and M6: what a conductor's note began with (1 and 0: as the preset is)
-        float m_formBright = 1.0f;    ///< Form: its brightness against the preset's (0.7 .. 1)
+        float m_formBright = 1.0f;    ///< Form: its brightness against the preset's (0.25 .. 1)
         float m_varyBright = 1.0f;    ///< Vary: its brightness, times
         float m_varyWidth = 1.0f;     ///< Vary: its cloud's width, times
         float m_varyAttack = 1.0f;    ///< Vary: its attack, times (0.75 .. 1.5 at Vary 1)
         float m_breathDepth = 1.0f;   ///< Vary: its breath's depth, times (where the preset breathes)
         float m_breathRate = 1.0f;    ///< Vary: its breath's rate, times
         float m_swellDb = 0.0f;       ///< Vary: its level's slow swell, dB either way (where the preset does not breathe)
+        float m_formGain = 1.0f;      ///< Form: how much softer it began than at the piece's height
         float m_swellHz = 0.03f;      ///< the swell's rate, Hz (a period of 20 .. 60 s)
         float m_swellPhase = 0.0f;    ///< and where it begins, radians
         int   m_nextCast = 0;      ///< the sound of the note waiting for it while it is stolen
@@ -1675,6 +1685,8 @@ private:
     int                m_prevSounding = 0;      ///< voices sounding after the block before
     FixedScale         m_scale;                 ///< the current scale
     int                m_scaleChoice = -1;      ///< the choice m_scale was built from
+    int                m_scaleSerial = 0;       ///< counts its changes, its key's too (BrainParams::m_scaleSerial)
+    int                m_pieceKindForced = -1;  ///< setPieces()'s kind; -1: the Harmony knob's
     int                m_rootPc = 0;            ///< the scale's root, a pitch class
     bool               m_snapKeys = true;       ///< key mapping
     Reverb             m_far;                   ///< the far plane's reverb (Noctuary's FDN)
@@ -1689,6 +1701,10 @@ private:
     float              m_prevLoopMix = 0.0f;    ///< the loop's mix the last block (ramped across this one)
     float              m_prevLoopToFar = 0.0f;  ///< and its send into the far plane
     ImageMatch         m_image;                 ///< the width per band (image, Image.h)
+    /** @brief The balance's ranges, dB of the whole (where they come from: prepare()): the lower edges. */
+    static constexpr float BalanceLo[BalanceMatch::Bands] = { -17.0f, -10.6f, -9.0f, -13.1f, -22.0f, -36.8f };
+    /** @brief And the upper ones. */
+    static constexpr float BalanceHi[BalanceMatch::Bands] = { -8.3f, -6.2f, -3.6f, -6.4f, -15.3f, -22.5f };
     BalanceMatch       m_balance;               ///< the tonal balance (balance, Balance.h)
     TameHighs          m_tame;   ///< the highs over Robert Rich's calm recordings taken down (tame, Tame.h)
     TruePeakLimiter    m_limiter;               ///< the output's true-peak limiter, -1 dBTP (after the soft clip)
@@ -1696,6 +1712,7 @@ private:
     /// Balance. By ear its mids carried 56 % of the loudness (Vowel Choir) against Robert Rich's 44 %; Noctuary's listening test chose -6 (hoerprobe2911 C).
     ToneEq             m_midDip;
     ToneEq::State      m_midDipState;           ///< its filters' memory
+    PieceTone          m_pieceTone;             ///< the piece's light and width on the whole mix (31.12.2026)
     float              m_midDipDb = 1.0f;       ///< its gain now (1: not set yet)
     // The Subsonic (29.11.2026, Noctuary's): a fourth-order Butterworth high-pass at 25 Hz, two second-order stages
     Svf                m_subHpL[2];             ///< its two stages, left

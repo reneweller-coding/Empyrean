@@ -516,6 +516,9 @@ enum class ParamIdE : int
     RING_SIZE,           ///< 0 .. 1: the grains' size (their register: C7 small .. C5 large)
     RING_SHEAR,          ///< 0 .. 1: how fast the clumps orbit (the inner ones faster, as Kepler has it)
     RING_CLUMPS,         ///< 0 .. 1: how many of the collisions are in the clumps (the rest anywhere round)
+    PIECE_SHAPE,   ///< how a piece goes from its beginning to its end (31.12.2026, Noctuary's docs/ARRANGEMENT.md; BrainParams::m_shape)
+    PIECE_RESTS,   ///< 0 .. 1: who plays steps out for a while and comes back (BrainParams::m_rests)
+    PIECE_HARMONY, ///< the pieces' harmony: free, a kind of chord figures, or by the scale's mood (BrainParams::m_pieceKind)
     COUNT       ///< number of parameters
 };
 
@@ -645,6 +648,8 @@ constexpr int            NumRainSurfaces = 4;                 ///< entries of Ra
 extern const char *const RainSurfaceNames[NumRainSurfaces];   ///< "Water", "Leaves", "Stone", "Tin Roof"
 constexpr int            NumFoliages = 4;                     ///< entries of FoliageNames
 extern const char *const FoliageNames[NumFoliages];           ///< "Broadleaf", "Pine", "Grass", "Dry Leaves"
+extern const char *const PieceShapeNames[9];     ///< "Auto", then ClusterBrain::shapeName(1) .. (8)
+extern const char *const PieceHarmonyNames[6];   ///< "Free", "Deep", "Mystic", "Dark", "Light", "Auto": BrainParams::m_pieceKind
 constexpr int            NumHaloTurns = 2;                    ///< entries of HaloTurnNames
 extern const char *const HaloTurnNames[NumHaloTurns];         ///< "Counter-clockwise", "Clockwise"
 constexpr int            NumStreams = 4;                      ///< entries of StreamsNames (StreamsE)

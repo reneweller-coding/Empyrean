@@ -1,7 +1,7 @@
 /**
  * @file NightDirector.h
  * @brief The night director (20.11.2026, plan D3): a night of so many hours as a journey with a form -- falling
- *        asleep, a deep middle in waves of about ninety minutes, a morning -- composed from the bank along a curve of
+ *        asleep, a middle in waves whose fullest hours are early, a morning -- composed from the bank along a curve of
  *        stillness and brightness, every glide a step to something that sounds alike.
  *
  * A shipped Whole Night is twenty-four presets in a circle, about three and a quarter hours, the same all through. A
@@ -10,11 +10,14 @@
  * (so the same curve serves any family of groups):
  *
  *  - **falling asleep**, the first 8 % of the night (30 to 45 minutes, at most a quarter): the stillness eases from
- *    the 55th percentile down to the 6th, the brightness from the 50th to the 12th (a half cosine each);
- *  - **the middle**: deep, with waves -- as many as fit at about ninety minutes each (round( middle / 90 min ), one at
- *    the least), each rising from the deep and falling back, ((1 - cos 2 pi f) / 2)^2 so most of a wave is near the
- *    deep, up to 30 points of stillness and 15 of brightness at the crest, the later waves a little higher (0.6 of
- *    that at the first, the whole at the last: sleep grows lighter towards the morning);
+ *    the 55th percentile down to the 6th, the brightness from the 50th to the 24th (a half cosine each);
+ *  - **the middle**: deep, with two sets of waves that never keep step (31.12.2026, docs/ARRANGEMENT.md) -- the
+ *    stillness's, as many as fit at about ninety minutes each (one at the least), ((1 - cos 2 pi f) / 2)^2 so most of a
+ *    wave is near the deep, up to 36 points; and the brightness's of about two hours and a quarter, up to 18 points. A
+ *    sleep concert's fullest hours are its early ones and its emptiest come after the middle: the waves stand at their
+ *    full height for the first third, and at a quarter of it from two thirds on -- thin there, not silent. The
+ *    brightness's floor sinks from the 24th percentile to the 10th on the way. (Until then both moved in the same waves,
+ *    the last the highest: the night was richest where it should be emptiest.)
  *  - **the morning**, the last 8 % (30 to 45 minutes): from the deep to the 65th percentile of stillness and the 85th
  *    of brightness -- brighter and a little more moving; the dawn groups (Dawn Choruses) are drawn from as well and
  *    weigh in more the nearer the end.

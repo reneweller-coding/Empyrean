@@ -6898,7 +6898,8 @@ int main( int argc, char **argv )
             { notes.push_back( { static_cast<int>( std::lround( t * 1000.0 ) ), note, source, on ? 1 : 0 } ); };
             auto                         held = std::make_unique<Engine>();
             Engine                      &e = *held;
-            std::array<float, NumParams> host{};   // the instrument's own parameters, as a host keeps them
+            e.setParam( ParamIdE::PIECE_RESTS, 0.0f );   // no episodes: near events are to be compared, not waited for
+            std::array<float, NumParams> host{};         // the instrument's own parameters, as a host keeps them
             for ( int k = 0; k < NumParams; ++k )
                 host[static_cast<size_t>( k )] = e.param( static_cast<ParamIdE>( k ) );
             auto step = [&]( int s, double glide )

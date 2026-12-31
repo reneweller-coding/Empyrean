@@ -215,7 +215,7 @@ with pictures by [KaleidoscopeEnhanced](https://github.com/reneweller-coding/Kal
   modulators with them, the filters moving into each other by transport; a morph knob between two slots; and
   journeys, presets in a row glided into each other for a whole night (531 come with it, nineteen of them whole nights),
   each shown with its length, and rendered into WAV, FLAC, Ogg Vorbis or MP3 by Empyrean Journeys; and a night director
-  that writes a night of so many hours with a form -- falling asleep, deep waves of about ninety minutes, a morning --
+  that writes a night of so many hours with a form -- falling asleep, slow waves that are fullest in the first hours, a morning --
   along a curve of measured movement and brightness (Core/include/additiv/NightDirector.h).
 
 ## Build

@@ -44,6 +44,9 @@ const char *const FilterModelNames[NumFilterModels] = { "Off",   "LP 6",  "LP 12
 const char *const LifeModeNames[NumLifeModes] = { "Off",    "Lenia", "Turing",   "Kaleidoscope", "Tunnel",
                                                   "Spiral", "Flow",  "Feedback", "Rain",         "Starfield",
                                                   "Moire",  "Fluid", "Islands" };
+const char *const PieceShapeNames[9] = { "Auto",  "Arch",   "Level",   "Growth", "Weathering",
+                                         "Waves", "Valley", "Plateau", "Period" };
+const char *const PieceHarmonyNames[6] = { "Free", "Deep", "Mystic", "Dark", "Light", "Auto" };
 const char *const SyncModeNames[NumSyncModes] = { "Global", "Chimera", "Swarm" };
 const char *const MpeTargetNames[NumMpeTargets] = { "Off",    "Level",   "Filter", "Brightness", "Width",
                                                     "Nearer", "Shimmer", "Motion", "Breath" };
@@ -640,6 +643,10 @@ const std::array<ParamDesc, NumParams> Table = { {
     F( ParamIdE::RING_SIZE, "ring_size", "Grain Size", "Ring Particles", 0.f, 1.f, 0.5f, 1.f, "" ),
     F( ParamIdE::RING_SHEAR, "ring_shear", "Shear", "Ring Particles", 0.f, 1.f, 0.5f, 1.f, "" ),
     F( ParamIdE::RING_CLUMPS, "ring_clumps", "Clumps", "Ring Particles", 0.f, 1.f, 0.5f, 1.f, "" ),
+    // A piece's plan (31.12.2026, Noctuary's docs/ARRANGEMENT.md)
+    C( ParamIdE::PIECE_SHAPE, "piece_shape", "Shape", "Conductor", PieceShapeNames, 9, 0 ),
+    F( ParamIdE::PIECE_RESTS, "piece_rests", "Rests", "Conductor", 0.f, 1.f, 0.5f, 1.f, "" ),
+    C( ParamIdE::PIECE_HARMONY, "piece_harmony", "Harmony", "Conductor", PieceHarmonyNames, 6, 5 ),
 } };
 
 }   // namespace

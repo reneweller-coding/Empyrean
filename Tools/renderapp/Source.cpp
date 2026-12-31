@@ -295,6 +295,7 @@ public:
             const std::lock_guard<std::mutex> hold( m_lock );
             m_step = st.m_preset;
         }
+        m_engine->setStay( m_player.stay() );
         m_engine->process( left, right, frames );
         m_time += dt;
     }

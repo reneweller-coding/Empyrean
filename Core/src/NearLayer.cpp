@@ -762,6 +762,7 @@ void NearLayer::step( double dt, const NearLayerInputs &in, const NearHost &host
     ni.m_releasing = in.m_releasing;
     ni.m_frameCentre = in.m_frameCentre;
     ni.m_frameChord = in.m_frameChord;
+    ni.m_welcome = in.m_welcome;
     {   // where the near source plays a note: its ratio and its octave
         const ambient::SlotParams &ns = ( m.m_eventHeld ? m.m_heldVp : m.m_vp ).m_slot[NearSlot];
         ni.m_sourceRatio = ambient::SlotRatios[std::clamp( ns.m_ratio, 0, ambient::NumSlotRatios - 1 )] *

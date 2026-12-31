@@ -13,7 +13,7 @@ is the part of the presets' parameters (make_journeys.py, 19./20.11.2026):
               over nine nights the measured motion alone followed the curve with a Spearman of 0.01 on average,
               without it 0.32; the stillness itself 0.98 either way.)
   moving      how much a preset moves by itself, half measured, half set (the conductor's pace and the figures do not
-              show in a chord of fourteen seconds) -- what make_journeys.timings() makes a stay's length of
+              show in a chord of fourteen seconds) -- the longer stays go to what moves most
 
 Both per preset in the bank's order, as z-scores (three decimals: the director ranks them). And the families of groups
 the shipped Whole Nights draw from (WHOLE_NIGHTS), the director's choices beside "all of them" and "the whole bank",

@@ -46,6 +46,7 @@ struct NearLayerInputs
     bool   m_releasing = false;    ///< a conductor's voice is letting go right now
     int    m_frameCentre = -1;     ///< its harmonic frame's centre, MIDI; -1 without one
     int    m_frameChord = 0;       ///< the frame's chord above the centre, bit k for k semitones
+    float  m_welcome = -1.0f;      ///< the piece's say (ClusterBrain::pieceNear()): 1 in an episode, 0 between two, -1 none
 };
 
 /** @brief What the near layer asks of the instrument it plays in: its tuning and its ear. */

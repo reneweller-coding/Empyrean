@@ -249,8 +249,17 @@ const Info InfoTable[] = {
     { "cast_level", "The guests' notes against this preset's own, in dB." },
     { "note_vary", "Every conductor's note a little different: brightness, width, attack, place, and a slow swell of "
                    "its level. 0: every note alike." },
-    { "piece_form", "A piece sets out, rises and recedes: at its edges fewer notes, darker and farther, at its height "
-                    "the preset as it is. 0: every moment of a piece alike." },
+    { "piece_form", "How much a piece changes on its way: where it stands low fewer notes, softer, darker and farther, at "
+                    "its height more and a little louder; its level on the average is the preset's. "
+                    "The light and the width of the whole mix go slow ways of their own. 0: every moment of a piece alike." },
+    { "piece_shape", "How a piece goes from its beginning to its end; Auto draws another for each. Arch, Level, Growth, "
+                     "Weathering, Waves, Valley, Plateau, Period. No piece ends in silence: the next comes in over the "
+                     "tones they share. Its depth is Form's." },
+    { "piece_rests", "Who plays steps out for a while and comes back: the second conductor, the bass under 100 Hz, the near "
+                     "events between their episodes. Never all at once. 0: whoever plays plays on." },
+    { "piece_harmony", "The pieces' chords. Free: found in the scale. Deep, Mystic, Dark, Light: written progressions of that "
+                       "kind, where the tuning holds them. Auto: not quite every second piece takes one that suits the "
+                       "scale's mood and never rubs." },
     { "brain2_answer", "The second conductor waits for the first to speak and answers shortly after, rather than "
                        "keeping its own clock. 0: its own clock." },
     { "brain_pace", "How often anything begins: gaps, holds and the chords' dwell divided by it -- as many voices, "
