@@ -1,12 +1,6 @@
 # Release notes
 
-## In the next version
-
-**The library may lie anywhere** (01.01.2027). Noctuary's setup now asks where its sample library should go, and Empyrean reads
-the answer by itself for the near layer's recordings.
-
-**A near preset chosen stays chosen** (01.01.2027). The box on the Near page could fall back to the preset that was still
-playing in the quarter of a second after a choice, and nothing was loaded.
+## 1.8.0 (01.01.2027): pieces of more than one form, and journeys composed anew
 
 - **Pieces of more than one form** (31.12.2026). A piece used to be one arch: out, up, back. Measured on 2,800 pieces of dark
   ambient, space ambient, drone and ambient, three in ten are level, many only grow, some wear away, and brightness and
@@ -35,6 +29,10 @@ playing in the quarter of a second after a choice, and nothing was loaded.
   Voicemeeter's output if Voicemeeter runs, else the ASIO driver of the device Windows plays through, else Windows' own
   output as before. A choice made in the audio settings stays; where Voicemeeter was chosen and does not run, its output is
   put aside until it does.
+- **The library may lie anywhere** (01.01.2027). Noctuary's setup now asks where its sample library should go, and Empyrean reads
+  the answer by itself for the near layer's recordings.
+- **A near preset chosen stays chosen** (01.01.2027). The box on the Near page could fall back to the preset that was still
+  playing in the quarter of a second after a choice, and nothing was loaded.
 
 ## 1.7.0 (26.12.2026): every journey has an end, and the pictures see each note
 
