@@ -6407,6 +6407,7 @@ int main( int argc, char **argv )
         {
             auto e = std::make_unique<Engine>();
             e->loadPreset( 0 );
+            e->setParam( ParamIdE::PIECE_RESTS, 0.0f );   // no episodes: the near layer's own clock is what is asked here
             if ( nearOn )
             {
                 e->applyNearPreset( flute );
@@ -6443,6 +6444,7 @@ int main( int argc, char **argv )
         {
             auto e = std::make_unique<Engine>();
             e->loadPreset( 0 );
+            e->setParam( ParamIdE::PIECE_RESTS, 0.0f );   // no episodes: the near layer's own clock is what is asked here
             e->applyNearPreset( findNearPreset( "Quiet, Please" ) );
             e->setParam( ParamIdE::FORE_RATE, 12.0f );
             e->setParam( ParamIdE::FORE_HOLD, 0.0f );
@@ -7167,6 +7169,7 @@ int main( int argc, char **argv )
         auto      held = std::make_unique<Engine>();
         Engine   &e = *held;
         e.applyNearPreset( bow );
+        e.setParam( ParamIdE::PIECE_RESTS, 0.0f );   // no episodes: the near layer's own clock is what is asked here
         e.setParam( ParamIdE::FORE_RATE, 10.0f );
         e.setParam( ParamIdE::FORE_CHANCE, 1.0f );
         const bool opened = bow > 0 && into >= 0 && openOffline( e, true, 143 );

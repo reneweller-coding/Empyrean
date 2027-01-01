@@ -16,6 +16,7 @@
  "Core/include/@/Tame.h": "a8536ef8fd7a16470ee77628d4741e646c889f23d3e9b4f4370fe8827d9bbf28",
  "Core/include/@/BassRest.h": "243c88b365f7725db21d1feb3848033411910e99b082303393b47adc84b386b5",
  "Core/include/@/PieceTone.h": "158e8bd16766a509f173755972d229e55f5fbfb112f57adfc87636300f680a0e",
+ "Core/include/@/LibraryFolder.h": "bdd63d15b08a1605b6dc6189b1b583a190308a586b4380aa38faff3ac7a79aec",
  "Core/include/@/Listening.h": "0f7ae76c350ecd1603e1a8493239e905bca748b8f1cd7b31105a10cb741688f5",
  "Core/include/@/ScoreNotes.h": "b328842f165ab9d43f84a8836775ac8cc20294e6f48cd384319fbcd63d03bb65",
  "Core/include/@/Limiter.h": "5309dd0a9fd75f6845170f8adb46e79efa7d95eaf75bf94070dcf1e07aa53943",
@@ -46,7 +47,7 @@
  "Tools/renderapp/Mp3Writer.h": "f849b1e6e6f7ef10453f7f28a57c9b27d3caaa8b64188d308072a4865b6384fd",
  "Tools/renderapp/Mp3Writer.cpp": "fc88669aa076045b690d37805991b754c7c5f5de01c7a46c52ba17ba16ba3d03",
  "Tests/TestRate.h": "e8cedd862914a27ef037b5dca96364be3ed7c1f9248be20bb21ad106d341d224",
- "Tools/family/sync_shared.py": "2ca81b8fc3a8306f3718439b58f031c09ad7b5577ddb5bf91c7c9886c4024cee",
+ "Tools/family/sync_shared.py": "fc8eeabddf6c4b1748c8b25457d39eac370d0f16e09213fd2fbad7ed72641726",
  "Tools/family/check_constants.py": "22e80206aae675c22a2c34efa10b046a6382bfa5992f23d547c8ff6ffd415878",
  "Tools/family/family_constants.py": "689a605bbccaedd25bd779857b7e740397fc95c8be936cc95d6d05a491251e50"
 }

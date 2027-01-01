@@ -48,6 +48,8 @@ private:
 
     AdditivProcessor &m_proc;             ///< whose near layer
     juce::ComboBox    m_box;              ///< the near bank
+    static constexpr int NotShown = -2;   ///< m_shown before the box was set, and after a choice
+    int               m_shown = NotShown; ///< the near preset the box was last set to; -1 for none
     ParamPage         m_params;           ///< the knobs
     bool              m_autoWas = true;   ///< Auto as last seen (switched on: a draw for the preset that plays)
     juce::String      m_line;             ///< the line as last drawn

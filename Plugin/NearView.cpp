@@ -42,6 +42,7 @@ NearPage::NearPage( AdditivProcessor &proc, const frame::ControlActions &actions
     {
         const int id = m_box.getSelectedId();
         if ( id > 0 && id - 1 != m_proc.nearPreset() ) m_proc.applyNearPreset( id - 1 );
+        m_shown = NotShown;   // whatever plays now is what the box shows next
     };
     addAndMakeVisible( m_box );
     addAndMakeVisible( m_params );
@@ -100,13 +101,12 @@ void NearPage::timerCallback()
     if ( autoOn && !m_autoWas && m_proc.currentPreset() >= 0 )
         m_proc.applyNearAuto( m_proc.currentPreset() );   // Auto switched on: the draw for the preset that plays
     m_autoWas = autoOn;
-    const int k = m_proc.nearPreset();
-    if ( k + 1 != m_box.getSelectedId() )
+    // Only what has changed is shown: a box tells of a choice one message after it was made, and a timer that ran in
+    // between set it back to what was still playing, so the choice was lost (01.01.2027, found in Noctuary).
+    if ( const int k = m_proc.nearPreset(); k != m_shown )
     {
-        if ( k >= 0 )
-            m_box.setSelectedId( k + 1, juce::dontSendNotification );
-        else
-            m_box.setSelectedId( 0, juce::dontSendNotification );
+        m_shown = k;
+        m_box.setSelectedId( k >= 0 ? k + 1 : 0, juce::dontSendNotification );
     }
     const juce::String line = statusLine();
     if ( line != m_line )

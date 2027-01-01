@@ -11,6 +11,7 @@
  */
 #include "additiv/NearLayer.h"
 #include "additiv/Constants.h"
+#include "additiv/LibraryFolder.h"   // the folder chosen for the library in Noctuary or its setup
 #include "additiv/Params.h"
 #include "additiv/Presets.h"
 #include "ambient/Near.h"
@@ -272,19 +273,15 @@ std::filesystem::path pathOf( const std::string &s )
 
 /**
  * @brief Where Noctuary's library may be (its rootsOfTheLibrary without the packs Empyrean does not load):
- *        AMBIENT_LIBRARY, Documents/Noctuary, ProgramData/Noctuary, LocalAppData/Noctuary.
+ *        AMBIENT_LIBRARY, the folder chosen in Noctuary or its setup, Documents/Noctuary, ProgramData/Noctuary,
+ *        LocalAppData/Noctuary.
  * @return the roots, in that order
  */
 std::vector<std::filesystem::path> libraryRoots()
 {
     std::vector<std::filesystem::path> roots;
     if ( const char *env = std::getenv( "AMBIENT_LIBRARY" ) ) roots.emplace_back( env );
-    if ( const char *home = std::getenv( "USERPROFILE" ) )
-        roots.push_back( std::filesystem::path( home ) / "Documents" / "Noctuary" );
-    if ( const char *shared = std::getenv( "ProgramData" ) )
-        roots.push_back( std::filesystem::path( shared ) / "Noctuary" );
-    if ( const char *local = std::getenv( "LOCALAPPDATA" ) )
-        roots.push_back( std::filesystem::path( local ) / "Noctuary" );
+    for ( auto &place : libraryPlaces() ) roots.push_back( std::move( place ) );
     return roots;
 }
 }   // namespace
