@@ -27,7 +27,8 @@
  * the seconds asked (240 by default) -- the chord arriving within seconds, as a preset chosen on the
  * panel does -- and writes per preset where the conductor's notes stand: the
  * lowest note's median, the share of the time it is at B2 or below, the share it is the root, how
- * many notes sound, the share of the power below 150 Hz -- whether the music has a floor -- and the
+ * many notes sound, the share of the power below 150 Hz -- whether the music has a floor -- what is heard of it
+ * (K-weighted: the share under 160 Hz, "ground", the part over 1.4 kHz in dB, "highs", and the loudness) -- and the
  * level (dBFS RMS).
  * --set changes knobs after the preset's (to hear a change against the bank as it is).
  *
@@ -100,6 +101,56 @@ fs::path repoRoot()
  *         to build up (at 16 s the played level hardly differed from the chord's; at 48 s by up to +11.7 dB). */
 constexpr double PlayedSeconds = 45.0;
 
+/** @brief A filter of the second order, in the transposed direct form II. */
+struct Biquad
+{
+    double b0;         ///< of the input
+    double b1;         ///< of the input a sample ago
+    double b2;         ///< and two samples ago
+    double a1;         ///< of the output a sample ago, subtracted
+    double a2;         ///< and two samples ago
+    double z1 = 0.0;   ///< the first state
+    double z2 = 0.0;   ///< the second
+    /** @brief One sample. @param[in] x  in. @return out */
+    double run( double x )
+    {
+        const double y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        return y;
+    }
+};
+
+/** @brief The K-weighting at 48 kHz (BS.1770-4: the head's shelf, then the RLB high pass), one channel. */
+struct KWeight
+{
+    Biquad m_shelf{ 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241,
+                    0.73248077421585 };                                    ///< the head's shelf
+    Biquad m_rlb{ 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };   ///< the RLB high pass
+    /** @brief One sample. @param[in] x  in. @return out */
+    double run( double x ) { return m_rlb.run( m_shelf.run( x ) ); }
+};
+
+/**
+ * @brief A low or a high pass of the fourth order (Butterworth, two RBJ biquads).
+ * @param[in] hz    the corner
+ * @param[in] rate  the sample rate
+ * @param[in] high  the high pass
+ * @return its two halves, one after the other
+ */
+std::array<Biquad, 2> butterworth4( double hz, double rate, bool high )
+{
+    std::array<Biquad, 2> out{};
+    const double          w = TwoPiD * hz / rate, cw = std::cos( w );
+    for ( int k = 0; k < 2; ++k )
+    {
+        const double alpha = std::sin( w ) / ( 2.0 * ( k == 0 ? 0.54119610 : 1.30656296 ) ), a0 = 1.0 + alpha;
+        const double b = ( high ? 1.0 + cw : 1.0 - cw ) / ( 2.0 * a0 );
+        out[static_cast<size_t>( k )] = { b, high ? -2.0 * b : 2.0 * b, b, -2.0 * cw / a0, ( 1.0 - alpha ) / a0 };
+    }
+    return out;
+}
+
 /**
  * @brief A sound's loudness as a preset's is measured (see the file comment): the chord with the conductor off, the
  *        attack at most half a second, the master at 0 dB; and what it sounds like when asked.
@@ -139,30 +190,13 @@ double measureSound( const float *values, const std::string &mod, double seconds
     // strike -- what a listener levels by. (The last eight seconds measured the bells' and the glass's decay, 20 dB
     // under their strike. The loudest second's RMS weighed a wave room's bass as much as a rain's glints, which the ear
     // does not: so the loudness's weighting, 16.10.2026.)
-    const int          n = 512;
-    const int          blocks = static_cast<int>( seconds * c.m_sampleRate / n );
-    const int          perSecond = static_cast<int>( c.m_sampleRate / n );
-    std::vector<float> L( n ), R( n );
-    double             sq = 0.0, loudest = 0.0;
-    int                inWindow = 0;
-    // The K-weighting at 48 kHz (BS.1770-4: the head's shelf, then the RLB high pass), a pair of biquads a channel.
-    struct Biquad
-    {
-        double b0, b1, b2, a1, a2, z1 = 0.0, z2 = 0.0;
-        double run( double x )
-        {
-            const double y = b0 * x + z1;
-            z1 = b1 * x - a1 * y + z2;
-            z2 = b2 * x - a2 * y;
-            return y;
-        }
-    };
-    Biquad shelf[2], rlb[2];
-    for ( int ch = 0; ch < 2; ++ch )
-    {
-        shelf[ch] = { 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585 };
-        rlb[ch] = { 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };
-    }
+    const int           n = 512;
+    const int           blocks = static_cast<int>( seconds * c.m_sampleRate / n );
+    const int           perSecond = static_cast<int>( c.m_sampleRate / n );
+    std::vector<float>  L( n ), R( n );
+    double              sq = 0.0, loudest = 0.0;
+    int                 inWindow = 0;
+    KWeight             heard[2];   // a channel each
     std::vector<double> seconds3;   // per second the K-weighted power, both channels summed
     // The last eight seconds kept for the description.
     const int          keepFrom = std::max( 0, blocks - static_cast<int>( 8.0 * c.m_sampleRate / n ) );
@@ -177,7 +211,7 @@ double measureSound( const float *values, const std::string &mod, double seconds
         }
         for ( int i = 0; i < n; ++i )
         {
-            const double l = rlb[0].run( shelf[0].run( L[i] ) ), r = rlb[1].run( shelf[1].run( R[i] ) );
+            const double l = heard[0].run( L[i] ), r = heard[1].run( R[i] );
             sq += l * l + r * r;
         }
         if ( ++inWindow == perSecond )
@@ -339,115 +373,160 @@ int nudgeCheck( const std::vector<int> &which, double seconds )
  * @param[in] seconds    how long each plays
  * @param[in] out        the file
  * @param[in] overrides  knobs set after the preset's
+ * @param[in] jobs       engines at once; the lines stand in the order they finish
+ * @param[in] ownGain    at its own master gain, so that what is heard is what the panel plays; else at 0 dB
  * @return 0 on success
  */
 int registerMode( const std::vector<int> &which, double seconds, const fs::path &out,
-                  const std::vector<std::pair<ParamIdE, float>> &overrides )
+                  const std::vector<std::pair<ParamIdE, float>> &overrides, int jobs, bool ownGain )
 {
-    std::ofstream    f( out );
-    const auto       t0 = std::chrono::steady_clock::now();
-    double           sumLowBass = 0.0, sumRoot = 0.0, sumBand = 0.0;
-    std::vector<int> medians;
-    for ( size_t k = 0; k < which.size(); ++k )
+    std::ofstream       f( out );
+    const auto          t0 = std::chrono::steady_clock::now();
+    double              sumLowBass = 0.0, sumRoot = 0.0, sumBand = 0.0;
+    std::vector<int>    medians;
+    std::atomic<size_t> next{ 0 };
+    std::atomic<bool>   failed{ false };
+    std::mutex          lock;   // the file, the sums and the console
+    auto                work = [&]()
     {
-        const int index = which[k];
-        Engine    e;
-        e.setRealtime( false );
-        float       values[NumParams];
-        std::string mod, error;
-        presetValues( index, values, &mod );
-        for ( const auto &[id, v] : overrides ) values[static_cast<int>( id )] = v;
-        for ( int i = 0; i < NumParams; ++i ) e.setParam( static_cast<ParamIdE>( i ), values[i] );
-        e.setModText( mod );
-        e.setParam( ParamIdE::BRAIN_ON, 1.0f );
-        e.setParam( ParamIdE::MASTER_GAIN, 0.0f );
-        EngineConfig c;
-        c.m_maxHostBlock = 2048;
-        c.m_realtimeGpuClass = false;
-        c.m_sunClock = DaySun;   // by day, as the levels are measured (Phase 30)
-        e.setLocation( 52.52, 13.40 );
-        if ( !e.prepare( c, &error ) )
+        for ( size_t k = next++; k < which.size() && !failed; k = next++ )
         {
-            std::fprintf( stderr, "additiv_presets: %s\n", error.c_str() );
-            return 1;
-        }
-        e.requestFill();   // as a preset chosen on the panel: the chord within seconds
-        const int          n = 2048, blocks = static_cast<int>( seconds * c.m_sampleRate / n ),
-                           warm = static_cast<int>( 20.0 * c.m_sampleRate / n );
-        std::vector<float> L( n ), R( n );
-        // The power below 150 Hz: a second-order low pass on each side (RBJ, Q 0.707).
-        const double w0 = TwoPiD * 150.0 / c.m_sampleRate, alpha = std::sin( w0 ) / ( 2.0 * SqrtHalfD ),
-                     cw = std::cos( w0 );
-        const double a0 = 1.0 + alpha, b0 = ( 1.0 - cw ) / 2.0 / a0, b1 = ( 1.0 - cw ) / a0, b2 = b0,
-                     a1 = -2.0 * cw / a0, a2 = ( 1.0 - alpha ) / a0;
-        double       zl[2] = { 0.0, 0.0 }, zr[2] = { 0.0, 0.0 };
-        double       low = 0.0, all = 0.0;
-        std::vector<int> lowest;
-        int              bassTicks = 0, rootTicks = 0, ticks = 0, notesSum = 0;
-        for ( int b = 0; b < blocks; ++b )
-        {
-            e.process( L.data(), R.data(), n );
-            for ( int i = 0; i < n; ++i )
+            const int index = which[k];
+            Engine    e;
+            e.setRealtime( false );
+            float       values[NumParams];
+            std::string mod, error;
+            presetValues( index, values, &mod );
+            for ( const auto &[id, v] : overrides ) values[static_cast<int>( id )] = v;
+            for ( int i = 0; i < NumParams; ++i ) e.setParam( static_cast<ParamIdE>( i ), values[i] );
+            e.setModText( mod );
+            e.setParam( ParamIdE::BRAIN_ON, 1.0f );
+            if ( !ownGain ) e.setParam( ParamIdE::MASTER_GAIN, 0.0f );
+            EngineConfig c;
+            c.m_maxHostBlock = 2048;
+            c.m_realtimeGpuClass = false;
+            c.m_sunClock = DaySun;   // by day, as the levels are measured (Phase 30)
+            e.setLocation( 52.52, 13.40 );
+            if ( !e.prepare( c, &error ) )
             {
-                const double xl = L[static_cast<size_t>( i )], xr = R[static_cast<size_t>( i )];
-                const double yl = b0 * xl + zl[0];
-                zl[0] = b1 * xl - a1 * yl + zl[1];
-                zl[1] = b2 * xl - a2 * yl;
-                const double yr = b0 * xr + zr[0];
-                zr[0] = b1 * xr - a1 * yr + zr[1];
-                zr[1] = b2 * xr - a2 * yr;
-                if ( b >= warm )
+                std::fprintf( stderr, "additiv_presets: %s\n", error.c_str() );
+                failed = true;
+                return;
+            }
+            e.requestFill();   // as a preset chosen on the panel: the chord within seconds
+            const int          n = 2048, blocks = static_cast<int>( seconds * c.m_sampleRate / n ),
+                               warm = static_cast<int>( 20.0 * c.m_sampleRate / n );
+            std::vector<float> L( n ), R( n );
+            // The power below 150 Hz: a second-order low pass on each side (RBJ, Q 0.707).
+            const double w0 = TwoPiD * 150.0 / c.m_sampleRate, alpha = std::sin( w0 ) / ( 2.0 * SqrtHalfD ),
+                         cw = std::cos( w0 );
+            const double a0 = 1.0 + alpha, b0 = ( 1.0 - cw ) / 2.0 / a0, b1 = ( 1.0 - cw ) / a0, b2 = b0,
+                         a1 = -2.0 * cw / a0, a2 = ( 1.0 - alpha ) / a0;
+            double       zl[2] = { 0.0, 0.0 }, zr[2] = { 0.0, 0.0 };
+            double       low = 0.0, all = 0.0;
+            // What is heard (K-weighted): the foundation under 160 Hz and the highs over 1.4 kHz, of the whole.
+            KWeight               heard[2];
+            std::array<Biquad, 2> under[2], over[2];
+            for ( int ch = 0; ch < 2; ++ch )
+            {
+                under[ch] = butterworth4( 160.0, c.m_sampleRate, false );
+                over[ch] = butterworth4( 1400.0, c.m_sampleRate, true );
+            }
+            double           ground = 0.0, highs = 0.0, whole = 0.0;
+            std::vector<int> lowest;
+            int              bassTicks = 0, rootTicks = 0, ticks = 0, notesSum = 0;
+            for ( int b = 0; b < blocks; ++b )
+            {
+                e.process( L.data(), R.data(), n );
+                for ( int i = 0; i < n; ++i )
                 {
-                    low += yl * yl + yr * yr;
-                    all += xl * xl + xr * xr;
+                    const double xl = L[static_cast<size_t>( i )], xr = R[static_cast<size_t>( i )];
+                    const double yl = b0 * xl + zl[0];
+                    zl[0] = b1 * xl - a1 * yl + zl[1];
+                    zl[1] = b2 * xl - a2 * yl;
+                    const double yr = b0 * xr + zr[0];
+                    zr[0] = b1 * xr - a1 * yr + zr[1];
+                    zr[1] = b2 * xr - a2 * yr;
+                    double g = 0.0, h = 0.0, w = 0.0;
+                    for ( int ch = 0; ch < 2; ++ch )
+                    {
+                        const double x = heard[ch].run( ch == 0 ? xl : xr ),
+                                     u = under[ch][1].run( under[ch][0].run( x ) ),
+                                     o = over[ch][1].run( over[ch][0].run( x ) );
+                        g += u * u;
+                        h += o * o;
+                        w += x * x;
+                    }
+                    if ( b >= warm )
+                    {
+                        low += yl * yl + yr * yr;
+                        all += xl * xl + xr * xr;
+                        ground += g;
+                        highs += h;
+                        whole += w;
+                    }
                 }
+                if ( b < warm ) continue;
+                // The conductors' notes that sound (a block is 43 ms: every sixth one, a quarter second).
+                if ( b % 6 != 0 ) continue;
+                int lo = 128, count = 0;
+                for ( int v = 0; v < MaxViewVoices; ++v )
+                {
+                    const VoiceView vv = e.voiceView( v );
+                    if ( vv.m_hz <= 0.0f || vv.m_gain < 0.25f || ( vv.m_source != 1 && vv.m_source != 2 ) ||
+                         vv.m_note < 0 )
+                        continue;
+                    lo = std::min( lo, vv.m_note );
+                    ++count;
+                }
+                if ( count == 0 ) continue;
+                ++ticks;
+                notesSum += count;
+                lowest.push_back( lo );
+                if ( lo <= 47 ) ++bassTicks;
+                if ( ( ( lo - e.brainRoot() ) % 12 + 12 ) % 12 == 0 ) ++rootTicks;
             }
-            if ( b < warm ) continue;
-            // The conductors' notes that sound (a block is 43 ms: every sixth one, a quarter second).
-            if ( b % 6 != 0 ) continue;
-            int lo = 128, count = 0;
-            for ( int v = 0; v < MaxViewVoices; ++v )
-            {
-                const VoiceView vv = e.voiceView( v );
-                if ( vv.m_hz <= 0.0f || vv.m_gain < 0.25f || ( vv.m_source != 1 && vv.m_source != 2 ) || vv.m_note < 0 )
-                    continue;
-                lo = std::min( lo, vv.m_note );
-                ++count;
-            }
-            if ( count == 0 ) continue;
-            ++ticks;
-            notesSum += count;
-            lowest.push_back( lo );
-            if ( lo <= 47 ) ++bassTicks;
-            if ( ( ( lo - e.brainRoot() ) % 12 + 12 ) % 12 == 0 ) ++rootTicks;
+            std::sort( lowest.begin(), lowest.end() );
+            const int                         median = lowest.empty() ? -1 : lowest[lowest.size() / 2];
+            const double                      bass = ticks > 0 ? static_cast<double>( bassTicks ) / ticks : 0.0,
+                                              root = ticks > 0 ? static_cast<double>( rootTicks ) / ticks : 0.0;
+            const double                      band = all > 0.0 ? low / all : 0.0;
+            const std::lock_guard<std::mutex> hold( lock );
+            sumLowBass += bass;
+            sumRoot += root;
+            sumBand += band;
+            medians.push_back( median );
+            char line[512];
+            std::snprintf(
+                line, sizeof line,
+                "{\"preset\": \"%s\", \"group\": %d, \"low\": %d, \"high\": %d, \"median_lowest\": %d, \"bass_share\": %.3f, \"root_share\": %.3f, "
+                "\"notes\": %.2f, \"below150\": %.4f, \"level\": %.2f, \"ground\": %.4f, \"highs\": %.2f, \"lufs\": %.2f}\n",
+                preset( index ).m_name, preset( index ).m_group,
+                static_cast<int>( values[static_cast<int>( ParamIdE::BRAIN_LOW )] ),
+                static_cast<int>( values[static_cast<int>( ParamIdE::BRAIN_HIGH )] ), median, bass, root,
+                ticks > 0 ? static_cast<double>( notesSum ) / ticks : 0.0, band,
+                10.0 * std::log10( std::max( all / ( 2.0 * std::max( 1.0, static_cast<double>( blocks - warm ) ) * n ),
+                                             1e-20 ) ),
+                whole > 0.0 ? ground / whole : 0.0,
+                10.0 * std::log10( std::max( highs, 1e-20 ) / std::max( whole, 1e-20 ) ),
+                10.0 * std::log10(
+                           std::max( whole / ( std::max( 1.0, static_cast<double>( blocks - warm ) ) * n ), 1e-20 ) ) -
+                    0.691 );
+            f << line;
+            f.flush();
+            const double s = std::chrono::duration<double>( std::chrono::steady_clock::now() - t0 ).count();
+            std::printf(
+                "  %3zu / %zu  %-24s lowest %3d  bass %4.0f %%  root %4.0f %%  below 150 Hz %5.1f %%   %5.0f s\n",
+                k + 1, which.size(), preset( index ).m_name, median, 100.0 * bass, 100.0 * root, 100.0 * band, s );
+            std::fflush( stdout );
         }
-        std::sort( lowest.begin(), lowest.end() );
-        const int    median = lowest.empty() ? -1 : lowest[lowest.size() / 2];
-        const double bass = ticks > 0 ? static_cast<double>( bassTicks ) / ticks : 0.0,
-                     root = ticks > 0 ? static_cast<double>( rootTicks ) / ticks : 0.0;
-        const double band = all > 0.0 ? low / all : 0.0;
-        sumLowBass += bass;
-        sumRoot += root;
-        sumBand += band;
-        medians.push_back( median );
-        char line[512];
-        std::snprintf(
-            line, sizeof line,
-            "{\"preset\": \"%s\", \"group\": %d, \"low\": %d, \"high\": %d, \"median_lowest\": %d, \"bass_share\": %.3f, \"root_share\": %.3f, "
-            "\"notes\": %.2f, \"below150\": %.4f, \"level\": %.2f}\n",
-            preset( index ).m_name, preset( index ).m_group,
-            static_cast<int>( values[static_cast<int>( ParamIdE::BRAIN_LOW )] ),
-            static_cast<int>( values[static_cast<int>( ParamIdE::BRAIN_HIGH )] ), median, bass, root,
-            ticks > 0 ? static_cast<double>( notesSum ) / ticks : 0.0, band,
-            10.0 * std::log10(
-                       std::max( all / ( 2.0 * std::max( 1.0, static_cast<double>( blocks - warm ) ) * n ), 1e-20 ) ) );
-        f << line;
-        f.flush();
-        const double s = std::chrono::duration<double>( std::chrono::steady_clock::now() - t0 ).count();
-        std::printf( "  %3zu / %zu  %-24s lowest %3d  bass %4.0f %%  root %4.0f %%  below 150 Hz %5.1f %%   %5.0f s\n",
-                     k + 1, which.size(), preset( index ).m_name, median, 100.0 * bass, 100.0 * root, 100.0 * band, s );
-        std::fflush( stdout );
+    };
+    {
+        std::vector<std::thread> pool;
+        for ( int j = 0; j < std::min<int>( jobs, static_cast<int>( which.size() ) ); ++j ) pool.emplace_back( work );
+        for ( std::thread &th : pool ) th.join();
     }
+    if ( failed ) return 1;
     std::sort( medians.begin(), medians.end() );
     const double m = static_cast<double>( which.size() );
     std::printf(
@@ -613,7 +692,7 @@ int main( int argc, char **argv )
                 overrides.emplace_back( d->m_id, static_cast<float>( std::atof( item.c_str() + eq + 1 ) ) );
         at = end + 1;
     }
-    if ( !registerFile.empty() ) return registerMode( which, seconds, registerFile, overrides );
+    if ( !registerFile.empty() ) return registerMode( which, seconds, registerFile, overrides, jobs, ownGain );
     if ( !sensitivityFile.empty() ) return sensitivity( which, seconds, sensitivityFile );
     if ( checkNudges ) return nudgeCheck( which, seconds );
     const auto                                       t0 = std::chrono::steady_clock::now();

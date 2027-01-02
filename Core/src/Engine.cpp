@@ -395,6 +395,9 @@ bool Engine::prepare( const EngineConfig &config, std::string *error )
     // under the recordings', presence and air 2 to 5 dB over them.
     // 27.11.2026, the user's choice "Boden 3 dB leiser": the sub and the bass band 3 dB lower -- the bass now where
     // Robert Rich's recordings keep it (-10.6 .. -5.7), so the body over it is not held down by the floor.
+    // 02.01.2027, both up again: the sub -17 .. -8.3 -> -11 .. -7, the bass -10.6 .. -6.2 -> -7.6 .. -4.5. 3,072 recordings
+    // of dark and space ambient keep -8.2 and -10.6 dB of the whole under 56 Hz and -6.4 and -7.5 dB from there to 141 Hz
+    // (medians); presets the owner played stood at the lower edges, "das Bassfundament ist praktisch verschwunden".
     // (the numbers: BalanceLo and BalanceHi in the header, for leanBalance())
     m_balance.prepare( m_cfg.m_sampleRate );
     m_midDipDb = 1.0f;   // the mid dip set again for this rate (render)
@@ -1707,7 +1710,7 @@ void Engine::readBrainParams()
     // never under A0 (29.11.2026): a conductor's register reaching lower put the Foundation where no speaker plays
     m_foundationLow = std::max( 21, std::min( { m_bp.m_low, m_bp.m_high, 36 } ) );
     // The floor (Phase 32): what stands beside the foundation, and how it holds.
-    m_floorShare = 0.25f * std::clamp( g( ParamIdE::FLOOR ), 0.0f, 1.0f );
+    m_floorShare = FloorShareFull * std::clamp( g( ParamIdE::FLOOR ), 0.0f, 1.0f );
     m_pedal = std::clamp( g( ParamIdE::PEDAL ), 0.0f, 1.0f );
     m_bp.m_bassFixed = m_pedal > 0.0f;   // it holds the foundation back: no piece whose bass walks
     m_floorSub = std::clamp( g( ParamIdE::FLOOR_SUB ), 0.0f, 1.0f );
@@ -7572,8 +7575,8 @@ void Engine::renderBlock()
     for ( int s = 0; s < G; ++s )
     {   // the master, the soft clip that rounds the sample peaks, then the true-peak limiter for what lies between them
         const size_t k = static_cast<size_t>( s );
-        m_nearL[k] = softClip( m_nearL[k] * m_blk.m_master );
-        m_nearR[k] = softClip( m_nearR[k] * m_blk.m_master );
+        m_nearL[k] = masterClip( m_nearL[k] * m_blk.m_master );
+        m_nearR[k] = masterClip( m_nearR[k] * m_blk.m_master );
     }
     m_limiter.process( m_nearL.data(), m_nearR.data(), G );
     {   // The panic's gate, after everything: down within the block it came in, shut while it holds, open again

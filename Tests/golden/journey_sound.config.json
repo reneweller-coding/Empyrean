@@ -1,0 +1,29 @@
+{
+ "exe": "../../bin/msvc/EmpyreanJourneys.exe",
+ "args": [
+  "--render",
+  "{name}",
+  "--out",
+  "{out}",
+  "--seed",
+  "1",
+  "--seconds",
+  "{seconds}"
+ ],
+ "cwd": "../..",
+ "env": {
+  "ADDITIV_MUTE": "1"
+ },
+ "seconds": 600,
+ "journeys": [
+  "Stellar Birth - Journey",
+  "Halley's Return - Journey",
+  "Galilean Drift - Journey",
+  "Solar Sails - Night",
+  "Feedback Loops - Journey",
+  "Archipelagos - Journey",
+  "Harmonic Ecology - Journey",
+  "Gravity's Choir - Night"
+ ],
+ "state": "journey_sound.json"
+}

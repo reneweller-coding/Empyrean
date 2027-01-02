@@ -1437,6 +1437,10 @@ private:
     /** @brief The foundation follows the root, comes and goes with the conductor and Foundation, and comes back when its voice was taken. */
     void updateFoundation();
     // Phase 32: the floor
+    /// The share of the power under 150 Hz that Floor at one asks for. 0.25 until 02.01.2027: the bank's Floor (0.37 .. 0.64)
+    /// then asked for 9 to 16 per cent, where recordings of space and dark ambient keep 27 and 38 (the medians of 3,072);
+    /// the owner heard it as "das komplette Bassfundament ist praktisch verschwunden". Now 28 to 48.
+    static constexpr float FloorShareFull = 0.75f;
     float m_floorShare =
         0.0f;   ///< Floor: the share of the power under 150 Hz the foundation holds at the least (0: off)
     float  m_floorBoost = 1.0f;     ///< the foundation's depth (its partials under 2.2 f0) raised for it, 1 .. 8
@@ -1702,9 +1706,9 @@ private:
     float              m_prevLoopToFar = 0.0f;  ///< and its send into the far plane
     ImageMatch         m_image;                 ///< the width per band (image, Image.h)
     /** @brief The balance's ranges, dB of the whole (where they come from: prepare()): the lower edges. */
-    static constexpr float BalanceLo[BalanceMatch::Bands] = { -17.0f, -10.6f, -9.0f, -13.1f, -22.0f, -36.8f };
+    static constexpr float BalanceLo[BalanceMatch::Bands] = { -11.0f, -7.6f, -9.0f, -13.1f, -22.0f, -36.8f };
     /** @brief And the upper ones. */
-    static constexpr float BalanceHi[BalanceMatch::Bands] = { -8.3f, -6.2f, -3.6f, -6.4f, -15.3f, -22.5f };
+    static constexpr float BalanceHi[BalanceMatch::Bands] = { -7.0f, -4.5f, -3.6f, -6.4f, -15.3f, -22.5f };
     BalanceMatch       m_balance;               ///< the tonal balance (balance, Balance.h)
     TameHighs          m_tame;   ///< the highs over Robert Rich's calm recordings taken down (tame, Tame.h)
     TruePeakLimiter    m_limiter;               ///< the output's true-peak limiter, -1 dBTP (after the soft clip)

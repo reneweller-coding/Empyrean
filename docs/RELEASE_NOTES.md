@@ -1,5 +1,18 @@
 # Release notes
 
+## Unreleased: the foundation is back
+
+**The floor holds what a recording's holds** (02.01.2027). Floor asked for a share of the power under 150 Hz that came to 9
+to 16 per cent over the factory bank; 3,072 recordings of space and dark ambient keep 27 and 38 there (the medians). It
+asks for 28 to 48 now. The balance's two lowest bands aim where those recordings have them, 6 and 3 dB higher than since
+1.1.0, and the bank plays 2 dB louder. Over eight journeys the bass stands at -19.4 dB (until 1.8.0 about -25) and carries
+42 per cent of the loudness, between space (30) and dark ambient (39) and a little over; the highs are darker than theirs.
+
+**A bass that rests does not leave** (02.01.2027). Since 1.8.0 the floor could be gone for a minute or two in up to two
+pieces of five. Now it rests in one piece of nine and sinks by 9 dB.
+
+**The clip at the output leaves everything under 0.7 alone** (02.01.2027); it bent every sample a little before.
+
 ## 1.8.0 (01.01.2027): pieces of more than one form, and journeys composed anew
 
 - **Pieces of more than one form** (31.12.2026). A piece used to be one arch: out, up, back. Measured on 2,800 pieces of dark

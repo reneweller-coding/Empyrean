@@ -76,7 +76,7 @@ const Info InfoTable[] = {
     { "brain_foundation",
       "A voice on the conductor's root in the octave from C2 up, held while the root stands, the chord over it; its level (0: none). It keeps its depth through any filter." },
     { "floor",
-      "The share of the sound under 150 Hz the foundation holds at the least: raised (up to 12 dB) while the rest covers it." },
+      "The share of the sound under 150 Hz the foundation holds at the least: at 0.5 a good third, as recordings of dark ambient have it; raised (up to 18 dB) while the rest covers it." },
     { "pedal",
       "The foundation holds its note while the root moves -- for up to three minutes; at 1 an organ point on the key's tonic." },
     { "pressure",
